@@ -11,6 +11,7 @@ import type { ProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import { markStringsFor, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
 import { nextcloudLanguages } from './strings.ts'
 import { APP_UI } from './appUi.ts'
+import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS, filesFolderCreateTool, filesMutationTools, filesReadTools, validateCopyMoveArgs, validateFolderName, validateShareReadonlyArgs } from '../integrations/nextcloud/filesExtended.ts'
 import type { ExtendedProposal } from '../integrations/nextcloud/filesExtended.ts'
@@ -299,8 +300,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					return inner.stream(messages, available
 						? {
 								...options,
-								tools: options.tools?.filter((tool) => available.some((name) => name === tool.name)
-									&& (!this.#providerReads?.hasSources || fileCapability(tool.name)?.subsystem !== 'files' || fileCapability(tool.name)?.risk === 'read')),
+								// The SDK's read_result reads this chat's own transcript, so the narrowing keeps it (transcriptTools.ts).
+								tools: scopedModelTools(options.tools, (name) => available.some((offered) => offered === name)
+									&& (!this.#providerReads?.hasSources || fileCapability(name)?.subsystem !== 'files' || fileCapability(name)?.risk === 'read')),
 							}
 						: options)
 				},
@@ -309,6 +311,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				invoke: async (invocation, next) => {
 					if (this.#providerReads && ['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(invocation.tool.name)?.subsystem ?? '')) {
 						this.#providerReads.begin(invocation.tool.name)
+					} else if (this.#scope && TRANSCRIPT_TOOLS.has(invocation.tool.name)) {
+						// Not a Nextcloud tool: the scope must still be current, and the call counts in the turn's budget.
+						this.#scope.assertCurrent()
+						this.#scope.budget.begin(false)
 					} else {
 						this.#scope?.beginTool(invocation.tool.name)
 					}
