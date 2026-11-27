@@ -301,7 +301,7 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		await host.send('Read my allowed calendar.', false)
 		expect(round).toBe(2)
 		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.wizardProblem.Unreachable) // the fetch guard refused before the model request; the SDK's transport names that unreachable (to the SDK, 27 Nov)
+		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // the fetch guard refused before the model request: the SDK's sentence, not "unreachable" (SDK 0.3.1, the transport's fix)
 		await host.dispose()
 	})
 

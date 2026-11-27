@@ -252,7 +252,7 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 			await host.signIn('alice', 'test')
 			await host.send('Read a contact.', false)
 			expect(host.chat.turns[0].state).toBe('failed')
-			expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.wizardProblem.Unreachable) // the fetch guard refused before the model request; the SDK's transport names that unreachable (to the SDK, 27 Nov)
+			expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // the fetch guard refused before the model request: the SDK's sentence, not "unreachable" (SDK 0.3.1, the transport's fix)
 			expect(calls).toBe(1)
 		} finally { await host.dispose() }
 	})

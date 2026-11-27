@@ -61,8 +61,8 @@ only with a Fadenstack server (governed mode). See
 - A turn that fails inside the SDK reads as the SDK's sentence ("Something went wrong. Try again."), not the
   app's own: SDK 0.3.1 shows no error's own message (OWASP ASVS 5.0 V16.5.1). The turn still stops before
   anything is written or goes to the model. A refusal before a message goes (the Nextcloud session, the
-  off-switch) keeps its words. When Nextcloud ends access to a source during a turn, the SDK's sentence is for
-  now the one for a server that cannot be reached.
+  off-switch) keeps its words. When Nextcloud ends access to a source during a turn, the turn reads the same
+  sentence.
 - "Remove my data" also removes the panel's settings of each Nextcloud account that signed in with the same
   Fadenstack account in this browser, and, for another account the person ticks in the confirmation (SDK 0.3.1),
   those of the Nextcloud accounts that signed in with it.
