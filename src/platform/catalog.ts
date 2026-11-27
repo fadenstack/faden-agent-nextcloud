@@ -369,5 +369,4 @@ export const TOOL_ROLLOUT = Object.freeze({
 		'bookmarks',
 	] as const),
 	expandedCatalog: 'not-enabled' as const,
-	dispositionSource: 'fadenstack-dev/nextcloud-agent-implementation/tool-rollout.csv',
 })
