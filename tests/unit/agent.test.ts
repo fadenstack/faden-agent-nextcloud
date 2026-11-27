@@ -65,7 +65,11 @@ describe('SDK integration and file boundary', () => {
 		const { host: unused, files } = fixture()
 		await unused.dispose()
 		const host = new NextcloudAgent(identity, files, legacy.fetch)
-		try { await expect(host.signIn('alice', 'test')).rejects.toThrow(/fresh central host-tool dispatch checks/) }
+		// The SDK refuses a gateway without the dispatch check; from 0.3.1 its own error reads as the generic sentence.
+		try {
+			await expect(host.signIn('alice', 'test')).rejects.toThrow(host.chat.strings.failureGeneric)
+			expect(host.chat.isReady).toBe(false)
+		}
 		finally { await host.dispose() }
 	})
 	it('creates a new file in the included file\'s folder when the model names that folder, and still refuses unknown folders', async () => {
@@ -932,6 +936,45 @@ describe('The SDK panel in Nextcloud', () => {
 		} finally {
 			localStorage.clear(); await host.dispose()
 		}
+	})
+
+	it('takes the panel preferences of every Nextcloud user who signed in here as that server identity, and no others (SDK 0.3.1)', async () => {
+		const { host } = fixture()
+		try {
+			await host.signIn('alice', 'test')
+			const principal = host.agent.profile.principal!
+			const as = (userId: string) => JSON.stringify({ tenantId: principal.tenantId, userId })
+			expect(localStorage.getItem('fadenstack_agent.alice.principal')).toBe(as(principal.userId))
+			// carol signed in here as the same server identity, dave as another one, erin before the record existed.
+			localStorage.setItem('fadenstack_agent.carol.principal', as(principal.userId))
+			localStorage.setItem('fadenstack_agent.carol.language', 'de')
+			localStorage.setItem('fadenstack_agent.dave.principal', as('someone-else'))
+			localStorage.setItem('fadenstack_agent.dave.language', 'fr')
+			localStorage.setItem('fadenstack_agent.erin.language', 'es')
+			await host.agent.deleteMyData()
+			expect(localStorage.getItem('fadenstack_agent.alice.principal')).toBeNull()
+			expect(localStorage.getItem('fadenstack_agent.carol.principal')).toBeNull()
+			expect(localStorage.getItem('fadenstack_agent.carol.language')).toBeNull()
+			expect(localStorage.getItem('fadenstack_agent.dave.principal')).toBe(as('someone-else'))
+			expect(localStorage.getItem('fadenstack_agent.dave.language')).toBe('fr')
+			expect(localStorage.getItem('fadenstack_agent.erin.language')).toBe('es')
+		} finally {
+			localStorage.clear(); await host.dispose()
+		}
+	})
+
+	it('writes dates in the Nextcloud user\'s regional format and texts in their language (SDK 0.3.1)', async () => {
+		let round = 0
+		const { host: unused, files, gateway } = fixture({ model: () => ++round === 1 ? { toolCalls: [{ id: 'selected', name: 'nc_get_selected_file', arguments: {} }] } : { text: 'Read.' } })
+		await unused.dispose()
+		const host = new NextcloudAgent({ ...identity, locale: 'en-GB', language: 'de' }, files, gateway.fetch)
+		try {
+			await host.signIn('alice', 'test'); host.offerSelection(await host.selection.select(2))
+			await host.send('Read the included file')
+			await host.myData.load()
+			expect(host.chat.strings.language).toBe('de')
+			expect(host.myData.auditLine).toContain(new Intl.DateTimeFormat('en-GB', { dateStyle: 'short' }).format(new Date()))
+		} finally { await host.dispose() }
 	})
 
 	it('stops the Stop everything result timer when the agent is disposed', async () => {

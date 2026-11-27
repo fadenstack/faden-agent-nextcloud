@@ -219,7 +219,7 @@ describe('NC08: Native Create Folder Prototype', () => {
 
 		await agent.send('Create a folder inside the selected file', true)
 		expect(agent.chat.turns[0].state).toBe('failed')
-		expect(agent.chat.turns[0].errorMessage).toContain('Folder creation requires an explicitly chosen folder, not a file.')
+		expect(agent.chat.turns[0].errorMessage).toBe(agent.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
 		expect(files.proposeFolderCreate).not.toHaveBeenCalled()
 		await agent.dispose()
 	})
@@ -447,7 +447,7 @@ describe('Independent folder creation regressions', () => {
 		try {
 			await vi.waitFor(() => expect(flow.agent.chat.turns[0].state === 'failed' || flow.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(true))
 			expect(flow.files.proposeFolderCreate).not.toHaveBeenCalled()
-			expect(flow.agent.chat.turns[0].errorMessage).toContain('known destination')
+			expect(flow.agent.chat.turns[0].errorMessage).toBe(flow.agent.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
 		} finally { flow.agent.stop(); await flow.send; await flow.agent.dispose() }
 	})
 
@@ -584,7 +584,7 @@ describe('Independent folder creation regressions', () => {
 			classification = 'standard'
 			await agent.send('Create a folder using the prior context', true)
 			expect(files.proposeFolderCreate).not.toHaveBeenCalled()
-			expect(agent.chat.turns[1].errorMessage).toContain('Earlier conversation content')
+			expect(agent.chat.turns[1].errorMessage).toBe(agent.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
 		} finally { agent.stop(); await agent.dispose() }
 	})
 

@@ -301,7 +301,7 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		await host.send('Read my allowed calendar.', false)
 		expect(round).toBe(2)
 		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toContain('no longer available')
+		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.wizardProblem.Unreachable) // the fetch guard refused before the model request; the SDK's transport names that unreachable (to the SDK, 27 Nov)
 		await host.dispose()
 	})
 
@@ -344,7 +344,7 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		await host.send('List calendars and write a file.', false)
 		expect(round).toBe(2)
 		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toContain('Writing from provider sources is not enabled')
+		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
 		expect(native.propose).not.toHaveBeenCalled()
 		expect(native.approve).not.toHaveBeenCalled()
 		expect(native.commit).not.toHaveBeenCalled()

@@ -286,7 +286,7 @@ describe('Native Calendar mutation lifecycle and runtime', () => {
 
 		await host.send('Patch stale event.', false)
 		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toContain('Calendar resource changed')
+		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
 		expect(native.calendarCommit).not.toHaveBeenCalled()
 		await host.dispose()
 	})
@@ -324,7 +324,7 @@ describe('Native Calendar mutation lifecycle and runtime', () => {
 
 		await host.send('Create colliding event.', false)
 		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toContain('already exists')
+		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
 		expect(native.calendarCommit).not.toHaveBeenCalled()
 		await host.dispose()
 	})

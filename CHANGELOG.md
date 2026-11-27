@@ -55,6 +55,17 @@ only with a Fadenstack server (governed mode). See
 
 ### Changed
 
+- Dates in the panel (the record of tool calls, "Your data in this browser", the file cards) follow the
+  Nextcloud user's Locale setting, the regional format. The panel's texts and the AI marks still follow the
+  language.
+- A turn that fails inside the SDK reads as the SDK's sentence ("Something went wrong. Try again."), not the
+  app's own: SDK 0.3.1 shows no error's own message (OWASP ASVS 5.0 V16.5.1). The turn still stops before
+  anything is written or goes to the model. A refusal before a message goes (the Nextcloud session, the
+  off-switch) keeps its words. When Nextcloud ends access to a source during a turn, the SDK's sentence is for
+  now the one for a server that cannot be reached.
+- "Remove my data" also removes the panel's settings of each Nextcloud account that signed in with the same
+  Fadenstack account in this browser, and, for another account the person ticks in the confirmation (SDK 0.3.1),
+  those of the Nextcloud accounts that signed in with it.
 - The Fadenstack TypeScript SDK 0.3.1, as the `0.3.1-rc.1` pre-release from npm
   (registry signatures and provenance verified on install). The chat's copy, link
   and file-saving services come from `@fadenstack/ui-web`.
@@ -165,6 +176,7 @@ of this release.
 | Changed | A person's workflow-engine keys (user preferences `engine_connection_*`) | Nextcloud's database, sealed with the instance secret | G | Run n8n and Windmill workflows under the person's own key | Set by the person | Was: until the person disconnects or the account is deleted. Now also erased when the app is disabled or removed | No |
 | Added | The agent's log in the browser: per entry the time, level, category, event, message and fields such as a tool's name, a request's route (as a template), status and duration, and turn and conversation ids; never a prompt, an answer, a file's text or a tool's arguments or result | The person's browser, IndexedDB `fadenstack-log:<tenant>:<user>`; the entries before the agent knows who is signed in: `fadenstack-log`, without a person | G | Troubleshooting: "Report a problem" copies its last 50 entries (tool names replaced) for the organisation's IT, on the person's click; nothing is sent | On; no switch. "Remove my data…" in "Your data in this browser" deletes the person's log; "Remove all my Fadenstack data in this browser…" also the one without a person | At most 500 entries; older than 7 days deleted at the next write; the oldest dropped first | Yes (it records which tools the agent ran for the person, and when) |
 | Changed | Link parameter `ref` (`nextcloud-panel`, `nextcloud-about`; before, `sdk-panel` and `sdk-about`) and `v` (the SDK's major.minor) | In the address of a fadenstack.com page the person opens from the panel; reaches fadenstack.com only when they open it | G | Lets the website and its support page tell which agent a visit came from | On; no one | Per fadenstack.com's privacy policy | No |
+| Added | `localStorage` key `fadenstack_agent.<Nextcloud user>.principal`: the tenant and user id of the Fadenstack account this Nextcloud user signed in with (the server's ids, as the SDK's database names in this browser already carry them) | This browser, on the Nextcloud server's site | G | Let "Remove my data" for that Fadenstack account find this Nextcloud user's panel settings | Written at each sign-in; no switch | With the user's panel settings: "Remove my data" by this user, or for the Fadenstack account they signed in with | No |
 | Changed | App manifest `version` | Sent to the organisation's Fadenstack server, `PUT /v1/agents/{agent}/manifest` | G | Now the app's own version; before, a fixed "0.1.5" | On; no one | Per the server's manifest records | No |
 
 **Kept on the device:** the agent's log above, in the browser's IndexedDB, new with

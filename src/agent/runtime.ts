@@ -1,5 +1,5 @@
 import { markRaw, shallowReactive } from 'vue'
-import { getLanguage } from '@nextcloud/l10n'
+import { getCanonicalLocale, getLanguage } from '@nextcloud/l10n'
 import { NextcloudAgent } from './createAgent.ts'
 import { errorMessage, NextcloudFiles } from '../integrations/nextcloud/files.ts'
 import type { Identity } from '../integrations/nextcloud/types.ts'
@@ -16,7 +16,7 @@ export function createRuntime(config: Identity) {
 	const state = shallowReactive({ host: undefined as NextcloudAgent | undefined, signedIn: false, checking: false, error: '' })
 	const ensure = () => {
 		if (!state.host) {
-			state.host = markRaw(new NextcloudAgent({ ...config, locale: getLanguage().replaceAll('_', '-') }, files, undefined, workspace))
+			state.host = markRaw(new NextcloudAgent({ ...config, locale: getCanonicalLocale(), language: getLanguage().replaceAll('_', '-') }, files, undefined, workspace))
 			currentEngineSurface(document)?.bind(state.host.chat, files.nativeProviders)
 		}
 		return state.host

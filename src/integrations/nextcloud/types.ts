@@ -11,7 +11,10 @@ export interface AppConfig {
 export interface Identity extends AppConfig {
 	userId: string
 	binding: string
+	/** The regional format for dates: the Nextcloud user's Locale setting (BCP 47, such as `de-DE`). */
 	locale?: string
+	/** The language of the panel's texts and marks when the person picks Automatic: the Nextcloud user's language. */
+	language?: string
 	scopePolicy?: ScopePolicy | null
 	historyEnabled?: boolean
 	fileProvenanceEnabled?: boolean

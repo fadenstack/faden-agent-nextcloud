@@ -246,7 +246,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		const agentfileEnabled = !this.#providerReads && experimental && config.agentfileEnabled === true && !!files.agentfile
 		const notesEnabled = !nativeContent && experimental && config.notesEnabled === true && !!files.notes
 		const bookmarksEnabled = !nativeContent && experimental && config.bookmarksEnabled === true && !!files.bookmarks
+		// Dates follow the Nextcloud user's regional format (Locale); the panel's texts and the marks follow the language.
 		const locale = config.locale ?? navigator.language
+		const language = config.language ?? config.locale ?? navigator.language
 		this.agent = FadenstackAgent.createBuilder().useClient(client)
 			.requireHostToolPolicyChecks()
 			.useGrantHandler(this.approvals)
@@ -342,15 +344,20 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// shared browser. The durable records are the Fadenstack server's events (with arguments_sha256) and the
 			// app's action journal in Nextcloud.
 			.useAuditLog(new MemoryAuditLog())
-			// "Remove my data" also takes the app's own per-user panel preferences in this browser (userPreferences below).
-			.useHostData({ localStoragePrefixes: [preferencePrefix(config.userId)] })
+			// "Remove my data" also takes the app's own per-user panel preferences in this browser (userPreferences below):
+			// this Nextcloud user's, and those of every Nextcloud user who signed in here as the identity in use or as one the
+			// person ticked (SDK 0.3.1). Never the person's own AI: this app does not use one.
+			.useHostData({
+				localStoragePrefixes: [preferencePrefix(config.userId)],
+				perIdentity: (identity) => identity.isOwnAi ? undefined : { localStoragePrefixes: nextcloudUsersSignedInAs(identity).map(preferencePrefix) },
+			})
 			// The SDK's own log in this browser (IndexedDB, at most 500 entries for 7 days): requests by route template,
 			// errors and timings, never a prompt, an answer, an argument or a result. "Copy details" in "Report a problem"
 			// adds its last entries; "Your data" exports and removes it.
 			.useBrowserLog()
 			// The SDK's marking: what the person copies out of the chat carries the AI mark in its HTML, signed by the
 			// organisation's server, in the panel's language. Native writes keep their own marking below.
-			.use(provenanceModule({ strings: () => markStringsFor(this.chat.language === 'auto' ? locale : this.chat.language) }))
+			.use(provenanceModule({ strings: () => markStringsFor(this.chat.language === 'auto' ? language : this.chat.language) }))
 			.useApprovals({
 				request: async (request, signal) => {
 					if (request.source === 'host' && this.files.fileOperations && this.config.filesMutationsEnabled && ['nc_files_copy', 'nc_files_move', 'nc_files_share_readonly'].includes(request.toolName)
@@ -726,7 +733,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			...browserChatServices(),
 			locale,
 			// The user picks the language in the panel's settings; Automatic is the Nextcloud user's language.
-			automaticLanguage: locale,
+			automaticLanguage: language,
 			languages: nextcloudLanguages,
 			preferences: userPreferences(config.userId),
 			// The panel's links to fadenstack.com (the footer, About) say they came from this app: ref=nextcloud-panel,
@@ -755,7 +762,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				return FadenstackAgent.stopAll(agents)
 			},
 		})
-		this.myData = new MyDataSettingsViewModel({ agent: this.agent, strings: () => this.chat.strings })
+		this.myData = new MyDataSettingsViewModel({ agent: this.agent, strings: () => this.chat.strings, locale })
 		this.myData.onSaveRequest((request) => browserSaveFile({ name: request.fileName, type: request.kind === 'audit' ? 'text/html' : 'application/json', content: request.text }))
 	}
 
@@ -794,6 +801,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		if (this.agent.profile.draft || this.agent.profile.version === null) {
 			throw new Error('Use a published agent version for the Nextcloud integration.')
 		}
+		recordSignedInAs(this.config.userId, this.agent.profile.principal)
 	}
 
 	context(): FileContext {
@@ -3640,11 +3648,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	/**
 	 * A message or command Nextcloud refused before it started. When the refusal is the organisation's off-switch and the
 	 * agent's profile confirms it, the SDK takes over: its notice with "Check again", the composer closed, no further
-	 * requests. The send then ends without a second copy of the same words; any other refusal is shown as it is.
+	 * requests. The send then ends without a second copy of the same words: it is stopped, and a stopped send shows no
+	 * error (from SDK 0.3.1-rc.4 an empty message reads as "Something went wrong"). Any other refusal is shown as it is.
 	 */
 	async #refused(error: unknown, signal: AbortSignal): Promise<never> {
 		if (isAgentDisabled(error) && await this.agent.checkAgain(signal).catch(() => false)) {
-			throw new Error('')
+			this.chat.stop()
 		}
 		throw error
 	}
@@ -3849,9 +3858,49 @@ function resultRecords(result: unknown): number {
 }
 
 /** The language the user picked, in this browser, per Nextcloud user (a shared computer keeps each user's own). */
+/** The start of every Nextcloud user's panel preferences in this browser. */
+const PREFERENCES = 'fadenstack_agent.'
+
 /** The `localStorage` prefix of one Nextcloud user's panel preferences in this browser. */
 function preferencePrefix(userId: string): string {
-	return `fadenstack_agent.${userId}.`
+	return `${PREFERENCES}${userId}.`
+}
+
+/** Under this name among a Nextcloud user's preferences: the server identity (tenant and user) they last signed in as here. */
+const SIGNED_IN_AS = 'principal'
+
+/**
+ * Records which server identity this Nextcloud user signed in as in this browser, so that "Remove my data" for that identity
+ * finds their panel preferences when another identity is in use. The ids are the server's, as the SDK's database names in
+ * this browser already carry them; the record goes with the user's preferences.
+ */
+function recordSignedInAs(userId: string, principal: { tenantId: string, userId: string } | undefined): void {
+	if (!principal) {
+		return
+	}
+	try {
+		localStorage.setItem(preferencePrefix(userId) + SIGNED_IN_AS, JSON.stringify({ tenantId: principal.tenantId, userId: principal.userId }))
+	} catch { /* storage refused (private mode): nothing kept, nothing to find */ }
+}
+
+/** The Nextcloud users whose record says they signed in here as this server identity. Preferences from before the record stay. */
+function nextcloudUsersSignedInAs(identity: { tenantId: string, userId: string }): string[] {
+	const start = PREFERENCES
+	const end = '.' + SIGNED_IN_AS
+	const users: string[] = []
+	for (let i = 0; i < localStorage.length; i++) {
+		const name = localStorage.key(i)
+		if (name === null || !name.startsWith(start) || !name.endsWith(end) || name.length <= start.length + end.length) {
+			continue
+		}
+		try {
+			const recorded = JSON.parse(localStorage.getItem(name) ?? '') as { tenantId?: unknown, userId?: unknown }
+			if (recorded.tenantId === identity.tenantId && recorded.userId === identity.userId) {
+				users.push(name.slice(start.length, -end.length))
+			}
+		} catch { /* not a record of ours: skipped */ }
+	}
+	return users
 }
 
 function userPreferences(userId: string): PreferenceStore {

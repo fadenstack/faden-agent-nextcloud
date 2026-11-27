@@ -44,6 +44,10 @@ Open the settings (the gear in the panel's header) and select **Your data in thi
 - **Remove all my Fadenstack data in this browser…** deletes, after asking, all the Fadenstack data this browser
   keeps for you on this Nextcloud, including the log kept before the agent knew who was signed in.
   **Export all my Fadenstack data** saves all of it as a file.
+- **Other accounts:** if the agent was also used in this browser with another account on the Fadenstack server
+  (by another Nextcloud user on this computer, for example), both confirmations list it, and it is removed only if
+  you tick it. With an account's data go the panel's settings of each Nextcloud account that signed in with it in
+  this browser.
 - **Export the record of tool calls…** saves the agent's record of tool calls as a web page, while the page is
   open. A line above it says how many entries the record holds and whether it is intact.
 

@@ -52,6 +52,10 @@ Browser**:
 - **Alle meine Fadenstack-Daten in diesem Browser entfernen…** löscht nach einer Rückfrage alle Fadenstack-Daten,
   die dieser Browser auf dieser Nextcloud für Sie aufbewahrt, auch das Protokoll aus der Zeit, bevor der Agent
   wusste, wer angemeldet ist. **Alle meine Fadenstack-Daten exportieren** speichert sie alle als Datei.
+- **Andere Konten:** Wurde der Agent in diesem Browser auch mit einem anderen Konto auf dem Fadenstack-Server
+  verwendet (zum Beispiel von einem anderen Nextcloud-Benutzer an diesem Computer), nennen beide Rückfragen es, und
+  es wird nur entfernt, wenn Sie es ankreuzen. Mit den Daten eines Kontos gehen die Einstellungen des Panels jedes
+  Nextcloud-Kontos, das sich in diesem Browser damit angemeldet hat.
 - **Protokoll der Tool-Aufrufe exportieren…** speichert die Aufzeichnung der Tool-Aufrufe als Webseite, solange
   die Seite offen ist. Eine Zeile darüber sagt, wie viele Einträge sie hat und ob sie unversehrt ist.
 
