@@ -6,7 +6,8 @@ the other pages of this Help.
 
 ## What it is for
 
-The Nextcloud agent is an assistant in Nextcloud Files. It finds and reads your own files, answers questions about them
+The Nextcloud agent is an assistant in Nextcloud Files. It finds and reads your files and files shared
+with you, answers questions about them
 and, with your approval of each change, creates or replaces text files. It is for adults, for office work, used by one
 person at a time. This version is a preview. It works with your organisation's Fadenstack server, which your Nextcloud
 administrator connects; it has no "own AI" mode, and Fadenstack runs no server for you. The app is free software under
@@ -17,7 +18,8 @@ misread a document, follow misleading content or write something wrong. Check wh
 it, above all before anything is sent, published, deleted or paid. Do not let it make important legal, medical,
 financial or safety decisions on its own, and do not use its output as the only basis for a decision about a person.
 
-**Not for high-risk uses.** The agent is not made for the uses that the EU AI Act lists as high-risk (Annex III), and it
+**Not for high-risk uses.** The agent is not made for the uses that the EU AI Act lists as high-risk (Art. 6(1) with Annex I, or Art. 6(2) with
+Annex III), and it
 must not be changed into, or used as, a high-risk AI system. Do not use it:
 
 - to identify or categorise people by biometric data, or to recognise emotions;
@@ -118,6 +120,13 @@ Your Nextcloud administrator sets these in the Nextcloud administration, under "
 
 The administrator cannot switch off the reports to the server, the server's check before each tool runs, or, in
 production, the AI marks. How long the journal is kept is fixed. There is no policy file as in the other agents.
+
+### For employers in Germany
+
+The reports on tool runs and approvals that the server receives per person, and the journal of approved changes, show
+what a person had the agent do and when. Because they can be used to monitor behaviour or performance, introducing
+the agent can need the works council's agreement (§ 87(1) no. 6 BetrVG), and using them needs a legal basis (§ 26
+BDSG). The reports cannot be switched off, and how long the journal is kept is fixed.
 
 ## Security updates and support
 

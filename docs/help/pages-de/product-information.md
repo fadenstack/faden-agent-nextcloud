@@ -6,7 +6,8 @@ Sicherheitsproblem melden. Wie Sie ihn nutzen, steht auf den anderen Seiten dies
 
 ## Wofür er da ist {#what-it-is-for}
 
-Der Nextcloud-Agent ist ein Assistent in Nextcloud Dateien. Er findet und liest Ihre eigenen Dateien, beantwortet Fragen
+Der Nextcloud-Agent ist ein Assistent in Nextcloud Dateien. Er findet und liest Ihre Dateien und Dateien, die
+mit Ihnen geteilt sind, beantwortet Fragen
 dazu und legt, wenn Sie jede Änderung freigeben, Textdateien an oder ersetzt sie. Er ist für Erwachsene, für Büroarbeit,
 genutzt von einer Person zur Zeit. Diese Version ist eine Vorschau. Er arbeitet mit dem Fadenstack-Server Ihrer
 Organisation, den Ihr Nextcloud-Administrator verbindet; einen Modus „eigene KI“ gibt es nicht, und Fadenstack betreibt
@@ -19,7 +20,8 @@ wird. Lassen Sie ihn keine wichtigen rechtlichen, medizinischen, finanziellen od
 allein treffen, und nutzen Sie seine Ausgabe nie als einzige Grundlage für eine Entscheidung über eine Person.
 
 **Nicht für Hochrisiko-Zwecke.** Der Agent ist nicht für die Zwecke gemacht, die die KI-Verordnung der EU als
-Hochrisiko einstuft (Anhang III), und er darf nicht zu einem Hochrisiko-KI-System umgebaut oder als solches genutzt
+Hochrisiko einstuft (Art. 6 Abs. 1 mit Anhang I oder Art. 6 Abs. 2
+mit Anhang III), und er darf nicht zu einem Hochrisiko-KI-System umgebaut oder als solches genutzt
 werden. Nutzen Sie ihn nicht:
 
 - um Personen anhand biometrischer Daten zu identifizieren oder einzuordnen oder um Emotionen zu erkennen;
@@ -134,6 +136,14 @@ laden.
 Nicht abschalten kann der Administrator: die Meldungen an den Server, die Prüfung durch den Server vor jedem Tool-Lauf
 und, im Produktivbetrieb, die KI-Kennzeichnung. Wie lange das Journal aufbewahrt wird, ist fest. Eine Richtliniendatei
 wie bei den anderen Agenten gibt es nicht.
+
+### Für Arbeitgeber in Deutschland
+
+Die Meldungen zu Tool-Läufen und Freigaben, die der Server je Person erhält, und das Journal der freigegebenen
+Änderungen zeigen, was eine Person den Agenten wann tun ließ. Weil sie sich zur Überwachung von Verhalten oder
+Leistung eignen, kann die Einführung des Agenten die Zustimmung des Betriebsrats brauchen (§ 87 Abs. 1 Nr. 6 BetrVG),
+und ihre Nutzung braucht eine Rechtsgrundlage (§ 26 BDSG). Die Meldungen lassen sich nicht abschalten, und wie lange
+das Journal aufbewahrt wird, ist fest.
 
 ## Sicherheitsupdates und Support {#security-updates-and-support}
 
