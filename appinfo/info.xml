@@ -65,7 +65,7 @@ Confidentialité et conditions (en anglais) : https://fadenstack.com/legal/next
 隐私政策和条款（英文）：https://fadenstack.com/legal/nextcloud/]]></description>
 	<version>0.2.0-beta.1</version>
 	<licence>AGPL-3.0-or-later</licence>
-	<author homepage="https://fadenstack.com">Fadenstack</author>
+	<author homepage="https://fadenstack.com/impressum/">Emagin8 UG (haftungsbeschränkt) (Fadenstack)</author>
 	<namespace>FadenstackAgent</namespace>
 	<documentation>
 		<user>https://help.fadenstack.com/agents/nextcloud/</user>

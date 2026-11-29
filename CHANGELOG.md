@@ -122,6 +122,8 @@ only with a Fadenstack server (governed mode). See
   failures stay visible.
 - The browser CORS helper covers pairing, sign-in revocation and the SDK's
   headers.
+- The App Store and Nextcloud's list of apps name "Emagin8 UG (haftungsbeschränkt)
+  (Fadenstack)" as the app's author, with a link to the Impressum.
 - Help, Product information: the agent finds and reads your files and files shared
   with you; the high-risk uses it is not made for cite the AI Act's Art. 6(1) with
   Annex I, or Art. 6(2) with Annex III; and a new section for employers in Germany
