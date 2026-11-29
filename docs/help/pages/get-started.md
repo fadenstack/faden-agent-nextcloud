@@ -29,7 +29,9 @@ panel.
 
 The app is free software under the GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). You
 can use it without paying for it. Your organisation's Fadenstack server and the models it offers are your
-organisation's own.
+organisation's own. Its source code is at
+[github.com/fadenstack/faden-agent-nextcloud](https://github.com/fadenstack/faden-agent-nextcloud): open the settings
+(the gear in the panel's header) and select **Source code (AGPL-3.0)**.
 
 ## For administrators: install and connect the app {#install}
 

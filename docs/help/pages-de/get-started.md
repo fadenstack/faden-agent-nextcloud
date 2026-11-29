@@ -31,7 +31,9 @@ Sie können es auch von einer Datei aus öffnen: Öffnen Sie das Menü **Aktione
 
 Die App ist freie Software unter der GNU Affero General Public License, Version 3 oder neuer (AGPL-3.0-or-later).
 Sie können sie nutzen, ohne dafür zu bezahlen. Der Fadenstack-Server Ihrer Organisation und die Modelle, die er
-anbietet, gehören Ihrer Organisation.
+anbietet, gehören Ihrer Organisation. Ihr Quellcode liegt unter
+[github.com/fadenstack/faden-agent-nextcloud](https://github.com/fadenstack/faden-agent-nextcloud): Öffnen Sie die
+Einstellungen (das Zahnrad in der Kopfzeile des Panels) und wählen Sie **Quellcode (AGPL-3.0)**.
 
 ## Für Administratoren: die App installieren und verbinden {#install}
 

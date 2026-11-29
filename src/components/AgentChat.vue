@@ -227,6 +227,13 @@ function signOut() {
 	chat.setSettingsOpen(false)
 	emit('signed-out')
 }
+// The app's source for everyone who uses it (AGPL-3.0 § 13): the public repository, in a new tab through the panel's
+// link opener (no Referer, nothing added to the address). The SDK's About takes no links of an app's own.
+const SOURCE_CODE = 'https://github.com/fadenstack/faden-agent-nextcloud'
+function openSourceCode() {
+	chat.setSettingsOpen(false)
+	chat.openLink(SOURCE_CODE)
+}
 </script>
 
 <template>
@@ -280,6 +287,15 @@ function signOut() {
 					@click="openMyData">
 					<span class="fdn-menu-check" />
 					<span class="fdn-menu-label">{{ chat.strings.myDataTitle }}</span>
+				</button>
+				<button type="button"
+					role="menuitem"
+					class="fdn-menu-item"
+					:aria-label="`${t('fadenstack_agent', 'Source code (AGPL-3.0)')} ${chat.strings.opensInNewTab}`"
+					@click="openSourceCode">
+					<span class="fdn-menu-check" />
+					<span class="fdn-menu-label">{{ t('fadenstack_agent', 'Source code (AGPL-3.0)') }}</span>
+					<Icon name="external" :size="12" />
 				</button>
 				<button type="button"
 					role="menuitem"

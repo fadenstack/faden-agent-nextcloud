@@ -93,6 +93,7 @@ OC.L10N.register("fadenstack_agent", {
   "Assistant details": "Détails de l’assistant",
   "Connected": "Connecté",
   "Workflow connections": "Connexions de workflow",
+  "Source code (AGPL-3.0)": "Code source (AGPL-3.0)",
   "Sign out": "Se déconnecter",
   "Your sign-in expired. Sign in again.": "Votre connexion a expiré. Connectez-vous à nouveau.",
   "Sign in": "Se connecter",

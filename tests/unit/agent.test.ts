@@ -882,6 +882,34 @@ describe('The SDK panel in Nextcloud', () => {
 		}
 	})
 
+	it('offers the app\'s source code in its settings: the public repository, in a new tab (AGPL-3.0 § 13)', async () => {
+		vi.stubGlobal('ResizeObserver', class {
+
+			observe() {} disconnect() {}
+
+		})
+		const { host } = fixture()
+		await host.signIn('alice', 'test')
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(AgentChat, { host: markRaw(host), context: selected })
+		app.mount(root)
+		const opened = vi.spyOn(host.chat, 'openLink').mockImplementation(() => {})
+		try {
+			host.chat.setSettingsOpen(true)
+			await nextTick()
+			const items = [...root.querySelectorAll<HTMLButtonElement>('.fdn-menu-item')]
+			const source = items.find(button => button.textContent?.trim() === 'Source code (AGPL-3.0)')
+			expect(source).toBeDefined()
+			// Its name says that it opens a new tab, as the SDK's own links do; it sits above Sign out.
+			expect(source!.getAttribute('aria-label')).toBe(`Source code (AGPL-3.0) ${host.chat.strings.opensInNewTab}`)
+			expect(items.indexOf(source!)).toBeLessThan(items.findIndex(button => button.textContent?.includes('Sign out')))
+			source!.click()
+			expect(opened.mock.calls).toEqual([['https://github.com/fadenstack/faden-agent-nextcloud']])
+			expect(host.chat.isSettingsOpen).toBe(false)
+		} finally { opened.mockRestore(); app.unmount(); root.remove(); await host.dispose(); vi.unstubAllGlobals() }
+	})
+
 	it('the SDK gives the composer the AI notice as its description, so a screen reader reads it on focus (Art. 50(5))', async () => {
 		vi.stubGlobal('ResizeObserver', class {
 

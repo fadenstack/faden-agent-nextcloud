@@ -52,6 +52,9 @@ only with a Fadenstack server (governed mode). See
   is signed with the app's key for the App Store, which stays outside GitHub.
 - `scripts/version.mjs` sets and checks the version in package.json, its lock,
   `appinfo/info.xml` and what the app reports to the Fadenstack server.
+- **Source code (AGPL-3.0)** in the panel's settings opens the app's public repository
+  (github.com/fadenstack/faden-agent-nextcloud) in a new tab, without a Referer and with
+  nothing added to the address. Get started in the Help says where to find it.
 
 ### Changed
 
