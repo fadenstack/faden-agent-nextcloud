@@ -131,6 +131,8 @@ only with a Fadenstack server (governed mode). See
   with you; the high-risk uses it is not made for cite the AI Act's Art. 6(1) with
   Annex I, or Art. 6(2) with Annex III; and a new section for employers in Germany
   (the works council, § 26 BDSG).
+- `docs/licenses.md` is current, with the audit of the 46 production npm packages
+  for which the lock file names no licence (29 Nov 2026).
 
 ### Fixed
 
@@ -166,6 +168,9 @@ only with a Fadenstack server (governed mode). See
   line endings on Windows.
 - The integration search test uses its own two-page PDF instead of an
   administrator's default file.
+- The third-party inventory says that `fsevents` (an optional macOS file watcher
+  of the build tools) is not installed, instead of "review package license". A
+  package that names no licence now stops the packaging.
 
 ### Data fields
 

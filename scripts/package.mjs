@@ -36,7 +36,11 @@ for (const [path, metadata] of Object.entries(lock.packages)) {
   // The lock omits some licences; the package's own manifest then names it.
   const declared = metadata.license || await readFile(join(path, 'package.json'), 'utf8').then(text => JSON.parse(text).license, () => undefined)
   const license = typeof declared === 'string' ? declared : declared?.type
-  inventory.push(`${path}: ${metadata.version}; ${license || 'review package license'}`)
+  // fsevents, the optional macOS file watcher under vite and rollup, names its licence only in its own manifest, which a
+  // Linux or Windows build does not install; no copy of it ships. Any other package without a licence stops the package.
+  const absent = metadata.optional && metadata.os && !metadata.os.includes(process.platform) ? `not installed (optional, ${metadata.os.join(', ')} only)` : undefined
+  if (!license && !absent) throw new Error(`${path} names no licence in the lock or its manifest: review it before packaging.`)
+  inventory.push(`${path}: ${metadata.version}; ${license || absent}`)
   for (const file of await readdir(path).catch(() => [])) {
     if (/^(license|licence|notice|copyright)(\.|$)/i.test(file)) await cp(join(path, file), join(attribution, `${name}-${file}`), { recursive: true })
   }
