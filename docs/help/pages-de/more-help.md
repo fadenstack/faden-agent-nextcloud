@@ -6,7 +6,7 @@ Wo Sie mehr über den Nextcloud-Agenten lesen können und wo Sie fragen können.
 
 Die Seite [Produktinformationen](product-information.md) beschreibt den Agenten: wofür er da ist,
 seine Grenzen, die bekannten Risiken, was protokolliert wird, die Einstellungen, die Ihr Administrator festlegen
-kann, und die Sicherheitsupdates und der Support.
+kann, und die Sicherheitsupdates und den Support.
 
 ## Datenschutz und Bedingungen {#privacy-and-terms}
 
