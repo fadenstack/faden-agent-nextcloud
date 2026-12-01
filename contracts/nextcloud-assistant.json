@@ -14,7 +14,9 @@
       },
       {
         "name": "nc_get_file_metadata",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/resource_id",
+        "target_type": "document"
       },
       {
         "name": "nc_search_files",
@@ -22,7 +24,9 @@
       },
       {
         "name": "nc_search_in_file",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/resource_id",
+        "target_type": "document"
       },
       {
         "name": "nc_search_content",
@@ -30,7 +34,9 @@
       },
       {
         "name": "nc_read_file",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/resource_id",
+        "target_type": "document"
       },
       {
         "name": "nc_list_folder",
@@ -38,21 +44,29 @@
       },
       {
         "name": "nc_files_organize_read",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/resource_id",
+        "target_type": "folder"
       },
       {
         "name": "nc_files_shares_read",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/resource_id",
+        "target_type": "document"
       },
       {
         "name": "nc_create_text_file",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/resource_id",
+        "target_type": "folder"
       },
       {
         "name": "nc_update_text_file",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/resource_id",
+        "target_type": "document"
       },
       {
         "name": "nc_actions_undo",
@@ -80,41 +94,57 @@
       },
       {
         "name": "nc_calendar_read",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/resource_id",
+        "target_type": "folder"
       },
       {
         "name": "nc_calendar_create",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/calendarId",
+        "target_type": "folder"
       },
       {
         "name": "nc_calendar_patch",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/calendarId",
+        "target_type": "folder"
       },
       {
         "name": "nc_calendar_delete",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/calendarId",
+        "target_type": "folder"
       },
       {
         "name": "nc_tasks_read",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/calendarId",
+        "target_type": "folder"
       },
       {
         "name": "nc_tasks_create",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/calendarId",
+        "target_type": "folder"
       },
       {
         "name": "nc_tasks_patch",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/calendarId",
+        "target_type": "folder"
       },
       {
         "name": "nc_tasks_delete",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/calendarId",
+        "target_type": "folder"
       },
       {
         "name": "nc_contacts_list",
@@ -126,22 +156,30 @@
       },
       {
         "name": "nc_contacts_read",
-        "risk": "read"
+        "risk": "read",
+        "target_argument": "/bookId",
+        "target_type": "folder"
       },
       {
         "name": "nc_contacts_create",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/bookId",
+        "target_type": "folder"
       },
       {
         "name": "nc_contacts_patch",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/bookId",
+        "target_type": "folder"
       },
       {
         "name": "nc_contacts_delete",
         "risk": "destructive",
-        "approval": "always"
+        "approval": "always",
+        "target_argument": "/bookId",
+        "target_type": "folder"
       },
       {
         "name": "nc_mail_read",
@@ -167,6 +205,16 @@
         "approval": "always"
       }
     ],
+    "approvals": {
+      "default_level": "ask",
+      "max_level": "auto",
+      "standing": null,
+      "max_grant_minutes": null,
+      "grant_classes": [
+        "read",
+        "write"
+      ]
+    },
     "ui": {
       "greeting": "I work with your Nextcloud files. Ask me to find a document, check what it says, or write a note.",
       "suggestions": [

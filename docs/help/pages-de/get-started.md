@@ -51,11 +51,14 @@ Der Nextcloud-Administrator tut das einmal für alle.
 
 ![Das Formular Fadenstack Agent unter Zusätzliche Einstellungen: Integration aktivieren, Fadenstack-Serveradresse, Kennung des veröffentlichten Agenten, Experimentell: Entwicklungsmodus (aus) und Speichern](images/start/admin-settings.png)
 
+### Den Agenten auf Ihrem Server einrichten {#agent}
+
 Auf dem Fadenstack-Server legt der Administrator den Agenten aus der Agentendefinition der App an,
 [contracts/nextcloud-assistant.json](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/contracts/nextcloud-assistant.json), wählt das Modell und veröffentlicht ihn. Die Definition bringt die
 Anweisungen des Agenten und seinen Werkzeugvertrag mit: Jede Änderung und jede Nachricht braucht die Zustimmung der
-Person, unabhängig vom Werkzeugmodus. Danach gibt der Administrator den Benutzern Zugriff auf den Agenten und erlaubt
-der Nextcloud-Adresse, den Server aus dem Browser aufzurufen.
+Person, unabhängig vom Werkzeugmodus. Jede Version der App enthält die Datei auch als
+`nextcloud-assistant-<Version>.json` mit ihrer SHA-256-Prüfsumme. Danach gibt der Administrator den Benutzern
+Zugriff auf den Agenten und erlaubt der Nextcloud-Adresse, den Server aus dem Browser aufzurufen.
 
 ### Weitere Nextcloud-Apps {#other-apps}
 

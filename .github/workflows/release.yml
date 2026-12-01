@@ -81,11 +81,17 @@ jobs:
           npm run package
           test -f "build/fadenstack_agent-$VERSION.tar.gz"
           sha256sum "build/fadenstack_agent-$VERSION.tar.gz"
+          # The recommended agent definition for the Fadenstack server, as this version's repository has it.
+          cp contracts/nextcloud-assistant.json "build/nextcloud-assistant-$VERSION.json"
+          (cd build && sha256sum "nextcloud-assistant-$VERSION.json" > "nextcloud-assistant-$VERSION.json.sha256")
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
-          path: build/fadenstack_agent-*.tar.gz
+          path: |
+            build/fadenstack_agent-*.tar.gz
+            build/nextcloud-assistant-*.json
+            build/nextcloud-assistant-*.json.sha256
           if-no-files-found: error
 
   github-release:
@@ -108,8 +114,12 @@ jobs:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          mapfile -t files < <(find package -type f -name '*.tar.gz' | sort)
-          [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one package in the artifact"; exit 1; }
+          mapfile -t packages < <(find package -type f -name '*.tar.gz' | sort)
+          [ "${#packages[@]}" -eq 1 ] || { echo "::error::Expected one package in the artifact"; exit 1; }
+          definition="package/nextcloud-assistant-$VERSION.json"
+          test -f "$definition" && test -f "$definition.sha256" || { echo "::error::Expected the agent definition and its checksum"; exit 1; }
+          (cd package && sha256sum -c "nextcloud-assistant-$VERSION.json.sha256")
+          files=("${packages[@]}" "$definition" "$definition.sha256")
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "${files[@]}"
             exit 0
@@ -118,7 +128,7 @@ jobs:
           case "$VERSION" in *-*) prerelease=(--prerelease) ;; esac
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag "${prerelease[@]}" \
             --title "Fadenstack Agent for Nextcloud $VERSION" \
-            --notes "The app's package, the same file the Nextcloud App Store gets. What changed is in CHANGELOG.md. The supply-chain job adds the SBOM (CycloneDX, BSI TR-03183-2), the vulnerability report (OpenVEX, CSAF), a cosign signature and the build provenance." \
+            --notes "The app's package, the same file the Nextcloud App Store gets, and the recommended agent definition for the Fadenstack server (nextcloud-assistant-$VERSION.json, with its SHA-256). What changed is in CHANGELOG.md. The supply-chain job adds the SBOM (CycloneDX, BSI TR-03183-2), the vulnerability report (OpenVEX, CSAF), a cosign signature and the build provenance." \
             "${files[@]}"
 
   supply-chain:

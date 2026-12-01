@@ -26,8 +26,22 @@ describe('contracts/nextcloud-assistant.json', () => {
 			expect(entry.approval, tool.name).toBe(tool.risk === 'read' ? undefined : 'always')
 		}
 		for (const name of ['nc_mail_send_draft', 'nc_talk_send_message', 'nc_mail_save_draft', 'nc_calendar_delete']) {
-			expect(contract.find((tool) => tool.name === name)).toEqual({ name, risk: 'destructive', approval: 'always' })
+			expect(contract.find((tool) => tool.name === name)).toMatchObject({ name, risk: 'destructive', approval: 'always' })
 		}
+	})
+
+	it('starts at ask, goes no higher than auto, and never grants a destructive tool', () => {
+		expect(definition.version.approvals).toEqual({ default_level: 'ask', max_level: 'auto', standing: null, max_grant_minutes: null, grant_classes: ['read', 'write'] })
+	})
+
+	it('names the place a tool acts on where it has one, and never for Mail or Talk', () => {
+		const targets = Object.fromEntries((contract as { name: string, target_argument?: string, target_type?: string }[])
+			.filter((tool) => tool.target_argument).map((tool) => [tool.name, `${tool.target_argument} ${tool.target_type}`]))
+		expect(targets.nc_read_file).toBe('/resource_id document')
+		expect(targets.nc_calendar_read).toBe('/resource_id folder')
+		expect(targets.nc_tasks_create).toBe('/calendarId folder')
+		expect(targets.nc_contacts_read).toBe('/bookId folder')
+		expect(Object.keys(targets).filter((name) => /^nc_(mail|talk)_/.test(name))).toEqual([])
 	})
 
 	it('names no model, turns the device\'s own tools off, and greets as the app does', () => {

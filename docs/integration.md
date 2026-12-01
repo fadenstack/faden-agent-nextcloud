@@ -14,6 +14,8 @@ templates for Fadenstack's other apps). The application does not load it. It hol
   server never lets Auto, a remembered approval or a grant skip a card;
 - no model: the administrator picks one when creating the agent.
 
+Each tool's class, approval, target and reason: [The recommended agent definition](agent-definition.md).
+
 The contract only allows; the app offers an app's tools only when the administrator
 turned that app on in Nextcloud ("Other Nextcloud apps"), and the sending tools only
 with "Allow sending" and the person's "Send for me". Review the instructions before
