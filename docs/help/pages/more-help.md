@@ -2,9 +2,9 @@
 
 Where to read more about the Nextcloud agent, and where to ask.
 
-## The instructions for use {#instructions-for-use}
+## Product information {#instructions-for-use}
 
-The agent's instructions for use are the page [Product information](product-information.md): what it is for, its
+The page [Product information](product-information.md) describes the agent: what it is for, its
 limits, the known risks, what is logged, the settings your administrator can fix, and the security updates and
 support.
 
