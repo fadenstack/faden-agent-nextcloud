@@ -54,8 +54,8 @@ carries no AI mark** is on in the settings (the gear in the panel's header).
 
 When you copy an answer with its copy button, the copied formatted text carries a hidden AI mark with the record's
 number. Plain text is copied as it is, and code is not marked. Of the editors tested, TinyMCE and CKEditor 5 keep
-the mark when you paste; Outlook on the web, Lexical, ProseMirror, Quill, Slate and Tiptap drop it; Word and the
-Outlook app are not tested. Do not rely on the mark after a paste.
+the mark when you paste, and Gmail keeps its title; Outlook on the web, Lexical, ProseMirror, Quill, Slate and Tiptap
+drop it; Word and the Outlook app are not tested. Do not rely on the mark after a paste.
 
 If your organisation requires the mark and it cannot be added, nothing is copied and the panel says **Not copied:
 this answer could not be marked as AI-generated, and your organisation requires it.**

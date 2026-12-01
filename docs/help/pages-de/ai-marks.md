@@ -57,9 +57,9 @@ Kopfzeile des Panels).
 
 Kopieren Sie eine Antwort mit ihrer Kopieren-Schaltfläche, trägt der kopierte formatierte Text eine verborgene
 KI-Kennzeichnung mit der Nummer des Nachweises. Reiner Text wird unverändert kopiert, und Code wird nicht
-gekennzeichnet. Von den getesteten Editoren behalten TinyMCE und CKEditor 5 die Kennzeichnung beim Einfügen;
-Outlook im Web, Lexical, ProseMirror, Quill, Slate und Tiptap verwerfen sie; Word und die Outlook-App sind nicht
-getestet. Verlassen Sie sich nach dem Einfügen nicht auf die Kennzeichnung.
+gekennzeichnet. Von den getesteten Editoren behalten TinyMCE und CKEditor 5 die Kennzeichnung beim Einfügen, und
+Gmail behält ihren Titel; Outlook im Web, Lexical, ProseMirror, Quill, Slate und Tiptap verwerfen sie; Word und die
+Outlook-App sind nicht getestet. Verlassen Sie sich nach dem Einfügen nicht auf die Kennzeichnung.
 
 Verlangt Ihre Organisation die Kennzeichnung und lässt sie sich nicht anbringen, wird nichts kopiert, und das Panel
 sagt **Nicht kopiert: Diese Antwort konnte nicht als KI-generiert gekennzeichnet werden, und Ihre Organisation

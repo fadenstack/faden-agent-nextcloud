@@ -21,8 +21,8 @@ allein treffen, und nutzen Sie seine Ausgabe nie als einzige Grundlage für eine
 
 **Nicht für Hochrisiko-Zwecke.** Der Agent ist nicht für die Zwecke gemacht, die die KI-Verordnung der EU als
 Hochrisiko einstuft (Art. 6 Abs. 1 mit Anhang I oder Art. 6 Abs. 2
-mit Anhang III), und er darf nicht zu einem Hochrisiko-KI-System umgebaut oder als solches genutzt
-werden. Nutzen Sie ihn nicht:
+mit Anhang III), und wir legen fest, dass er nicht zu einem Hochrisiko-KI-System verändert oder als
+solches genutzt werden soll. Insbesondere ist er nicht dafür gemacht, genutzt zu werden:
 
 - um Personen anhand biometrischer Daten zu identifizieren oder einzuordnen oder um Emotionen zu erkennen;
 - als Sicherheitsbauteil kritischer Infrastruktur, etwa für Verkehr, Wasser, Gas, Wärme oder Strom;
@@ -44,8 +44,8 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
 
 ## Grenzen {#limits}
 
-- Er arbeitet mit Ihren eigenen Dateien und Ihren Nextcloud-Rechten: Was Sie nicht öffnen können, kann er auch nicht
-  öffnen. In der Standardeinrichtung schreibt er nur in Ihre eigenen Dateien und gibt nichts an andere frei. Was er lesen
+- Er arbeitet mit Ihren Dateien und Dateien, die mit Ihnen geteilt sind, mit Ihren Nextcloud-Rechten: Was Sie nicht
+  öffnen können, kann er auch nicht öffnen. In der Standardeinrichtung schreibt er nur in Ihre eigenen Dateien und gibt nichts an andere frei. Was er lesen
   kann und wie groß: siehe [Was er kann](what-it-can-do.md).
 - Er schreibt nur Textdateien (`.txt` und `.md`). Jede Änderung fragt zuerst, mit dem ganzen Text auf der Karte, was auch
   immer der Tool-Modus (**Tool-Modus**) sagt: siehe [Fragen und freigeben](ask-and-approve.md).

@@ -19,8 +19,8 @@ it, above all before anything is sent, published, deleted or paid. Do not let it
 financial or safety decisions on its own, and do not use its output as the only basis for a decision about a person.
 
 **Not for high-risk uses.** The agent is not made for the uses that the EU AI Act lists as high-risk (Art. 6(1) with Annex I, or Art. 6(2) with
-Annex III), and it
-must not be changed into, or used as, a high-risk AI system. Do not use it:
+Annex III), and we specify that it is not to be changed into, or used as, a high-risk AI system. In particular, it is not made
+to be used:
 
 - to identify or categorise people by biometric data, or to recognise emotions;
 - as a safety component of critical infrastructure, such as traffic, water, gas, heating or electricity;
@@ -39,7 +39,8 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 
 ## Limits
 
-- It works on your own Files, with your Nextcloud permissions: it cannot open what you cannot. In the standard setup it
+- It works on your files and files shared with you, with your Nextcloud permissions: it cannot open what you
+  cannot. In the standard setup it
   writes only into your own files and shares nothing with anyone. What it can read and how large: see
   [What it can do](what-it-can-do.md).
 - It writes only text files (`.txt` and `.md`). Every change asks first, with the whole text on the card, whatever the
