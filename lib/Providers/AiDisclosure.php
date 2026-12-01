@@ -25,6 +25,11 @@ final class AiDisclosure {
 	) {
 	}
 
+	/** The app's texts in the person's Nextcloud language: what the approval card's fixed texts are translated with. */
+	public function l10n(): IL10N {
+		return $this->l10n->get(Application::APP_ID);
+	}
+
 	/** The person's display name, trimmed; '' without one. */
 	public function name(): string {
 		$name = $this->users->getUser()?->getDisplayName() ?? '';

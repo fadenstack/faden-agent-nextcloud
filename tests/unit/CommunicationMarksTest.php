@@ -49,7 +49,7 @@ final class CommunicationMarksTest extends TestCase {
 		self::assertMatchesRegularExpression('/<body>\s*<p><i>Diese Nachricht wurde im Auftrag von Zoë Example mit KI verfasst\.<\/i><\/p><p>(?:&nbsp;|\x{00A0})<\/p><div data-ai-generated="' . self::ID . '" title="KI-generiert ' . self::ID . '"><p>Hallo Eve,<\/p><p>bis morgen\.<\/p><\/div>/u', $html);
 		self::assertSame($html, MailHtml::native($html), 'Mail keeps the approved HTML as it is.');
 		self::assertSame([self::ID], MessageMark::recordIds($html));
-		self::assertSame('Edit kind generated. X-AI-Generated: 1 (Mail\'s AI flag). Signed AI record ' . self::ID . ' in the HTML part.', $value['display'][1]['after']);
+		self::assertSame('Bearbeitungsart generated. X-AI-Generated: 1 (KI-Markierung von Mail). Signierter KI-Nachweis ' . self::ID . ' im HTML-Teil.', $value['display'][1]['after']);
 	}
 
 	public function testAMarkedDraftInsideTheOrganisationHasNoLineButKeepsItsMarks(): void {
@@ -139,6 +139,28 @@ final class CommunicationMarksTest extends TestCase {
 		self::assertNull($exempt['mark']);
 		self::assertSame([], $this->signed);
 		self::assertSame("此邮件由 AI 起草。\n\n明天见", $marks->talk("此邮件由 AI 起草。\n\n明天见", 'generated', $this->sign())['message'], 'Either Chinese variant counts.');
+	}
+
+	public function testEveryFixedTextOfTheCardIsInThePersonsLanguage(): void {
+		$outside = ['eve@elsewhere.net'];
+		$de = $this->marks('de');
+		$send = $de->send(self::SENDER, $outside, 'Text', null, false);
+		self::assertSame(['KI-Zeile', 'KI-Kennzeichnungen'], array_column($send['display'], 'label'));
+		self::assertSame('Keine: Der Entwurf trägt keine KI-Kennzeichnung.', $send['display'][0]['after']);
+		self::assertSame('Keine.', $send['display'][1]['after']);
+		$draft = $de->draft(self::SENDER, ['bob@example.com'], 'Hallo', 'translated', $this->sign());
+		self::assertSame('Keine: Text der Bearbeitungsart translated ist ausgenommen.', $draft['display'][0]['after']);
+		self::assertSame('Keine: Bearbeitungsart translated ist ausgenommen.', $draft['display'][1]['after']);
+		$talk = $de->talk('Hallo', 'generated', $this->sign());
+		self::assertSame('Erste Zeile der Nachricht: Diese Nachricht wurde im Auftrag von Zoë Example mit KI verfasst.', $talk['display'][0]['after']);
+		self::assertSame('Bearbeitungsart generated. Signierter KI-Nachweis ' . self::ID . ' als Talk-Referenz der Nachricht (faden-' . self::ID . ').', $talk['display'][1]['after']);
+		self::assertSame('Bereits in der Nachricht vorhanden.', $de->talk($talk['message'], 'translated', $this->sign())['display'][0]['after']);
+		$fr = $this->marks('fr')->send(self::SENDER, $outside, 'Texte', null, false);
+		self::assertSame("Aucune\u{00A0}: le brouillon ne porte aucune marque IA.", $fr['display'][0]['after']);
+		$zh = $this->marks('zh_CN')->send(self::SENDER, $outside, '文本', null, false);
+		self::assertSame('无：该草稿不带 AI 标记。', $zh['display'][0]['after']);
+		$es = $this->marks('es')->send(self::SENDER, ['bob@example.com'], 'Texto', null, false);
+		self::assertSame('Ninguna: el borrador no lleva ninguna marca de IA.', $es['display'][0]['after']);
 	}
 
 	public function testAMissingRecordFailsClosed(): void {

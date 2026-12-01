@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Providers;
 
 use OCA\FadenstackAgent\Service\Problem;
+use OCP\IL10N;
 
 /**
  * The AI line and marks of the Mail and Talk messages the agent writes, decided server-side before the approval
@@ -23,6 +24,11 @@ final class CommunicationMarks {
 		private OrganisationDomains $domains,
 		private MessageMark $marks,
 	) {
+	}
+
+	/** The person's language, for the fixed texts of the approval card. The data in the rows is never translated. */
+	public function l10n(): IL10N {
+		return $this->disclosure->l10n();
 	}
 
 	public function sign(string $text, string $kind, #[\SensitiveParameter] string $token): array {
@@ -57,6 +63,7 @@ final class CommunicationMarks {
 		if (strlen($plain) > MailHtml::MAX_BYTES) {
 			throw new Problem('The body with its AI line exceeds 64 KiB. Shorten it. Nothing was saved or sent.', 413);
 		}
+		$l = $this->l10n();
 		$mark = $marked ? $sign($text, $kind) : null;
 		if ($marked && !is_string($mark['id'] ?? null)) {
 			throw new Problem('A signed AI record could not be obtained. Nothing was saved or sent.', 503);
@@ -65,10 +72,10 @@ final class CommunicationMarks {
 			: MailHtml::part(($line === null ? '' : AiDisclosure::html($line)) . MessageMark::wrap(MailHtml::fromText($text), $mark['id'], $this->disclosure->title($mark['id'])));
 		return ['bodyPlain' => $plain, 'bodyHtml' => $html, 'isHtml' => $html !== null, 'isAiGenerated' => $ai, 'mark' => $mark,
 			'display' => [
-				['label' => 'AI line', 'after' => $line !== null ? 'First line of the body: ' . $line
-					: ($present ? 'Already in the body.' : ($ai ? 'Not needed: every recipient is inside your organisation.' : 'None: ' . $kind . ' text is exempt.'))],
-				$mark === null && $aiBefore ? ['label' => 'AI marks', 'after' => 'Edit kind ' . $kind . ': no new record. The draft was AI-written, so X-AI-Generated: 1 (Mail\'s AI flag) stays.']
-					: self::marksField($kind, $mark, 'X-AI-Generated: 1 (Mail\'s AI flag). Signed AI record ' . ($mark['id'] ?? '') . ' in the HTML part.'),
+				['label' => $l->t('AI line'), 'after' => $line !== null ? $l->t('First line of the body: %s', [$line])
+					: ($present ? $l->t('Already in the body.') : ($ai ? $l->t('Not needed: every recipient is inside your organisation.') : $l->t('None: %s text is exempt.', [$kind])))],
+				$mark === null && $aiBefore ? ['label' => $l->t('AI marks'), 'after' => $l->t('Edit kind %s: no new record. The draft was AI-written, so X-AI-Generated: 1 (Mail\'s AI flag) stays.', [$kind])]
+					: $this->marksField($kind, $mark, $l->t('Edit kind %1$s. X-AI-Generated: 1 (Mail\'s AI flag). Signed AI record %2$s in the HTML part.', [$kind, $mark['id'] ?? ''])),
 			]];
 	}
 
@@ -94,13 +101,15 @@ final class CommunicationMarks {
 		if ($plain !== null && strlen($plain) > MailHtml::MAX_BYTES) {
 			throw new Problem('The body with its AI line exceeds 64 KiB. Shorten it. Nothing was sent.', 413);
 		}
+		$l = $this->l10n();
 		$ids = $html === null ? [] : MessageMark::recordIds($html);
 		return ['bodyPlain' => $plain, 'bodyHtml' => $html, 'isAiGenerated' => $ai,
 			'display' => [
-				['label' => 'AI line', 'after' => !$ai ? 'None: the draft carries no AI mark.'
-					: ($added ? 'Added before sending, because a recipient is outside your organisation or unknown: ' . $line
-						: ($needed ? 'Already in the body.' : 'Not needed: every recipient is inside your organisation.'))],
-				['label' => 'AI marks', 'after' => $ai ? 'X-AI-Generated: 1 (Mail\'s AI flag).' . ($ids ? ' Signed AI record ' . implode(', ', $ids) . ' in the HTML part.' : '') : 'None.'],
+				['label' => $l->t('AI line'), 'after' => !$ai ? $l->t('None: the draft carries no AI mark.')
+					: ($added ? $l->t('Added before sending, because a recipient is outside your organisation or unknown: %s', [$line])
+						: ($needed ? $l->t('Already in the body.') : $l->t('Not needed: every recipient is inside your organisation.')))],
+				['label' => $l->t('AI marks'), 'after' => !$ai ? $l->t('None.')
+					: ($ids ? $l->t('X-AI-Generated: 1 (Mail\'s AI flag). Signed AI record %s in the HTML part.', [implode(', ', $ids)]) : $l->t('X-AI-Generated: 1 (Mail\'s AI flag).'))],
 			]];
 	}
 
@@ -116,18 +125,21 @@ final class CommunicationMarks {
 		if (mb_strlen($message, 'UTF-8') > self::TALK_MAX) {
 			throw new Problem('With its AI line the Talk message exceeds 4000 characters. Shorten it. Nothing was sent.', 413);
 		}
+		$l = $this->l10n();
 		$mark = MessageMark::marked($kind) ? $sign($text, $kind) : null;
 		if (MessageMark::marked($kind) && !is_string($mark['id'] ?? null)) {
 			throw new Problem('A signed AI record could not be obtained. Nothing was sent.', 503);
 		}
 		return ['message' => $message, 'mark' => $mark,
 			'display' => [
-				['label' => 'AI line', 'after' => $line !== null ? 'First line of the message: ' . $line : 'Already in the message.'],
-				self::marksField($kind, $mark, 'Signed AI record ' . ($mark['id'] ?? '') . ' as the message\'s Talk reference (faden-' . ($mark['id'] ?? '') . ').'),
+				['label' => $l->t('AI line'), 'after' => $line !== null ? $l->t('First line of the message: %s', [$line]) : $l->t('Already in the message.')],
+				$this->marksField($kind, $mark, $l->t('Edit kind %1$s. Signed AI record %2$s as the message\'s Talk reference (faden-%2$s).', [$kind, $mark['id'] ?? ''])),
 			]];
 	}
 
-	private static function marksField(string $kind, ?array $mark, string $marked): array {
-		return ['label' => 'AI marks', 'after' => $mark === null ? 'None: edit kind ' . $kind . ' is exempt.' : 'Edit kind ' . $kind . '. ' . $marked];
+	/** The AI marks row: `$marked` is the whole sentence for a marked kind, `$kind` the edit kind as data. */
+	private function marksField(string $kind, ?array $mark, string $marked): array {
+		$l = $this->l10n();
+		return ['label' => $l->t('AI marks'), 'after' => $mark === null ? $l->t('None: edit kind %s is exempt.', [$kind]) : $marked];
 	}
 }

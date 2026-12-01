@@ -244,12 +244,13 @@ final class CommunicationProvider {
 				}
 			}
 			// Last, so that nothing is signed for a plan refused above.
+			$l = $this->marks->l10n();
 			$composed = $this->marks->talk(trim($args['message']), MessageMark::kind($args['editKind'] ?? null), $sign);
 			$payload = ['message' => $composed['message'], 'silent' => false, ...(isset($args['replyTo']) ? ['replyTo' => $args['replyTo']] : [])];
 			$resource = $this->resource('talk', $args['roomToken'], $value, $value['room']);
 			return ['provider' => 'talk', 'toolName' => $toolName, 'args' => $args, 'collectionId' => $args['roomToken'], 'target' => 'Talk: ' . $value['room']['displayName'], 'payload' => $payload,
 				'before' => $parent, 'authority' => $value['authorityRevision'], 'resource' => $resource, 'audience' => $value['participants'], 'steps' => ['send_talk'], 'mark' => $composed['mark'],
-				'display' => [['label' => 'Room and audience', 'after' => $value['room']['displayName'] . "\n" . $value['audience'] . "\n" . implode("\n", array_map(static fn ($member) => $member['displayName'] . ' (' . $member['actorType'] . ':' . $member['actorId'] . ')', $value['participants']))], ['label' => 'Message', 'after' => $payload['message']], ['label' => 'Reply parent', 'after' => $parent ? '#' . $parent['id'] . ': ' . $parent['message'] : 'New message'], ...$composed['display']], 'history' => 'audit-only', 'limitation' => self::LIMITATION];
+				'display' => [['label' => $l->t('Room and audience'), 'after' => $value['room']['displayName'] . "\n" . $value['audience'] . "\n" . implode("\n", array_map(static fn ($member) => $member['displayName'] . ' (' . $member['actorType'] . ':' . $member['actorId'] . ')', $value['participants']))], ['label' => $l->t('Message'), 'after' => $payload['message']], ['label' => $l->t('Reply parent'), 'after' => $parent ? '#' . $parent['id'] . ': ' . $parent['message'] : $l->t('New message')], ...$composed['display']], 'history' => 'audit-only', 'limitation' => self::LIMITATION];
 		}
 		$send = $toolName === 'nc_mail_send_draft';
 		// Mailbox delegation and external recipient access are not a complete ACL
@@ -309,6 +310,7 @@ final class CommunicationProvider {
 		$attachmentFacts = array_map(static fn ($p) => ['fileName' => $p['fileName'], 'mime' => $p['mime'], 'size' => $p['nativeSize'], 'sha256' => $p['nativeSha256']], $parts);
 		$resource = $this->resource('mail', (string)$accountId, $value, $before ? $before['mime']['revision'] : $value['account']);
 		// Last, so that nothing is signed for a plan refused above.
+		$l = $this->marks->l10n();
 		$composed = $send
 			? $this->marks->send($value['account']['emailAddress'], self::emails($to, $cc, $bcc), MailMime::text($body), $before['mime']['bodyHtml'], $before['mime']['isAiGenerated'])
 			: $this->marks->draft($value['account']['emailAddress'], self::emails($to, $cc, $bcc), MailMime::text($body), $kind, $sign,
@@ -321,12 +323,13 @@ final class CommunicationProvider {
 			'before' => $before ? ['messageId' => $args['draftId'], 'revision' => $before['mime']['revision']] : null, 'authority' => $value['authorityRevision'], 'resource' => $resource,
 			'account' => $value['account'], 'boxId' => $boxId, 'existingIds' => array_column($existing, 'databaseId'), 'attachmentFacts' => $attachmentFacts, 'mark' => $composed['mark'] ?? null,
 			'steps' => [$send ? 'stage_outbox' : 'save_local_draft', $send ? 'send_smtp' : 'persist_imap', ...($before ? ['retire_source'] : [])],
-			'display' => [['label' => 'Account / From', 'after' => $value['account']['name'] . ' <' . $value['account']['emailAddress'] . '> (account ' . $accountId . ')'],
-				['label' => 'To / Cc / Bcc', 'after' => implode("\n", array_map(static fn ($key) => ucfirst($key) . ': ' . (implode(', ', array_map(static fn ($address) => $address['label'] === $address['email'] ? $address['email'] : $address['label'] . ' <' . $address['email'] . '>', $payload[$key])) ?: 'None'), ['to', 'cc', 'bcc']))],
-				['label' => 'Subject / body', 'after' => $payload['subject'] . "\n\n" . ($payload['bodyPlain'] ?? '') . ($payload['bodyHtml'] !== null ? "\n\nHTML source (inert):\n" . $payload['bodyHtml'] : '')],
+			'display' => [['label' => $l->t('Account / From'), 'after' => $l->t('%1$s <%2$s> (account %3$s)', [$value['account']['name'], $value['account']['emailAddress'], $accountId])],
+				['label' => $l->t('To / Cc / Bcc'), 'after' => implode("\n", array_map(static fn ($key, $name) => $l->t('%1$s: %2$s', [$name, implode(', ', array_map(static fn ($address) => $address['label'] === $address['email'] ? $address['email'] : $address['label'] . ' <' . $address['email'] . '>', $payload[$key])) ?: $l->t('None')]),
+					['to', 'cc', 'bcc'], [$l->t('To'), $l->t('Cc'), $l->t('Bcc')]))],
+				['label' => $l->t('Subject / body'), 'after' => $payload['subject'] . "\n\n" . ($payload['bodyPlain'] ?? '') . ($payload['bodyHtml'] !== null ? "\n\n" . $l->t('HTML source (inert):') . "\n" . $payload['bodyHtml'] : '')],
 				...$composed['display'],
-				['label' => 'Attachments', 'after' => implode("\n", array_map(static fn ($part) => $part['fileName'] . ' · ' . $part['mime'] . ' · ' . $part['size'] . ' bytes · SHA-256 ' . $part['sha256'], $attachmentFacts)) ?: 'None'],
-				['label' => 'Original draft', 'after' => $before ? 'Retire only after the replacement or SMTP acceptance is independently verified; Stop can retain both.' : 'Create a new draft.']], 'history' => 'audit-only', 'limitation' => self::LIMITATION];
+				['label' => $l->t('Attachments'), 'after' => implode("\n", array_map(static fn ($part) => $l->t('%1$s · %2$s · %3$s bytes · SHA-256 %4$s', [$part['fileName'], $part['mime'], $part['size'], $part['sha256']]), $attachmentFacts)) ?: $l->t('None')],
+				['label' => $l->t('Original draft'), 'after' => $before ? $l->t('Retire only after the replacement or SMTP acceptance is independently verified; Stop can retain both.') : $l->t('Create a new draft.')]], 'history' => 'audit-only', 'limitation' => self::LIMITATION];
 	}
 	private function state(): array {
 		$state = $this->session->get(self::KEY);

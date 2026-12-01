@@ -40,7 +40,7 @@ final class CommunicationProviderTest extends TestCase {
 	private const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 	private array $signed = [];
 
-	private function provider(string $provider, array $responses): CommunicationProvider {
+	private function provider(string $provider, array $responses, string $language = 'en'): CommunicationProvider {
 		$tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message'];
 		$scope = ['revision' => 'communications', 'sources' => [['kind' => 'user-files']], 'destinations' => [], 'tools' => $tools, 'sourceClasses' => ['standard'],
 			'downstreamPolicy' => 'unverified', 'destinationAudiences' => ['unknown', 'shared'], 'movements' => [['source' => 'standard', 'destination' => 'unknown'], ['source' => 'standard', 'destination' => 'shared']],
@@ -76,7 +76,7 @@ final class CommunicationProviderTest extends TestCase {
 		$policy = new ProviderPolicy($config, $configuration, new ScopePolicy($config, $this->createMock(IRootFolder::class), $users, $this->createMock(IManager::class)), $users);
 		$authority = new CommunicationAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policy, $apps, $users);
 		[$signed, $anchors] = $this->signedRecord(self::ID);
-		$marks = new CommunicationMarks(new AiDisclosure($this->l10nFactory('en'), $users), new OrganisationDomains($config), new MessageMark(new EngineProvenance($this->cloudApi($signed, $anchors))));
+		$marks = new CommunicationMarks(new AiDisclosure($this->l10nFactory($language), $users), new OrganisationDomains($config), new MessageMark(new EngineProvenance($this->cloudApi($signed, $anchors))));
 		// Planning reads natively and writes nothing: the ticket latch, journal and locks (database-backed) stay unset.
 		$class = new \ReflectionClass(CommunicationProvider::class);
 		$provider = $class->newInstanceWithoutConstructor();
@@ -127,6 +127,38 @@ final class CommunicationProviderTest extends TestCase {
 		self::assertStringStartsWith("Plan\n\nThis message was drafted with AI", $card['Subject / body']);
 	}
 
+	public function testAGermanProposalShowsGermanLabelsAndSentencesAroundUntouchedData(): void {
+		$args = ['accountRef' => '1', 'subject' => 'Plan', 'body' => "Hallo zusammen,\n\nder Plan.", 'recipients' => ['bob@example.test'],
+			'cc' => [['label' => 'Carol', 'email' => 'carol@partner.test']], 'bcc' => ['eve@elsewhere.test']];
+		$german = $this->provider('mail', $this->mailResponses(), 'de');
+		$plan = $this->plan($german, 'nc_mail_save_draft', $args);
+		self::assertSame(['Konto / Von', 'An / Cc / Bcc', 'Betreff / Text', 'KI-Zeile', 'KI-Kennzeichnungen', 'Anhänge', 'Ursprünglicher Entwurf'], array_column($plan['display'], 'label'));
+		$card = self::display($plan);
+		self::assertSame('Alice Example <alice@example.test> (Konto 1)', $card['Konto / Von']);
+		self::assertSame("An: bob@example.test\nCc: Carol <carol@partner.test>\nBcc: eve@elsewhere.test", $card['An / Cc / Bcc'], 'Addresses and names stay as given.');
+		self::assertSame('Erste Zeile des Textes: Diese Nachricht wurde im Auftrag von Alice Example mit KI verfasst.', $card['KI-Zeile']);
+		self::assertSame('Bearbeitungsart generated. X-AI-Generated: 1 (KI-Markierung von Mail). Signierter KI-Nachweis ' . self::ID . ' im HTML-Teil.', $card['KI-Kennzeichnungen']);
+		self::assertSame('Keine', $card['Anhänge']);
+		self::assertStringContainsString("\n\nHTML-Quelltext (inaktiv):\n", $card['Betreff / Text']);
+		self::assertSame('Einen neuen Entwurf erstellen.', $card['Ursprünglicher Entwurf']);
+		// The language is the proposing person's: the approved plan is checked again in it and gives the same digest ...
+		$again = $this->plan($german, 'nc_mail_save_draft', $args, static fn (): ?array => $plan['mark']);
+		self::assertSame(StructuredProvider::digest($plan), StructuredProvider::digest($again));
+		// ... and a change of language between proposal and approval is a changed plan (409), never a silent mix.
+		$english = $this->plan($this->provider('mail', $this->mailResponses(), 'en'), 'nc_mail_save_draft', $args, static fn (): ?array => $plan['mark']);
+		self::assertNotSame(StructuredProvider::digest($plan), StructuredProvider::digest($english));
+	}
+
+	public function testFrenchAndChineseCardsFollowTheirCataloguesPunctuation(): void {
+		$args = ['accountRef' => '1', 'subject' => 'Plan', 'body' => 'Bonjour', 'recipients' => ['bob@example.test'], 'bcc' => ['eve@elsewhere.test']];
+		$french = self::display($this->plan($this->provider('mail', $this->mailResponses(), 'fr'), 'nc_mail_save_draft', $args));
+		self::assertSame("À\u{00A0}: bob@example.test\nCc\u{00A0}: Aucun\nCci\u{00A0}: eve@elsewhere.test", $french['À / Cc / Cci']);
+		self::assertStringStartsWith("Première ligne du corps\u{00A0}: Ce message a été rédigé avec l'IA pour le compte de Alice Example.", $french['Ligne IA']);
+		$chinese = self::display($this->plan($this->provider('mail', $this->mailResponses(), 'zh_CN'), 'nc_mail_save_draft', $args));
+		self::assertSame("收件人：bob@example.test\n抄送：无\n密送：eve@elsewhere.test", $chinese['收件人 / 抄送 / 密送']);
+		self::assertSame('无', $chinese['附件']);
+	}
+
 	public function testRecheckingAnApprovedPlanSignsNothingAndYieldsTheSamePlan(): void {
 		$provider = $this->provider('mail', $this->mailResponses());
 		$args = ['accountRef' => '1', 'subject' => 'Plan', 'body' => 'Hi Bob', 'recipients' => ['bob@example.test']];
@@ -171,7 +203,27 @@ final class CommunicationProviderTest extends TestCase {
 		self::assertSame("To: bob@example.test\nCc: eve@elsewhere.test\nBcc: None", self::display($plan)['To / Cc / Bcc']);
 	}
 
+	private function talkRoundTrip(string $language, string $reference, string $line): void {
+		$ocs = static fn ($data) => ['ocs' => ['meta' => ['status' => 'ok', 'statuscode' => 200], 'data' => $data]];
+		$room = ['token' => 'abcd1234', 'actorType' => 'users', 'actorId' => 'alice', 'participantType' => 3, 'type' => 2, 'permissions' => 502, 'displayName' => 'Team', 'readOnly' => 0, 'lobbyState' => 0, 'isArchived' => false, 'listable' => 0];
+		$provider = $this->provider('talk', [
+			'/ocs/v2.php/apps/spreed/api/v4/room/abcd1234?format=json' => $ocs($room),
+			'/ocs/v2.php/apps/spreed/api/v4/room/abcd1234/participants?format=json&includeStatus=false' => $ocs([['roomToken' => 'abcd1234', 'actorId' => 'alice', 'actorType' => 'users', 'displayName' => 'Alice', 'participantType' => 3, 'permissions' => 502]]),
+		], $language);
+		$plan = $this->plan($provider, 'nc_talk_send_message', ['roomToken' => 'abcd1234', 'message' => 'Team']);
+		$rows = array_column($plan['display'], 'after');
+		self::assertStringContainsString($reference . self::ID . ')', implode("\n", $rows));
+		self::assertStringContainsString($line, implode("\n", $rows));
+		if ($language === 'de') {
+			self::assertSame(['Raum und Teilnehmende', 'Nachricht', 'Antwort auf', 'KI-Zeile', 'KI-Kennzeichnungen'], array_column($plan['display'], 'label'));
+			self::assertSame('Neue Nachricht', $rows[2]);
+			self::assertStringStartsWith("Team\n", $plan['display'][0]['after'], 'Room names and members are data.');
+		}
+	}
+
 	public function testTalkMessagesStartWithTheLineAndMarkedOnesCarryTheRecord(): void {
+		$this->talkRoundTrip('en', 'Talk reference (faden-', 'This message was drafted with AI on behalf of Alice Example.');
+		$this->talkRoundTrip('de', 'Talk-Referenz der Nachricht (faden-', 'Diese Nachricht wurde im Auftrag von Alice Example mit KI verfasst.');
 		$ocs = static fn ($data) => ['ocs' => ['meta' => ['status' => 'ok', 'statuscode' => 200], 'data' => $data]];
 		$room = ['token' => 'abcd1234', 'actorType' => 'users', 'actorId' => 'alice', 'participantType' => 3, 'type' => 2, 'permissions' => 502, 'displayName' => 'Team', 'readOnly' => 0, 'lobbyState' => 0, 'isArchived' => false, 'listable' => 0];
 		$provider = $this->provider('talk', [
