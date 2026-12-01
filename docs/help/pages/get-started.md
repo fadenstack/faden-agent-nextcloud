@@ -50,9 +50,9 @@ The Nextcloud administrator does this once for everyone.
 ### Set up the agent on your server {#agent}
 
 On the Fadenstack server, the administrator creates the agent from the app's agent definition,
-[contracts/nextcloud-assistant.json](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/contracts/nextcloud-assistant.json), picks the model and publishes it. The definition brings the
+[contracts/nextcloud-agent.json](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/contracts/nextcloud-agent.json), picks the model and publishes it. The definition brings the
 agent's instructions and its tool contract: every change and every message needs the person's approval, whatever the
-tool mode. Each release of the app also carries the file as `nextcloud-assistant-<version>.json`, with its SHA-256.
+tool mode. Each release of the app also carries the file as `nextcloud-agent-<version>.json`, with its SHA-256.
 The administrator then gives people access to the agent and allows the Nextcloud address to call the server from
 the browser.
 

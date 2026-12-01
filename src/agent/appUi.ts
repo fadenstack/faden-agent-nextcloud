@@ -2,7 +2,7 @@
  * What the app offers to show in an empty chat: sent in its manifest, so an administrator can take it in on the
  * agent's Apps tab (with the tools) and the panel starts with ready questions instead of an empty page. One
  * suggestion per thing the tools do (the panel shows six); the agent's own version decides what is shown, and
- * `contracts/nextcloud-assistant.json` (the agent definition an administrator imports) carries the same words.
+ * `contracts/nextcloud-agent.json` (the agent definition an administrator imports) carries the same words.
  */
 export const APP_UI = {
 	greeting: 'I work with your Nextcloud files. Ask me to find a document, check what it says, or write a note.',

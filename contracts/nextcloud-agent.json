@@ -1,5 +1,5 @@
 {
-  "slug": "nextcloud-assistant",
+  "slug": "nextcloud-agent",
   "name": "Nextcloud assistant",
   "description": "Works in Nextcloud Files, Calendar, Tasks, Contacts, Mail and Talk with the person's own permissions; every change and every message waits for the person's approval.",
   "version": {

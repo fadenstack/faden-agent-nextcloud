@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import definition from '../../contracts/nextcloud-assistant.json'
+import definition from '../../contracts/nextcloud-agent.json'
 import {
 	CALENDAR_CAPABILITIES, CONTACTS_CAPABILITIES, EXTENDED_FILE_CAPABILITIES, FILE_CAPABILITIES, HISTORY_CAPABILITIES,
 	MAIL_CAPABILITIES, TALK_CAPABILITIES, TASKS_CAPABILITIES,
@@ -14,7 +14,7 @@ const released = [
 ]
 const contract = definition.version.host_tool_contract as { name: string, risk: string, approval?: string }[]
 
-describe('contracts/nextcloud-assistant.json', () => {
+describe('contracts/nextcloud-agent.json', () => {
 	it('allows exactly the released tools', () => {
 		expect(contract.map((tool) => tool.name).sort()).toEqual(released.map((tool) => tool.name).sort())
 	})

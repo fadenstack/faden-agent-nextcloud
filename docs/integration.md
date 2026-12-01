@@ -3,7 +3,7 @@
 The app connects to an enabled published agent with per-user access grants. It
 never creates agents, publishes instructions, picks models or grants access.
 
-`contracts/nextcloud-assistant.json` is the agent definition an administrator can
+`contracts/nextcloud-agent.json` is the agent definition an administrator can
 create on the Fadenstack server (the body `POST /api/agents` takes, as the server's
 templates for Fadenstack's other apps). The application does not load it. It holds:
 

@@ -1,7 +1,7 @@
 # The recommended agent definition
 
-`contracts/nextcloud-assistant.json` is the agent an administrator creates on the Fadenstack server for this app (the
-body `POST /api/agents` takes; each release attaches it as `nextcloud-assistant-<version>.json` with its SHA-256). It
+`contracts/nextcloud-agent.json` is the agent an administrator creates on the Fadenstack server for this app (the
+body `POST /api/agents` takes; each release attaches it as `nextcloud-agent-<version>.json` with its SHA-256). It
 names no model: the administrator picks one. The app never loads the file; [Integration](integration.md) says how
 it is used.
 
