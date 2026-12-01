@@ -113,7 +113,7 @@ final class ContactsProvider {
 			}
 			throw $error;
 		}
-		$writesEnabled = $this->configuration->providerWritesEnabled() && ($policy['writesEnabled'] ?? false);
+		$writesEnabled = $this->configuration->providerWritesEnabled('contacts') && ($policy['writesEnabled'] ?? false);
 		if (!$collections) {
 			return [];
 		}

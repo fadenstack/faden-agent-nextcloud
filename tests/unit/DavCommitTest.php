@@ -83,6 +83,24 @@ final class DavCommitTest extends TestCase {
 		self::assertFalse($this->proposal($kind)['sign']);
 	}
 
+	public static function scheduling(): array {
+		return ['calendar' => ['calendar'], 'tasks' => ['tasks']];
+	}
+
+	/** An attendee whose property name is folded across lines (RFC 5545 3.1) is still found: no invitation goes out. */
+	#[DataProvider('scheduling')]
+	public function testAFoldedAttendeeIsRefusedBeforeAnyWrite(string $kind): void {
+		$provider = $this->provider($kind, $this->native($kind));
+		try {
+			$provider->propose('create', 'work', 'new.ics', self::data($kind, "ATTEN\r\n DEE;CN=Sam:mailto:sam@example.org\r\n"));
+			self::fail('A folded attendee must be refused');
+		} catch (Problem $error) {
+			self::assertSame(400, $error->status);
+			self::assertStringContainsString('Attendee notifications', $error->getMessage());
+		}
+		self::assertSame([], $this->requests);
+	}
+
 	#[DataProvider('kinds')]
 	public function testAClientMadeRecordIdIsRefusedBeforeAnyWrite(string $kind): void {
 		$provider = $this->provider($kind, $this->native($kind));

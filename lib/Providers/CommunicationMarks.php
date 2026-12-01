@@ -9,7 +9,9 @@ use OCP\IL10N;
 
 /**
  * The AI line and marks of the Mail and Talk messages the agent writes, decided server-side before the approval
- * card is shown, so the card shows what is saved or sent and a changed client cannot leave the line out.
+ * card is shown, so the card shows what is saved or sent. Talk's line does not depend on the client. Mail's line and
+ * marks follow the edit kind the browser decides (communicationEditKind.ts): a person who changes their own browser
+ * could declare an exempt kind for their own mail, which crosses no privilege boundary.
  *
  * - Mail: the line only for AI-written text (marked edit kinds) that reaches anyone outside the organisation; the
  *   flag (Mail's X-AI-Generated header) and a signed record for marked kinds, its id in the HTML part.

@@ -89,7 +89,8 @@ final class TasksProvider {
 		if ($ics === '' || strlen($ics) > 65536 || preg_match('/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/', $ics)) {
 			throw new Problem('Invalid iCalendar task data.', 400);
 		}
-		if (preg_match('/(?:^|\r?\n)(?:ATTENDEE|ORGANIZER|METHOD)[;:]/i', $ics)) {
+		// Unfolded first (RFC 5545 3.1), so a property name folded across lines is still found.
+		if (preg_match('/(?:^|\n)(?:ATTENDEE|ORGANIZER|METHOD)[;:]/i', preg_replace('/\r?\n[ \t]/', '', $ics) ?? '')) {
 			throw new Problem('Attendee notifications and scheduling require a separate explicitly approved operation.', 400);
 		}
 		if (preg_match('/(?:^|\r?\n)(?:RRULE|RECURRENCE-ID|RDATE|EXDATE)[;:]/i', $ics)) {
@@ -123,7 +124,7 @@ final class TasksProvider {
 			}
 			throw $error;
 		}
-		$writesEnabled = $this->configuration->providerWritesEnabled() && ($policy['writesEnabled'] ?? false);
+		$writesEnabled = $this->configuration->providerWritesEnabled('tasks') && ($policy['writesEnabled'] ?? false);
 		if (!$collections) {
 			return [];
 		}

@@ -66,21 +66,24 @@ class Configuration {
 		return in_array($section, self::RELEASED_PROVIDERS, true) || $this->get()['development'];
 	}
 
-	/** The administrator's read switch for other apps; with an app named, only where that app is available. */
-	public function providerReadsEnabled(?string $section = null): bool {
-		return $this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') === '1'
-			&& ($section === null ? ($this->get()['development'] || self::RELEASED_PROVIDERS !== []) : $this->providerAvailable($section));
+	/** The administrator's read switch for one app: on, and the app available (released, or the development option). */
+	public function providerReadsEnabled(string $section): bool {
+		return $this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') === '1' && $this->providerAvailable($section);
 	}
 
-	/** The administrator's write switch for other apps; each change still waits for the person's approval. */
-	public function providerWritesEnabled(?string $section = null): bool {
-		return $this->config->getAppValue(Application::APP_ID, 'provider_writes_enabled', '0') === '1'
-			&& ($section === null ? ($this->get()['development'] || self::RELEASED_PROVIDERS !== []) : $this->providerAvailable($section));
+	/** The administrator's write switch for one app; each change still waits for the person's approval. */
+	public function providerWritesEnabled(string $section): bool {
+		return $this->config->getAppValue(Application::APP_ID, 'provider_writes_enabled', '0') === '1' && $this->providerAvailable($section);
+	}
+
+	/** Whether the agent may use any other app at all: the browser's flag; each app is still checked on its own. */
+	public function anyProviderReadsEnabled(): bool {
+		return $this->providerSections() !== [];
 	}
 
 	/** The apps whose tools the agent offers: on in provider_policy, available, and the read switch on. */
 	public function providerSections(): array {
-		if (!$this->providerReadsEnabled()) {
+		if ($this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') !== '1') {
 			return [];
 		}
 		try {
