@@ -103,7 +103,8 @@ function mockNativeApi(overrides: Partial<NativeProvidersApi> = {}): NativeProvi
 
 		contactsBooks: vi.fn(async () => [book]),
 		contactsFind: vi.fn(async () => [contactItem]),
-		contactsRead: vi.fn(async (_book, filename) => filename ? contactReadResult : { contacts: [contactItem], complete: true }),
+		contactsSearch: vi.fn(async () => ({ contacts: [contactItem], complete: true, withheld: 0 })),
+		contactsRead: vi.fn(async (_book, filename) => filename ? contactReadResult : { contacts: [contactItem], complete: true, withheld: 0 }),
 		contactsPropose: vi.fn(async (operation, bookId, filename, vcardData, expectedEtag) => ({
 			id: 'prop-contacts-123',
 			operation,
@@ -209,8 +210,9 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 	it('finds matching contacts without collapsing duplicate names', async () => {
 		const native = mockNativeApi()
 		const result = await readThroughSdk(native, 'nc_contacts_find', { query: 'Smith' })
-		expect(result).toEqual([contactItem])
-		expect(native.contactsFind).toHaveBeenCalledWith('Smith', expect.any(AbortSignal))
+		// The list answer: up to 20 matches, whether more matched, and how many private ones were left out.
+		expect(result).toEqual({ contacts: [contactItem], complete: true, withheld: 0, limit: 20 })
+		expect(native.contactsSearch).toHaveBeenCalledWith('Smith', expect.any(AbortSignal))
 	})
 
 	it('reads individual contact properties with exact ETag', async () => {
@@ -229,7 +231,7 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 	})
 
 	it('reads a bounded address book through the composed SDK', async () => {
-		expect(await readThroughSdk(mockNativeApi(), 'nc_contacts_read', { bookId: 'contacts' })).toEqual([contactItem])
+		expect(await readThroughSdk(mockNativeApi(), 'nc_contacts_read', { bookId: 'contacts' })).toEqual({ bookId: 'contacts', contacts: [contactItem], complete: true, withheld: 0, limit: 50 })
 	})
 
 	it.each([
@@ -239,7 +241,7 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 	] as const)('blocks the model follow-up after %s contact access is revoked', async (_label, name, args) => {
 		const native = mockNativeApi()
 		vi.mocked(native.contactsRead!).mockImplementation(async (_book, filename) => {
-			if (!filename) return { contacts: [contactItem], complete: true }
+			if (!filename) return { contacts: [contactItem], complete: true, withheld: 0 }
 			throw new Error('Native contact access was revoked.')
 		})
 		if (args.filename) vi.mocked(native.contactsRead!).mockResolvedValueOnce(contactReadResult)

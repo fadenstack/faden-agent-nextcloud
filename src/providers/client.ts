@@ -67,6 +67,34 @@ export interface CalendarEvent extends ProviderResource {
 	readonly content: string
 }
 
+/** One event or task read on its own: its full source shape (for re-authorization) and its exact ETag. */
+export interface CalendarEntry extends CalendarEvent {
+	readonly etag: string
+}
+
+/** A list answer: at most 50 entries; complete=false when more matched; withheld counts entries the policy does not disclose. */
+export interface DavListAnswer {
+	readonly complete: boolean
+	readonly withheld: number
+	readonly note?: string
+}
+
+/** The UTC window of a calendar read (YYYY-MM-DDTHH:MM:SSZ). Without bounds the server reads 7 days back to 60 ahead. */
+export interface CalendarRange {
+	readonly start?: string
+	readonly end?: string
+}
+
+export interface CalendarEventsResult extends DavListAnswer {
+	readonly events: readonly CalendarEvent[]
+	readonly range: { readonly start: string, readonly end: string }
+}
+
+export interface TasksReadResult extends DavListAnswer {
+	readonly tasks: readonly CalendarEvent[]
+	readonly includeCompleted: boolean
+}
+
 export interface CalendarProposalSummary {
 	readonly id: string
 	readonly operation: 'create' | 'patch' | 'delete'
@@ -88,6 +116,8 @@ export interface CalendarCommitOutcome {
 	readonly filename?: string
 	readonly deleted?: boolean
 	readonly errorMessage?: string
+	/** The signed provenance record the server put into a marked entry (X-FADENSTACK-AI-RECORD-ID). */
+	readonly recordId?: string
 }
 
 export interface ContactSummary extends ProviderResource {
@@ -100,7 +130,11 @@ export interface ContactSummary extends ProviderResource {
 }
 
 export type ContactReadResult = (ContactSummary & { readonly etag: string })
-	| { readonly contacts: readonly ContactSummary[], readonly complete: boolean }
+	| ({ readonly contacts: readonly ContactSummary[] } & DavListAnswer)
+
+export interface ContactsFindResult extends DavListAnswer {
+	readonly contacts: readonly ContactSummary[]
+}
 
 export interface ProviderAuditItem {
 	readonly id: string
@@ -156,21 +190,25 @@ export interface NativeProvidersApi {
 	inspectAction?(id: string, signal: AbortSignal): Promise<ProviderInspection>
 	capabilities(signal: AbortSignal): Promise<readonly ProviderCapability[]>
 	calendarCollections(signal: AbortSignal): Promise<readonly CalendarCollection[]>
-	calendarEvents(collectionId: string, signal: AbortSignal): Promise<readonly CalendarEvent[]>
-	calendarEvent(collectionId: string, filename: string, signal: AbortSignal): Promise<{ readonly etag: string, readonly content: string }>
+	calendarEvents(collectionId: string, signal: AbortSignal, range?: CalendarRange): Promise<CalendarEventsResult>
+	calendarEvent(collectionId: string, filename: string, signal: AbortSignal): Promise<CalendarEntry>
 	calendarPropose(operation: 'create' | 'patch' | 'delete', collectionId: string, filename: string, icsData: string, expectedEtag?: string | null, signal?: AbortSignal): Promise<CalendarProposalSummary>
 	calendarApprove(id: string, signal?: AbortSignal): Promise<{ readonly approved: boolean }>
 	calendarCommit(id: string, signal?: AbortSignal): Promise<CalendarCommitOutcome>
 
 	tasksLists?(signal: AbortSignal): Promise<readonly CalendarCollection[]>
+	/** Open tasks only, as a bare list (the earlier shape); tasksRead answers with the whole list answer. */
 	tasksItems?(collectionId: string, signal: AbortSignal): Promise<readonly CalendarEvent[]>
-	taskItem?(collectionId: string, filename: string, signal: AbortSignal): Promise<{ readonly etag: string, readonly content: string }>
+	tasksRead?(collectionId: string, includeCompleted: boolean, signal: AbortSignal): Promise<TasksReadResult>
+	taskItem?(collectionId: string, filename: string, signal: AbortSignal): Promise<CalendarEntry>
 	tasksPropose?(operation: 'create' | 'patch' | 'delete', collectionId: string, filename: string, icsData: string, expectedEtag?: string | null, signal?: AbortSignal): Promise<CalendarProposalSummary>
 	tasksApprove?(id: string, signal?: AbortSignal): Promise<{ readonly approved: boolean }>
 	tasksCommit?(id: string, signal?: AbortSignal): Promise<CalendarCommitOutcome>
 
 	contactsBooks?(signal: AbortSignal): Promise<readonly CalendarCollection[]>
+	/** The matches as a bare list (the earlier shape); contactsSearch answers with the whole list answer. */
 	contactsFind?(query: string, signal: AbortSignal): Promise<readonly ContactSummary[]>
+	contactsSearch?(query: string, signal: AbortSignal): Promise<ContactsFindResult>
 	contactsRead?(bookId: string, filename?: string, signal?: AbortSignal): Promise<ContactReadResult>
 	contactsPropose?(operation: 'create' | 'patch' | 'delete', bookId: string, filename: string, vcardData: string, expectedEtag?: string | null, signal?: AbortSignal): Promise<CalendarProposalSummary>
 	contactsApprove?(id: string, signal?: AbortSignal): Promise<{ readonly approved: boolean }>
@@ -269,21 +307,27 @@ export function nativeProvidersApi(post: <T>(path: string, body: unknown, signal
 		},
 		capabilities: async (signal) => (await post<{ providers: ProviderCapability[] }>('/providers/capabilities', {}, signal)).providers,
 		calendarCollections: async (signal) => (await post<{ collections: CalendarCollection[] }>('/providers/calendar/collections', {}, signal)).collections,
-		calendarEvents: async (collectionId, signal) => (await post<{ events: CalendarEvent[] }>('/providers/calendar/events', { collectionId }, signal)).events,
-		calendarEvent: async (collectionId, filename, signal) => post<{ etag: string, content: string }>('/providers/calendar/event', { collectionId, filename }, signal),
+		calendarEvents: async (collectionId, signal, range = {}) => post<CalendarEventsResult>('/providers/calendar/events', {
+			collectionId,
+			...(range.start ? { start: range.start } : {}),
+			...(range.end ? { end: range.end } : {}),
+		}, signal),
+		calendarEvent: async (collectionId, filename, signal) => post<CalendarEntry>('/providers/calendar/event', { collectionId, filename }, signal),
 		calendarPropose: async (operation, collectionId, filename, icsData, expectedEtag, signal) => post<CalendarProposalSummary>('/providers/calendar/propose', { operation, collectionId, filename, icsData, expectedEtag }, signal ?? new AbortController().signal),
 		calendarApprove: async (id, signal) => post<{ approved: boolean }>(`/providers/calendar/${encodeURIComponent(id)}/approve`, {}, signal ?? new AbortController().signal),
 		calendarCommit: async (id, signal) => post<CalendarCommitOutcome>(`/providers/calendar/${encodeURIComponent(id)}/commit`, {}, signal ?? new AbortController().signal),
 
 		tasksLists: async (signal) => (await post<{ lists: CalendarCollection[] }>('/providers/tasks/lists', {}, signal ?? new AbortController().signal)).lists,
-		tasksItems: async (collectionId, signal) => (await post<{ tasks: CalendarEvent[] }>('/providers/tasks/items', { collectionId }, signal ?? new AbortController().signal)).tasks,
-		taskItem: async (collectionId, filename, signal) => post<{ etag: string, content: string }>('/providers/tasks/item', { collectionId, filename }, signal ?? new AbortController().signal),
+		tasksItems: async (collectionId, signal) => (await post<TasksReadResult>('/providers/tasks/items', { collectionId }, signal ?? new AbortController().signal)).tasks,
+		tasksRead: async (collectionId, includeCompleted, signal) => post<TasksReadResult>('/providers/tasks/items', { collectionId, includeCompleted }, signal),
+		taskItem: async (collectionId, filename, signal) => post<CalendarEntry>('/providers/tasks/item', { collectionId, filename }, signal ?? new AbortController().signal),
 		tasksPropose: async (operation, collectionId, filename, icsData, expectedEtag, signal) => post<CalendarProposalSummary>('/providers/tasks/propose', { operation, collectionId, filename, icsData, expectedEtag }, signal ?? new AbortController().signal),
 		tasksApprove: async (id, signal) => post<{ approved: boolean }>(`/providers/tasks/${encodeURIComponent(id)}/approve`, {}, signal ?? new AbortController().signal),
 		tasksCommit: async (id, signal) => post<CalendarCommitOutcome>(`/providers/tasks/${encodeURIComponent(id)}/commit`, {}, signal ?? new AbortController().signal),
 
 		contactsBooks: async (signal) => (await post<{ books: CalendarCollection[] }>('/providers/contacts/books', {}, signal ?? new AbortController().signal)).books,
-		contactsFind: async (query, signal) => (await post<{ contacts: ContactSummary[], complete: boolean }>('/providers/contacts/find', { query }, signal ?? new AbortController().signal)).contacts,
+		contactsFind: async (query, signal) => (await post<ContactsFindResult>('/providers/contacts/find', { query }, signal ?? new AbortController().signal)).contacts,
+		contactsSearch: async (query, signal) => post<ContactsFindResult>('/providers/contacts/find', { query }, signal),
 		contactsRead: async (bookId, filename, signal) => post<ContactReadResult>('/providers/contacts/read', { bookId, filename }, signal ?? new AbortController().signal),
 		contactsPropose: async (operation, bookId, filename, vcardData, expectedEtag, signal) => post<CalendarProposalSummary>('/providers/contacts/propose', { operation, bookId, filename, vcardData, expectedEtag }, signal ?? new AbortController().signal),
 		contactsApprove: async (id, signal) => post<{ approved: boolean }>(`/providers/contacts/${encodeURIComponent(id)}/approve`, {}, signal ?? new AbortController().signal),
