@@ -23,6 +23,8 @@ export interface Identity extends AppConfig {
 	providerReadsEnabled?: boolean
 	/** The other Nextcloud apps whose tools the agent offers (server-decided: on in the settings, and released or the development option). */
 	providerSections?: string[]
+	/** "Send for me (preview)": whether the administrator allows sending (in Mail, in Talk) and the person's setting. */
+	sendForMe?: SendForMe
 	filesMutationsEnabled?: boolean
 	/** Development fixtures only until native provider scope/history acceptance. */
 	extendedFilesEnabled?: boolean
@@ -42,6 +44,22 @@ export interface Identity extends AppConfig {
 	agentfileEnabled?: boolean
 	notesEnabled?: boolean
 	bookmarksEnabled?: boolean
+}
+/**
+ * The person's "Send for me (preview)" setting as the server reports it. `available`: the administrator's "Allow
+ * sending" is on for Mail or Talk (the panel's settings show the item); `mail` and `talk` per app; `on`: the person's
+ * own setting. The agent sends only with both; each message still waits for the person's Allow.
+ */
+export interface SendForMe {
+	available: boolean
+	on: boolean
+	mail: boolean
+	talk: boolean
+}
+/** The person's own route for the setting (CSRF-protected, no administrator); never an agent tool. */
+export interface SendForMeApi {
+	get(signal?: AbortSignal): Promise<SendForMe>
+	set(on: boolean, signal?: AbortSignal): Promise<SendForMe>
 }
 export interface FileMetadata {
 	id: number
@@ -669,6 +687,7 @@ export interface BookmarksApi {
 export interface FileApi {
 	readonly fileOperations?: FileOperationsApi
 	readonly nativeProviders?: NativeProvidersApi
+	readonly sendForMe?: SendForMeApi
 	history?: HistoryApi
 	tables?: TablesApi
 	deck?: DeckApi

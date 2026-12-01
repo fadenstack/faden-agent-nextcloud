@@ -6,7 +6,12 @@ namespace OCA\FadenstackAgent\Tests;
 
 require_once __DIR__ . '/Catalogue.php';
 require_once __DIR__ . '/SignedRecords.php';
+require_once __DIR__ . '/DbalStubs.php';
 
+use OCA\FadenstackAgent\History\AccessResolverRegistry;
+use OCA\FadenstackAgent\History\JournalCipher;
+use OCA\FadenstackAgent\History\JournalService;
+use OCA\FadenstackAgent\History\SqlJournalStore;
 use OCA\FadenstackAgent\Providers\AiDisclosure;
 use OCA\FadenstackAgent\Providers\CommunicationAuthority;
 use OCA\FadenstackAgent\Providers\CommunicationMarks;
@@ -18,19 +23,33 @@ use OCA\FadenstackAgent\Providers\NativeApiBridge;
 use OCA\FadenstackAgent\Providers\OrganisationDomains;
 use OCA\FadenstackAgent\Providers\ProviderPolicy;
 use OCA\FadenstackAgent\Providers\StructuredProvider;
+use OCA\FadenstackAgent\Providers\StructuredTickets;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\Problem;
 use OCA\FadenstackAgent\Service\ScopePolicy;
+use OCA\FadenstackAgent\Service\SendForMe;
 use OCP\App\IAppManager;
+use OCP\DB\IResult;
+use OCP\DB\QueryBuilder\IExpressionBuilder;
+use OCP\DB\QueryBuilder\IQueryBuilder;
 use OCP\Files\IRootFolder;
 use OCP\Http\Client\IClient;
 use OCP\Http\Client\IClientService;
 use OCP\Http\Client\IResponse;
 use OCP\IConfig;
+use OCP\IDBConnection;
 use OCP\IRequest;
 use OCP\ISession;
+use OCP\Lock\ILockingProvider;
+use OCP\Security\ICrypto;
 use OCP\Share\IManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+
+// As in DataErasureTest: OCP's unused quote() default references DBAL constants the stubs do not ship.
+interface CommunicationConnection extends IDBConnection {
+	public function quote($input, $type = null);
+}
 
 /** The planned native payload and the approval card's fields, before any ticket, journal or native write. */
 final class CommunicationProviderTest extends TestCase {
@@ -39,22 +58,34 @@ final class CommunicationProviderTest extends TestCase {
 
 	private const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 	private array $signed = [];
+	/** The person's preferences (`send_for_me`): "Send for me" on unless a test turns it off. */
+	private array $preferences = [];
+	/** The native requests the provider made: method and path. */
+	private array $requests = [];
+	private array $sessionState = [];
 
-	private function provider(string $provider, array $responses, string $language = 'en'): CommunicationProvider {
+	/** `$send`: the administrator's "Allow sending" for this app; `$sendForMe`: the person's own setting. */
+	private function provider(string $provider, array $responses, string $language = 'en', bool $send = true, bool $sendForMe = true): CommunicationProvider {
 		$tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message'];
 		$scope = ['revision' => 'communications', 'sources' => [['kind' => 'user-files']], 'destinations' => [], 'tools' => $tools, 'sourceClasses' => ['standard'],
 			'downstreamPolicy' => 'unverified', 'destinationAudiences' => ['unknown', 'shared'], 'movements' => [['source' => 'standard', 'destination' => 'unknown'], ['source' => 'standard', 'destination' => 'shared']],
 			'classificationDefault' => 'standard'];
-		$section = ['enabled' => true, 'writesEnabled' => true, 'collections' => [$provider === 'mail' ? '1' : 'abcd1234'], 'sourceClass' => 'standard'];
+		$section = ['enabled' => true, 'writesEnabled' => true, 'collections' => [$provider === 'mail' ? '1' : 'abcd1234'], 'sourceClass' => 'standard', 'sendEnabled' => $send];
 		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'provider_writes_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
 			'provider_policy' => json_encode(['version' => 1, $provider => $section]), 'scope_policy' => json_encode($scope), 'organisation_domains' => '["partner.test"]'];
+		$this->preferences = $sendForMe ? [SendForMe::KEY => json_encode(['on' => true, 'at' => '2026-12-01T09:00:00Z', 'text' => SendForMe::TEXT])] : [];
 		$config = $this->createMock(IConfig::class);
 		$config->method('getAppValue')->willReturnCallback(static fn ($app, $key, $default = '') => $settings[$key] ?? $default);
+		$config->method('getUserValue')->willReturnCallback(fn ($uid, $app, $key, $default = '') => $uid === 'alice' && $app === 'fadenstack_agent' ? $this->preferences[$key] ?? $default : $default);
 		$config->method('getSystemValueString')->willReturnCallback(static fn ($key, $default = '') => $key === 'overwrite.cli.url' ? 'https://cloud.test' : $default);
 		$config->method('getSystemValueBool')->willReturnCallback(static fn ($key, $default = false) => $default);
 		$users = $this->person('Alice Example');
 		$session = $this->createMock(ISession::class);
 		$session->method('getId')->willReturn('native-session');
+		$session->method('get')->willReturnCallback(fn ($key) => $this->sessionState[$key] ?? null);
+		$session->method('set')->willReturnCallback(function ($key, $value): void {
+			$this->sessionState[$key] = $value;
+		});
 		$request = $this->createMock(IRequest::class);
 		$request->method('getHeader')->willReturnCallback(static fn ($name) => $name === 'Cookie' ? 'session=synthetic' : 'csrf');
 		$clients = $this->createMock(IClientService::class);
@@ -62,6 +93,7 @@ final class CommunicationProviderTest extends TestCase {
 		$clients->method('newClient')->willReturn($client);
 		$client->method('request')->willReturnCallback(function ($method, $url) use ($responses): IResponse {
 			$path = substr($url, strlen('https://cloud.test'));
+			$this->requests[] = [$method, $path];
 			self::assertArrayHasKey($path, $responses, 'No unexpected native read or write is permitted.');
 			$response = $this->createMock(IResponse::class);
 			$response->method('getStatusCode')->willReturn(200);
@@ -77,10 +109,11 @@ final class CommunicationProviderTest extends TestCase {
 		$authority = new CommunicationAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policy, $apps, $users);
 		[$signed, $anchors] = $this->signedRecord(self::ID);
 		$marks = new CommunicationMarks(new AiDisclosure($this->l10nFactory($language), $users), new OrganisationDomains($config), new MessageMark(new EngineProvenance($this->cloudApi($signed, $anchors))));
+		$sending = new SendForMe($config, $configuration, $users, $apps, $this->l10nFactory($language));
 		// Planning reads natively and writes nothing: the ticket latch, journal and locks (database-backed) stay unset.
 		$class = new \ReflectionClass(CommunicationProvider::class);
 		$provider = $class->newInstanceWithoutConstructor();
-		foreach (['native' => $authority, 'configuration' => $configuration, 'users' => $users, 'session' => $session, 'marks' => $marks] as $name => $value) {
+		foreach (['native' => $authority, 'configuration' => $configuration, 'users' => $users, 'session' => $session, 'marks' => $marks, 'sending' => $sending] as $name => $value) {
 			$class->getProperty($name)->setValue($provider, $value);
 		}
 		return $provider;
@@ -245,5 +278,170 @@ final class CommunicationProviderTest extends TestCase {
 			self::assertSame(413, $error->status);
 		}
 		self::assertSame(MailHtml::MAX_BYTES, 65536);
+	}
+
+	private function talk(): array {
+		$ocs = static fn ($data) => ['ocs' => ['meta' => ['status' => 'ok', 'statuscode' => 200], 'data' => $data]];
+		$room = ['token' => 'abcd1234', 'actorType' => 'users', 'actorId' => 'alice', 'participantType' => 3, 'type' => 2, 'permissions' => 502, 'displayName' => 'Team', 'readOnly' => 0, 'lobbyState' => 0, 'isArchived' => false, 'listable' => 0];
+		return [
+			'/ocs/v2.php/apps/spreed/api/v4/room/abcd1234?format=json' => $ocs($room),
+			'/ocs/v2.php/apps/spreed/api/v4/room/abcd1234/participants?format=json&includeStatus=false' => $ocs([['roomToken' => 'abcd1234', 'actorId' => 'alice', 'actorType' => 'users', 'displayName' => 'Alice', 'participantType' => 3, 'permissions' => 502]]),
+		];
+	}
+
+	public static function switches(): array {
+		return ['the administrator\'s "Allow sending" off' => [false, true], 'the person\'s "Send for me" off' => [true, false], 'both off' => [false, false]];
+	}
+
+	#[DataProvider('switches')]
+	public function testNoSendWithoutBothSwitches(bool $send, bool $sendForMe): void {
+		foreach (['nc_mail_send_draft' => ['draftId' => 7, 'expectedRevision' => str_repeat('a', 64)], 'nc_talk_send_message' => ['roomToken' => 'abcd1234', 'message' => 'See you at three.']] as $tool => $args) {
+			$provider = $this->provider(str_starts_with($tool, 'nc_mail_') ? 'mail' : 'talk', [], 'en', $send, $sendForMe);
+			$this->requests = [];
+			try {
+				$this->plan($provider, $tool, $args);
+				self::fail($tool . ' must be refused without both switches.');
+			} catch (Problem $error) {
+				self::assertSame(403, $error->status);
+				self::assertStringStartsWith('Sending is off.', $error->getMessage());
+			}
+			self::assertSame([], $this->requests, 'Refused before any native read.');
+			self::assertSame([], $this->signed, 'Nothing is signed for a refused send.');
+		}
+	}
+
+	public function testTheOffMessageSaysTheDraftIsInMailInThePersonsLanguage(): void {
+		$args = ['draftId' => 7, 'expectedRevision' => str_repeat('a', 64)];
+		$messages = [
+			'en' => 'Sending is off. The draft is saved in Mail; send it there yourself, or turn on Send for me in the settings.',
+			'de' => 'Senden ist aus. Der Entwurf liegt in Mail; senden Sie ihn dort selbst, oder schalten Sie „Für mich senden“ in den Einstellungen ein.',
+			'fr' => "L’envoi est désactivé. Le brouillon est enregistré dans Mail\u{00A0}; envoyez-le vous-même depuis Mail, ou activez Envoyer pour moi dans les paramètres.",
+		];
+		foreach ($messages as $language => $message) {
+			try {
+				$this->plan($this->provider('mail', [], $language, true, false), 'nc_mail_send_draft', $args);
+				self::fail('Sending is off.');
+			} catch (Problem $error) {
+				self::assertSame($message, $error->getMessage());
+			}
+		}
+	}
+
+	public function testDraftsAreStillSavedWithSendingOff(): void {
+		$plan = $this->plan($this->provider('mail', $this->mailResponses(), 'en', false, false), 'nc_mail_save_draft',
+			['accountRef' => '1', 'subject' => 'Plan', 'body' => 'Hi Bob', 'recipients' => ['bob@example.test']]);
+		self::assertSame(['save_local_draft', 'persist_imap'], $plan['steps']);
+	}
+
+	public function testTalkIsReadOnlyForTheAgentWithoutBothSwitchesWhileMailKeepsItsSendTool(): void {
+		$talk = fn (bool $send, bool $sendForMe): array => $this->provider('talk', $this->talk(), 'en', $send, $sendForMe)->capabilities()[0];
+		self::assertSame(['nc_talk_read', 'nc_talk_send_message'], $talk(true, true)['tools']);
+		foreach ([[false, true], [true, false], [false, false]] as [$send, $sendForMe]) {
+			$capability = $talk($send, $sendForMe);
+			self::assertSame(['nc_talk_read'], $capability['tools'], 'nc_talk_send_message is not offered.');
+			self::assertFalse($capability['canWrite']);
+			self::assertSame('read-only', $capability['conflict']);
+		}
+		// Mail: the send tool stays, so the model can say that sending is off; its proposal answers so (above).
+		$mail = $this->provider('mail', $this->mailResponses(), 'en', false, false)->capabilities()[0];
+		self::assertSame(['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft'], $mail['tools']);
+	}
+
+	/** A proposal as propose() and approve() leave it in the session: allowed, its ticket approved. */
+	private function approved(CommunicationProvider $provider, string $tool, array $args): array {
+		$p = $this->plan($provider, $tool, $args);
+		$p['id'] = str_repeat('b', 48);
+		$p['expires'] = time() + 600;
+		$p['binding'] = (new \ReflectionMethod($provider, 'binding'))->invoke($provider, $p['resource']);
+		$p['approved'] = false;
+		$p['digest'] = StructuredProvider::digest($p);
+		// Not a journal id: the journal (which holds nothing here) refuses it at once.
+		[$p['actionId'], $p['ticket'], $p['approved']] = ['synthetic-action', 'synthetic-ticket', true];
+		$this->sessionState['fadenstack_agent.communications'] = [$p['id'] => $p];
+		return [$p['id'], $p['digest']];
+	}
+
+	/**
+	 * What a commit needs beyond planning: the ticket latch over a scripted database that answers `$state`, a journal
+	 * that holds nothing, and locks. Returns the ticket states the commit writes, in order.
+	 */
+	private function committing(CommunicationProvider $provider, string $state): \ArrayObject {
+		$moves = new \ArrayObject();
+		$result = $this->createMock(IResult::class);
+		$result->method('fetchOne')->willReturn($state);
+		$query = $this->createMock(IQueryBuilder::class);
+		foreach (['where', 'andWhere', 'select', 'from', 'update'] as $method) {
+			$query->method($method)->willReturnSelf();
+		}
+		$query->method('expr')->willReturn($this->createMock(IExpressionBuilder::class));
+		$query->method('createNamedParameter')->willReturnArgument(0);
+		$query->method('set')->willReturnCallback(static function ($key, $value) use ($query, $moves) {
+			$moves[] = $value;
+			return $query;
+		});
+		$query->method('executeQuery')->willReturn($result);
+		$query->method('executeStatement')->willReturn(1);
+		$tickets = $this->getMockBuilder(CommunicationConnection::class)->getMock();
+		$tickets->method('getQueryBuilder')->willReturn($query);
+		$journal = $this->getMockBuilder(CommunicationConnection::class)->disableAutoReturnValueGeneration()->getMock();
+		$journal->expects(self::never())->method('getQueryBuilder');
+		$class = new \ReflectionClass(CommunicationProvider::class);
+		$locks = $this->createMock(ILockingProvider::class);
+		foreach (['tickets' => new StructuredTickets($tickets, $locks), 'locks' => $locks,
+			'journal' => new JournalService(new SqlJournalStore($journal), new JournalCipher($this->createMock(ICrypto::class)), new AccessResolverRegistry())] as $name => $value) {
+			$class->getProperty($name)->setValue($provider, $value);
+		}
+		return $moves;
+	}
+
+	public function testTurningSendForMeOffAfterAllowStopsTheSendAtCommit(): void {
+		$args = ['roomToken' => 'abcd1234', 'message' => 'See you at three.'];
+		// Still on: the commit gets as far as dispatching (the empty journal then stops it before Talk is asked).
+		$provider = $this->provider('talk', $this->talk());
+		[$id, $digest] = $this->approved($provider, 'nc_talk_send_message', $args);
+		$moves = $this->committing($provider, 'approved');
+		try {
+			$provider->commit($id, $digest, 0);
+			self::fail('The empty journal stops the fixture before Talk.');
+		} catch (Problem $error) {
+			self::assertStringNotContainsString('Sending is off', $error->getMessage());
+		} catch (\Throwable) {
+			// The journal's own refusal.
+		}
+		self::assertSame(['dispatching', 'finished'], $moves->getArrayCopy());
+
+		// Turned off after Allow: the commit checks again and refuses before anything is dispatched.
+		$provider = $this->provider('talk', $this->talk());
+		[$id, $digest] = $this->approved($provider, 'nc_talk_send_message', $args);
+		$moves = $this->committing($provider, 'approved');
+		$this->preferences = [];
+		$this->requests = [];
+		try {
+			$provider->commit($id, $digest, 0);
+			self::fail('The send must be refused.');
+		} catch (Problem $error) {
+			self::assertSame(403, $error->status);
+			self::assertSame('Sending is off. Post the message in Talk yourself, or turn on Send for me in the settings.', $error->getMessage());
+		}
+		self::assertSame(['finished'], $moves->getArrayCopy(), 'Never dispatching; the ticket is finished.');
+		self::assertSame([], array_filter($this->requests, static fn ($request) => $request[0] !== 'GET'), 'Nothing was sent to Talk.');
+	}
+
+	public function testEveryLaterStepThatCanSendChecksBothSwitchesAgain(): void {
+		// A step after the first is not planned again: the commit's own check stops it (Talk's ticket made to wait here).
+		$provider = $this->provider('talk', $this->talk());
+		[$id, $digest] = $this->approved($provider, 'nc_talk_send_message', ['roomToken' => 'abcd1234', 'message' => 'See you at three.']);
+		$moves = $this->committing($provider, 'awaiting_step');
+		$this->preferences = [];
+		$this->requests = [];
+		try {
+			$provider->commit($id, $digest, 0);
+			self::fail('The send must be refused.');
+		} catch (Problem $error) {
+			self::assertSame(403, $error->status);
+			self::assertStringStartsWith('Sending is off.', $error->getMessage());
+		}
+		self::assertSame(['finished'], $moves->getArrayCopy());
+		self::assertSame([], array_filter($this->requests, static fn ($request) => $request[0] !== 'GET'));
 	}
 }

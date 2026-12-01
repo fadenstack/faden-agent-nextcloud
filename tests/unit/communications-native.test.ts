@@ -11,7 +11,9 @@ import type { ProviderResource } from '../../src/providers/scope.ts'
 
 const rev = 'a'.repeat(64)
 const tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message']
+// Sending allowed in Mail and Talk, and the person's "Send for me" on (send-for-me.test.ts covers it off).
 const identity: Identity = { userId: 'alice', binding: 'native-session', enabled: true, agent: 'communications', serverUrl: 'https://faden.test', development: true, providerReadsEnabled: true,
+	sendForMe: { available: true, on: true, mail: true, talk: true },
 	scopePolicy: { version: 'test', gatewayOrigin: 'https://faden.test', sources: [{ kind: 'user-files' }], destinations: [], tools, sourceClasses: ['standard'], downstreamPolicy: 'unverified',
 		destinationAudiences: ['unknown', 'shared'], movements: [{ source: 'standard', destination: 'unknown' }, { source: 'standard', destination: 'shared' }], developmentLoopback: true } }
 async function flow(name: string, options: { unavailable?: boolean; unknown?: boolean; stopAfterFirst?: boolean; refused?: boolean; display?: { label: string, after: string }[] } = {}) {

@@ -47,6 +47,7 @@ class FileService {
 		private IManager $shares,
 		private ServerVersion $version,
 		private FileProvenance $fileProvenance,
+		private SendForMe $sendForMe,
 	) {
 	}
 
@@ -130,7 +131,9 @@ class FileService {
 		$s = $this->state();
 		$config = $this->config->get();
 		$policy = $config['enabled'] && $config['agent'] && $config['serverUrl'] ? $this->scope->getPolicy($s['user'], $config['serverUrl']) : null;
-		return ['userId' => $s['user'], 'binding' => $s['binding'], ...$config, 'scopePolicy' => $policy, 'fileProvenanceEnabled' => $this->config->fileProvenanceEnabled(), 'historyEnabled' => $this->config->historyEnabled(), 'filesReadsEnabled' => $this->config->filesReadsEnabled(), 'folderCreateEnabled' => $this->config->folderCreateEnabled(), 'providerReadsEnabled' => $this->config->anyProviderReadsEnabled(), 'providerSections' => $policy === null ? [] : $this->config->providerSections(), 'filesMutationsEnabled' => $this->config->filesMutationsEnabled()];
+		return ['userId' => $s['user'], 'binding' => $s['binding'], ...$config, 'scopePolicy' => $policy, 'fileProvenanceEnabled' => $this->config->fileProvenanceEnabled(), 'historyEnabled' => $this->config->historyEnabled(), 'filesReadsEnabled' => $this->config->filesReadsEnabled(), 'folderCreateEnabled' => $this->config->folderCreateEnabled(), 'providerReadsEnabled' => $this->config->anyProviderReadsEnabled(), 'providerSections' => $policy === null ? [] : $this->config->providerSections(), 'filesMutationsEnabled' => $this->config->filesMutationsEnabled(),
+			// "Send for me (preview)": the panel's settings item shows when the administrator allows sending in Mail or Talk.
+			'sendForMe' => $this->sendForMe->state()];
 	}
 
 	public function check(string $binding): void {

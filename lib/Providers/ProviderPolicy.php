@@ -46,6 +46,8 @@ final class ProviderPolicy {
 			$collections = $config['collections'];
 			$sourceClass = $config['sourceClass'];
 			$writesAllowed = $config['writesEnabled'] && $this->configuration->providerWritesEnabled($section);
+			// The administrator's "Allow sending" (Mail and Talk); the person's own "Send for me" is checked apart (SendForMe).
+			$sendAllowed = $writesAllowed && $config['sendEnabled'] && in_array($section, ProviderPolicyDocument::SENDING, true);
 		} catch (\OutOfBoundsException) {
 			throw new Problem(ucfirst($section) . ' tools have not been configured.', 403);
 		} catch (\Throwable) {
@@ -57,7 +59,7 @@ final class ProviderPolicy {
 		$base = $this->filesPolicy->getPolicy($uid, $this->configuration->get()['serverUrl']);
 		$policyVersion = hash('sha256', json_encode([$uid, $base['version'], $value, $writesAllowed], JSON_THROW_ON_ERROR));
 		return ['actor' => $uid, 'collections' => $collections, 'sourceClass' => $sourceClass,
-			'policyVersion' => $policyVersion, 'processing' => $base, 'writesEnabled' => $writesAllowed];
+			'policyVersion' => $policyVersion, 'processing' => $base, 'writesEnabled' => $writesAllowed, 'sendEnabled' => $sendAllowed];
 	}
 
 	public function calendar(): array {

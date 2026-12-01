@@ -1,7 +1,8 @@
 import { AgentPairing, AgentTokenProvider, FadenstackClient, loginWithPassword, MemoryTokenStore } from '@fadenstack/client'
 import type { ChatUpdate, FetchLike, PairingStart } from '@fadenstack/client'
-import { FadenstackAgent, MemoryApprovalStore, MemoryAuditLog, MemorySessionStore, StageOrder } from '@fadenstack/agents'
-import type { MessageAttachment, ToolCallContext } from '@fadenstack/agents'
+import { FadenstackAgent, MemoryApprovalStore, MemoryAuditLog, MemorySessionStore, StageOrder, toolHook } from '@fadenstack/agents'
+import type { MessageAttachment, ToolCallContext, ToolCallHookContext, ToolHookVerdict } from '@fadenstack/agents'
+import { t } from '@nextcloud/l10n'
 import { AgentChatViewModel, ApprovalBroker, AttachmentViewModel, MyDataSettingsViewModel, StopEverythingViewModel } from '@fadenstack/ui'
 import type { ApprovalPart, PreferenceStore, ToolCallPart } from '@fadenstack/ui'
 import { browserChatServices, browserSaveFile } from '@fadenstack/ui-web'
@@ -247,7 +248,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		const tasksEnabled = !this.#providerReads && experimental && config.tasksEnabled === true && !!files.tasks
 		const contactsEnabled = !this.#providerReads && experimental && config.contactsEnabled === true && !!files.contacts
 		const mailEnabled = (native('mail') && !!files.nativeProviders?.communicationPropose) || (experimental && config.mailEnabled === true && !!files.mail)
-		const talkEnabled = (native('talk') && !!files.nativeProviders?.communicationPropose) || (experimental && config.talkEnabled === true && !!files.talk)
+		const nativeTalk = native('talk') && !!files.nativeProviders?.communicationPropose
+		const talkEnabled = nativeTalk || (experimental && config.talkEnabled === true && !!files.talk)
+		// Talk is read-only for the agent unless the administrator allows sending in Talk ("Allow sending"). The person's
+		// own "Send for me (preview)" decides each turn: the server lists nc_talk_send_message among the turn's Talk
+		// tools only while it is on (and refuses the send otherwise), so switching it applies from the next message.
+		const talkSends = !nativeTalk || config.sendForMe?.talk === true
 		const nativeContent = !!this.#providerReads && !!files.nativeProviders?.contentPropose
 		const nativeEngines = !!this.#providerReads && !!files.nativeProviders?.contentRead
 		const collectivesEnabled = !nativeContent && experimental && config.collectivesEnabled === true && !!files.collectives
@@ -280,7 +286,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			.addTools(...(tasksEnabled ? tasksTools(this) : []))
 			.addTools(...(contactsEnabled ? contactsTools(this) : []))
 			.addTools(...(mailEnabled ? mailTools(this) : []))
-			.addTools(...(talkEnabled ? talkTools(this) : []))
+			.addTools(...(talkEnabled ? talkTools(this).filter((tool) => talkSends || tool.name !== 'nc_talk_send_message') : []))
 			.addTools(...(collectivesEnabled ? collectivesTools(this) : []))
 			.addTools(...(formsEnabled ? formsTools(this) : []))
 			.addTools(...(whiteboardEnabled ? whiteboardTools(this) : []))
@@ -368,6 +374,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// errors and timings, never a prompt, an answer, an argument or a result. "Copy details" in "Report a problem"
 			// adds its last entries; "Your data" exports and removes it.
 			.useBrowserLog()
+			// "Send for me (preview)": a send without both switches is declined by the app before any card (see #sendGate).
+			.addHooks({ name: 'nextcloud-send-for-me', beforeToolCall: (call, signal) => this.#sendGate(call, signal) })
 			// The SDK's marking: what the person copies out of the chat carries the AI mark in its HTML, signed by the
 			// organisation's server, in the panel's language. Native writes keep their own marking below.
 			.use(provenanceModule({ strings: () => markStringsFor(this.chat.language === 'auto' ? language : this.chat.language) }))
@@ -3667,6 +3675,23 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	 * requests. The send then ends without a second copy of the same words: it is stopped, and a stopped send shows no
 	 * error (from SDK 0.3.1-rc.4 an empty message reads as "Something went wrong"). Any other refusal is shown as it is.
 	 */
+	/**
+	 * "Send for me (preview)": a Mail or Talk send while the administrator's "Allow sending" for that app or the person's
+	 * own setting is off is declined by the app before any card, with the words that say what to do, which the model passes
+	 * on (the draft stays in Mail). The setting is read from the server at each send, so it is the current one. The server
+	 * checks the same again at the proposal, the approval and each step that sends.
+	 */
+	async #sendGate(call: ToolCallHookContext, signal: AbortSignal): Promise<ToolHookVerdict | undefined> {
+		if (call.source !== 'host' || !['nc_mail_send_draft', 'nc_talk_send_message'].includes(call.toolName) || !this.files.sendForMe || !this.files.nativeProviders?.communicationPropose) {
+			return undefined
+		}
+		const state = await this.files.sendForMe.get(signal)
+		if (call.toolName === 'nc_mail_send_draft') {
+			return state.on && state.mail ? undefined : toolHook.deny(t('fadenstack_agent', 'Sending is off. The draft is saved in Mail; send it there yourself, or turn on Send for me in the settings.'))
+		}
+		return state.on && state.talk ? undefined : toolHook.deny(t('fadenstack_agent', 'Sending is off. Post the message in Talk yourself, or turn on Send for me in the settings.'))
+	}
+
 	async #refused(error: unknown, signal: AbortSignal): Promise<never> {
 		if (isAgentDisabled(error) && await this.agent.checkAgain(signal).catch(() => false)) {
 			this.chat.stop()

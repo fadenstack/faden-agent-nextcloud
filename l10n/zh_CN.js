@@ -481,5 +481,13 @@ OC.L10N.register("fadenstack_agent", {
   "Original draft": "原始草稿",
   "Retire only after the replacement or SMTP acceptance is independently verified; Stop can retain both.": "仅在独立验证替换稿或 SMTP 接收后才撤销；停止可能会同时保留两者。",
   "Create a new draft.": "创建新草稿。",
-  "%1$s: %2$s": "%1$s：%2$s"
+  "%1$s: %2$s": "%1$s：%2$s",
+  "Allow sending": "允许发送",
+  "The agent may send a mail or post a Talk message for people who turn on Send for me in their panel. Each message still waits for their Allow.": "对于在面板中开启“代我发送”的人员，智能体可以代其发送邮件或发布 Talk 消息。每条消息仍需等待其点击“允许”。",
+  "Send for me (preview)": "代我发送（预览）",
+  "Let the agent send mail and Talk messages for me": "让智能体代我发送邮件和 Talk 消息",
+  "When you turn this on, the agent can send a mail or post a Talk message in your name. Each one still waits for your Allow and shows who will receive it. Once sent, it cannot be called back. This is a preview and can make mistakes: read each message before you allow it. You can turn this off at any time.": "开启后，智能体可以以您的名义发送邮件或发布 Talk 消息。每条消息仍需等待您点击“允许”，并显示接收者。一经发送，便无法撤回。这是预览功能，可能会出错：请在允许之前阅读每条消息。您可以随时关闭此功能。",
+  "Send for me (preview). Once sent, the message cannot be called back.": "代我发送（预览）。消息一经发送，便无法撤回。",
+  "Sending is off. The draft is saved in Mail; send it there yourself, or turn on Send for me in the settings.": "发送已关闭。草稿已保存在 Mail 中；请在 Mail 中自行发送，或在设置中开启“代我发送”。",
+  "Sending is off. Post the message in Talk yourself, or turn on Send for me in the settings.": "发送已关闭。请在 Talk 中自行发布消息，或在设置中开启“代我发送”。"
 }, "nplurals=1; plural=0;");

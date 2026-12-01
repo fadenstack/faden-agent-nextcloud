@@ -119,7 +119,8 @@ class Configuration {
 		}
 		$apps = [];
 		foreach (self::RELEASED_PROVIDERS as $section) {
-			$apps[$section] = ['enabled' => false, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard'];
+			$sending = in_array($section, ProviderPolicyDocument::SENDING, true);
+			$apps[$section] = ['enabled' => false, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard', ...($sending ? ['sendEnabled' => false] : [])];
 			if (array_key_exists($section, $document)) {
 				try {
 					$apps[$section] = ProviderPolicyDocument::section($document[$section]);
@@ -127,13 +128,34 @@ class Configuration {
 					$valid = false;
 				}
 			}
+			// "Allow sending" is a switch of Mail and Talk only.
+			if (!$sending) {
+				unset($apps[$section]['sendEnabled']);
+			}
 		}
 		return ['apps' => $apps, 'policyValid' => $valid, 'organisationDomains' => $this->organisationDomains()];
 	}
 
 	/**
+	 * The administrator's "Allow sending" for Mail or Talk: the app is active (on, released or the development option,
+	 * the read switch), "propose changes" is on, and sending is on. The person's own "Send for me" is checked apart.
+	 */
+	public function sendingAllowed(string $section): bool {
+		if (!in_array($section, ProviderPolicyDocument::SENDING, true) || !in_array($section, $this->providerSections(), true) || !$this->providerWritesEnabled($section)) {
+			return false;
+		}
+		try {
+			$config = ProviderPolicyDocument::section(ProviderPolicyDocument::decode($this->config->getAppValue(Application::APP_ID, 'provider_policy', ''))[$section] ?? null);
+		} catch (\Throwable) {
+			return false;
+		}
+		return $config['writesEnabled'] && $config['sendEnabled'];
+	}
+
+	/**
 	 * Saves the settings page's per-app switches. Apps the page does not show (development-only ones, set with occ)
-	 * are kept as they are. The read and write switches follow the sections: on when any app is on.
+	 * are kept as they are. The read and write switches follow the sections: on when any app is on. "Allow sending"
+	 * (Mail and Talk only) is kept only while the app and "propose changes" are on.
 	 */
 	public function saveProviders(array $apps, array $organisationDomains): array {
 		if (array_diff(array_keys($apps), self::RELEASED_PROVIDERS)) {
@@ -146,7 +168,7 @@ class Configuration {
 			throw new Problem('The saved app settings cannot be read. Correct provider_policy with occ first.', 409);
 		}
 		foreach ($apps as $section => $input) {
-			if (!is_array($input) || !is_bool($input['enabled'] ?? null) || !is_bool($input['writesEnabled'] ?? null)
+			if (!is_array($input) || !is_bool($input['enabled'] ?? null) || !is_bool($input['writesEnabled'] ?? null) || !is_bool($input['sendEnabled'] ?? false)
 				|| !is_array($input['collections'] ?? null) || !in_array($input['sourceClass'] ?? null, ['standard', 'protected'], true)) {
 				throw new Problem('Check the settings of ' . $section . '.', 400);
 			}
@@ -162,6 +184,9 @@ class Configuration {
 			}
 			$entry = ['enabled' => $input['enabled'], 'collections' => $collections, 'sourceClass' => $input['sourceClass'],
 				'writesEnabled' => $input['enabled'] && $input['writesEnabled']];
+			if (in_array($section, ProviderPolicyDocument::SENDING, true)) {
+				$entry['sendEnabled'] = $entry['writesEnabled'] && ($input['sendEnabled'] ?? false);
+			}
 			try {
 				ProviderPolicyDocument::section($entry);
 				$this->assertCollections($section, $collections);

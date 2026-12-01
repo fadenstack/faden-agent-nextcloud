@@ -13,7 +13,8 @@ use OCP\IDBConnection;
 
 /**
  * Erases what the app keeps about people (GDPR Art. 5(1)(e) and Art. 17): the undo journal with its encrypted
- * snapshots, open provider tickets, and each user's sealed workflow-engine credentials. The organisation's settings
+ * snapshots, open provider tickets, each user's sealed workflow-engine credentials and "Send for me" choice (user
+ * preferences, all of them gone with deleteAppFromAllUsers when the app is switched off). The organisation's settings
  * (server address, agent, policies) are not personal data and stay, so a switched-off app comes back paired.
  * Files the agent wrote keep their AI marking: that belongs to the file, not to the app.
  */
@@ -30,10 +31,12 @@ final class DataErasure {
 	}
 
 	/**
-	 * A deleted Nextcloud user: their journal rows and open tickets. Nextcloud itself deletes the user's preferences,
-	 * which hold the sealed engine credentials. Returns the number of journal actions erased.
+	 * A deleted Nextcloud user: their "Send for me" choice, their journal rows and open tickets. Nextcloud itself also
+	 * deletes the user's preferences, which hold the sealed engine credentials; the choice is erased here first, so it
+	 * goes even when the journal cannot be erased now. Returns the number of journal actions erased.
 	 */
 	public function forUser(string $uid): int {
+		$this->config->deleteUserValue($uid, Application::APP_ID, SendForMe::KEY);
 		if (!$this->installed()) {
 			return 0;
 		}

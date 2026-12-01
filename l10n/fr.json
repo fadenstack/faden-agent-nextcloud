@@ -484,7 +484,15 @@
     "Original draft": "Brouillon d’origine",
     "Retire only after the replacement or SMTP acceptance is independently verified; Stop can retain both.": "Ne retirer qu’une fois le remplacement ou l’acceptation par SMTP vérifié indépendamment ; Arrêter peut conserver les deux.",
     "Create a new draft.": "Créer un nouveau brouillon.",
-    "%1$s: %2$s": "%1$s : %2$s"
+    "%1$s: %2$s": "%1$s : %2$s",
+    "Allow sending": "Autoriser l’envoi",
+    "The agent may send a mail or post a Talk message for people who turn on Send for me in their panel. Each message still waits for their Allow.": "L’agent peut envoyer un e-mail ou publier un message Talk pour les personnes qui activent Envoyer pour moi dans leur panneau. Chaque message attend toujours qu’elles cliquent sur Autoriser.",
+    "Send for me (preview)": "Envoyer pour moi (aperçu)",
+    "Let the agent send mail and Talk messages for me": "Laisser l’agent envoyer des e-mails et des messages Talk pour moi",
+    "When you turn this on, the agent can send a mail or post a Talk message in your name. Each one still waits for your Allow and shows who will receive it. Once sent, it cannot be called back. This is a preview and can make mistakes: read each message before you allow it. You can turn this off at any time.": "Lorsque vous activez cette option, l’agent peut envoyer un e-mail ou publier un message Talk en votre nom. Chacun attend toujours que vous cliquiez sur Autoriser et indique qui le recevra. Une fois envoyé, il ne peut plus être rappelé. Il s’agit d’un aperçu qui peut faire des erreurs : lisez chaque message avant de l’autoriser. Vous pouvez désactiver cette option à tout moment.",
+    "Send for me (preview). Once sent, the message cannot be called back.": "Envoyer pour moi (aperçu). Une fois envoyé, le message ne peut plus être rappelé.",
+    "Sending is off. The draft is saved in Mail; send it there yourself, or turn on Send for me in the settings.": "L’envoi est désactivé. Le brouillon est enregistré dans Mail ; envoyez-le vous-même depuis Mail, ou activez Envoyer pour moi dans les paramètres.",
+    "Sending is off. Post the message in Talk yourself, or turn on Send for me in the settings.": "L’envoi est désactivé. Publiez le message vous-même dans Talk, ou activez Envoyer pour moi dans les paramètres."
   },
   "pluralForm": "nplurals=2; plural=(n > 1);"
 }

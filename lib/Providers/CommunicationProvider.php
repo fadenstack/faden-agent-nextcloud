@@ -10,6 +10,7 @@ use OCA\FadenstackAgent\History\JournalService;
 use OCA\FadenstackAgent\History\VerifiedReadback;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\Problem;
+use OCA\FadenstackAgent\Service\SendForMe;
 use OCP\ISession;
 use OCP\IUserSession;
 use OCP\Lock\ILockingProvider;
@@ -19,6 +20,8 @@ final class CommunicationProvider {
 	private const KEY = 'fadenstack_agent.communications';
 	public const LIMITATION = 'Native last-write-wins: native editors are not locked by our preflight. MIME dates, IDs and encoding can change. Attachments require a verified native byte-preserving round trip; unsafe text normalization requires the native editor. Each step is recorded before dispatch. Stop blocks subsequent steps, not an already accepted send. Partial drafts/outbox entries are retained. SMTP acceptance is not recipient delivery. Native notifications may occur. Audit only; no Undo or Redo.';
 	private const TOOLS = ['mail' => ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft'], 'talk' => ['nc_talk_read', 'nc_talk_send_message']];
+	/** The tools that send: each needs the administrator's "Allow sending" and the person's "Send for me" (SendForMe). */
+	private const SENDS = ['nc_mail_send_draft', 'nc_talk_send_message'];
 	private ?string $attempt = null;
 	private bool $dispatched = false;
 	private bool $partial = false;
@@ -31,6 +34,7 @@ final class CommunicationProvider {
 		private StructuredTickets $tickets,
 		private ILockingProvider $locks,
 		private CommunicationMarks $marks,
+		private SendForMe $sending,
 	) {
 	}
 	public function attemptId(): ?string {
@@ -84,9 +88,12 @@ final class CommunicationProvider {
 					// "personal": the person's own conversations, with their current write rights.
 					$values = [...$values, ...$this->native->talkRooms()];
 				}
+				// Without both sending switches Talk is read-only for the agent. Mail keeps nc_mail_send_draft, which then
+				// answers that sending is off: the model can tell the person, and the draft stays in Mail.
+				$talkSends = $provider === 'talk' && $this->sending->open($policy);
 				foreach ($values as $value) {
 					$tools[] = self::TOOLS[$provider][0];
-					if ($policy['writesEnabled'] && $this->configuration->folderDispatchSupported() && ($provider === 'mail' || $value['canWrite'])) {
+					if ($policy['writesEnabled'] && $this->configuration->folderDispatchSupported() && ($provider === 'mail' || ($value['canWrite'] && $talkSends))) {
 						$tools = array_merge($tools, array_slice(self::TOOLS[$provider], 1));
 					}
 				}
@@ -219,6 +226,10 @@ final class CommunicationProvider {
 		$policy = $this->native->policy($provider);
 		if (!$policy['writesEnabled'] || !in_array($toolName, $policy['processing']['tools'], true)) {
 			throw new Problem('This native write is disabled.', 403);
+		}
+		// A send needs both switches, here at the proposal and again at approval and commit (validate() plans again).
+		if (in_array($toolName, self::SENDS, true)) {
+			$this->sending->assert($policy, $provider);
 		}
 		if ($provider === 'talk') {
 			if (array_diff(array_keys($args), ['roomToken', 'message', 'replyTo', 'editKind']) || !is_string($args['roomToken'] ?? null) || !is_string($args['message'] ?? null)
@@ -449,6 +460,11 @@ final class CommunicationProvider {
 			$value = $p['provider'] === 'mail' ? $this->native->mailboxes((int)$p['collectionId']) : $this->native->talkRoom($p['collectionId']);
 			if (!$value['policy']['writesEnabled'] || !hash_equals($value['authorityRevision'], $p['authority'])) {
 				throw new Problem('Native access, audience or configuration changed.', 409);
+			}
+			// Both sending switches again before each step that can send (staging and sending; retiring the original
+			// draft comes after the send): "Send for me" turned off, or sending disallowed, stops a pending send.
+			if (in_array($p['toolName'], self::SENDS, true) && ($p['steps'][$index] ?? '') !== 'retire_source') {
+				$this->sending->assert($value['policy'], $p['provider']);
 			}
 			if (!$this->tickets->move($identity, $id, [$first ? 'approved' : 'awaiting_step'], 'dispatching')) {
 				throw new Problem('This native step was cancelled or dispatched.', 410);

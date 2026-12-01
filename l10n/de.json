@@ -484,7 +484,15 @@
     "Original draft": "Ursprünglicher Entwurf",
     "Retire only after the replacement or SMTP acceptance is independently verified; Stop can retain both.": "Erst entfernen, wenn der Ersatz oder die SMTP-Annahme unabhängig bestätigt ist; Stoppen kann beide bestehen lassen.",
     "Create a new draft.": "Einen neuen Entwurf erstellen.",
-    "%1$s: %2$s": "%1$s: %2$s"
+    "%1$s: %2$s": "%1$s: %2$s",
+    "Allow sending": "Senden erlauben",
+    "The agent may send a mail or post a Talk message for people who turn on Send for me in their panel. Each message still waits for their Allow.": "Für Personen, die in ihrem Panel „Für mich senden“ einschalten, darf der Agent eine E-Mail senden oder eine Talk-Nachricht schreiben. Jede Nachricht wartet weiter auf ihr Erlauben.",
+    "Send for me (preview)": "Für mich senden (Vorschau)",
+    "Let the agent send mail and Talk messages for me": "Den Agenten E-Mails und Talk-Nachrichten für mich senden lassen",
+    "When you turn this on, the agent can send a mail or post a Talk message in your name. Each one still waits for your Allow and shows who will receive it. Once sent, it cannot be called back. This is a preview and can make mistakes: read each message before you allow it. You can turn this off at any time.": "Wenn Sie das einschalten, kann der Agent in Ihrem Namen eine E-Mail senden oder eine Talk-Nachricht schreiben. Jede wartet weiter auf Ihr Erlauben und zeigt, wer sie erhält. Gesendet lässt sie sich nicht zurückholen. Dies ist eine Vorschau und kann Fehler machen: Lesen Sie jede Nachricht, bevor Sie sie erlauben. Sie können das jederzeit ausschalten.",
+    "Send for me (preview). Once sent, the message cannot be called back.": "Für mich senden (Vorschau). Einmal gesendet, lässt sich die Nachricht nicht zurückholen.",
+    "Sending is off. The draft is saved in Mail; send it there yourself, or turn on Send for me in the settings.": "Senden ist aus. Der Entwurf liegt in Mail; senden Sie ihn dort selbst, oder schalten Sie „Für mich senden“ in den Einstellungen ein.",
+    "Sending is off. Post the message in Talk yourself, or turn on Send for me in the settings.": "Senden ist aus. Schreiben Sie die Nachricht selbst in Talk, oder schalten Sie „Für mich senden“ in den Einstellungen ein."
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }

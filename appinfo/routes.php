@@ -76,6 +76,8 @@ return ['routes' => [
 	['name' => 'config#get', 'url' => '/config', 'verb' => 'GET'],
 	['name' => 'config#save', 'url' => '/config', 'verb' => 'PUT'],
 	['name' => 'config#saveProviders', 'url' => '/config/providers', 'verb' => 'PUT'],
+	['name' => 'config#sendForMe', 'url' => '/settings/send-for-me', 'verb' => 'GET'],
+	['name' => 'config#saveSendForMe', 'url' => '/settings/send-for-me', 'verb' => 'PUT'],
 	['name' => 'files#select', 'url' => '/context', 'verb' => 'POST'],
 	['name' => 'files#scope', 'url' => '/scope/resource', 'verb' => 'POST'],
 	['name' => 'files#searchPlan', 'url' => '/search/plan', 'verb' => 'POST'],

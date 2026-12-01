@@ -483,5 +483,13 @@ OC.L10N.register("fadenstack_agent", {
   "Original draft": "Borrador original",
   "Retire only after the replacement or SMTP acceptance is independently verified; Stop can retain both.": "Retirar solo cuando se verifique de forma independiente el reemplazo o la aceptación por SMTP; Detener puede conservar ambos.",
   "Create a new draft.": "Crear un borrador nuevo.",
-  "%1$s: %2$s": "%1$s: %2$s"
+  "%1$s: %2$s": "%1$s: %2$s",
+  "Allow sending": "Permitir el envío",
+  "The agent may send a mail or post a Talk message for people who turn on Send for me in their panel. Each message still waits for their Allow.": "El agente puede enviar un correo o publicar un mensaje de Talk por las personas que activen Enviar por mí en su panel. Cada mensaje sigue esperando a que pulsen Permitir.",
+  "Send for me (preview)": "Enviar por mí (vista previa)",
+  "Let the agent send mail and Talk messages for me": "Dejar que el agente envíe correos y mensajes de Talk por mí",
+  "When you turn this on, the agent can send a mail or post a Talk message in your name. Each one still waits for your Allow and shows who will receive it. Once sent, it cannot be called back. This is a preview and can make mistakes: read each message before you allow it. You can turn this off at any time.": "Cuando active esta opción, el agente podrá enviar un correo o publicar un mensaje de Talk en su nombre. Cada uno sigue esperando a que usted pulse Permitir y muestra quién lo recibirá. Una vez enviado, no se puede recuperar. Es una vista previa y puede cometer errores: lea cada mensaje antes de permitirlo. Puede desactivar esta opción en cualquier momento.",
+  "Send for me (preview). Once sent, the message cannot be called back.": "Enviar por mí (vista previa). Una vez enviado, el mensaje no se puede recuperar.",
+  "Sending is off. The draft is saved in Mail; send it there yourself, or turn on Send for me in the settings.": "El envío está desactivado. El borrador está guardado en Mail; envíelo usted mismo desde allí o active Enviar por mí en la configuración.",
+  "Sending is off. Post the message in Talk yourself, or turn on Send for me in the settings.": "El envío está desactivado. Publique el mensaje usted mismo en Talk o active Enviar por mí en la configuración."
 }, "nplurals=2; plural=(n != 1);");

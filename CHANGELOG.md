@@ -65,6 +65,15 @@ only with a Fadenstack server (governed mode). See
   shows the final text. See [Mail and Talk](docs/mail-talk.md).
 - Mail and Talk scopes can be `personal`: each person's own Mail accounts or Talk
   conversations, resolved by Nextcloud for the signed-in person.
+- Sending in Mail and Talk needs two switches, both off by default: the
+  administrator's **Allow sending** for the app (next to "propose changes", which
+  it needs) and the person's own **Send for me (preview)** in the panel's
+  settings. Each message still waits for the person's Allow on its card, which
+  now says that a sent message cannot be called back. Without both the agent can
+  still save Mail drafts, and a send is declined with words that say the draft is
+  in Mail; Talk is read-only for the agent. Nextcloud checks both switches again
+  when the message is allowed and before each step that sends, so turning the
+  setting off stops a send that waits. The setting applies from the next message.
 
 ### Changed
 
@@ -216,6 +225,8 @@ of this release.
 | Changed | Mail's AI flag (`isAiGenerated`, the `X-AI-Generated: 1` header) | The agent's Mail drafts and the mail they become | G | Mail's own AI mark | Was: on every draft the agent saved; on a sent draft, as the draft had it. Now: on drafts of text the agent wrote (not on translations, corrections, formatting or extracts), and on a sent draft that carries Mail's flag, our mark or the AI line | As the mail | No |
 | Changed | Header `X-Fadenstack-Agent-Token` | Now also sent from the browser to the organisation's own Nextcloud server with each Mail or Talk preview; not stored | G | The Fadenstack server signs the record under the person's own sign-in | On; no one | Not stored | No |
 | Added | App setting `organisation_domains` (a JSON array of domains) | Nextcloud's app configuration; read when a Mail draft is prepared or sent | G | Decide who is inside the organisation, so mail to them has no AI line | Empty: only the sender's own domain is inside; the administrator | Until changed | No |
+| Added | App setting `provider_policy`: `sendEnabled` in the Mail and Talk sections ("Allow sending") | Nextcloud's app configuration; read for each Mail or Talk send and to show "Send for me" in the panel | G | Let the agent send a mail or post a Talk message for the people who turn on "Send for me" | Off; the administrator, only with "propose changes" on | Until changed | No |
+| Added | "Send for me (preview)": user preference `send_for_me` with the person (the preference's user), `on`, `at` (when they turned it on, UTC) and `text` (the version of the setting's text they saw, `send-for-me-1`) | The Nextcloud server's user preferences; written when the person turns it on | G | Let the agent send a mail or post a Talk message in the person's name, each one still after their Allow | Off; the person, when the administrator allows sending | While it is on; turning it off deletes it; deleting the account erases it, as does disabling or removing the app | Yes |
 
 **Kept on the device:** in the browser's IndexedDB, the agent's log (new with SDK
 0.3.1) and the SDK's app record (new with SDK 0.3.0, its `server` with 0.3.1). The

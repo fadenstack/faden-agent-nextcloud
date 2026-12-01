@@ -25,6 +25,7 @@ import AgentfileResultsCard from './AgentfileResultsCard.vue'
 import AssistantDetails from './AssistantDetails.vue'
 import ActionHistory from './ActionHistory.vue'
 import EngineConnections from './EngineConnections.vue'
+import SendForMeSettings from './SendForMeSettings.vue'
 import { currentEngineSurface } from '../workspace/engineSurface.ts'
 import '../styles/nextcloud.css'
 
@@ -144,6 +145,12 @@ function openMyData() {
 		void props.host.myData.load()
 	}
 }
+// "Send for me (preview)": the person's own setting, shown when the administrator allows sending in Mail or Talk.
+const sendForMeOpen = ref(false)
+function openSendForMe() {
+	chat.setSettingsOpen(false)
+	sendForMeOpen.value = true
+}
 const detailsButton = ref<HTMLButtonElement>()
 let detailsTrigger: HTMLElement | undefined
 function openDetails(event: Event) {
@@ -213,6 +220,8 @@ function escape(event: KeyboardEvent) {
 		engineConnectionsOpen.value = false
 	} else if (myDataOpen.value) {
 		myDataOpen.value = false
+	} else if (sendForMeOpen.value) {
+		sendForMeOpen.value = false
 	} else if (actionsOpen.value) {
 		actionsOpen.value = false
 	} else if (chat.isSettingsOpen || chat.isModeMenuOpen || chat.isHistoryOpen) {
@@ -287,6 +296,15 @@ function openSourceCode() {
 					@click="openMyData">
 					<span class="fdn-menu-check" />
 					<span class="fdn-menu-label">{{ chat.strings.myDataTitle }}</span>
+				</button>
+				<button v-if="host.config.sendForMe?.available && host.files.sendForMe"
+					type="button"
+					role="menuitem"
+					class="fdn-menu-item"
+					aria-haspopup="dialog"
+					@click="openSendForMe">
+					<span class="fdn-menu-check" />
+					<span class="fdn-menu-label">{{ t('fadenstack_agent', 'Send for me (preview)') }}</span>
 				</button>
 				<button type="button"
 					role="menuitem"
@@ -367,6 +385,10 @@ function openSourceCode() {
 				<MyDataSettings :settings="host.myData" :theme="theme" />
 			</div>
 		</NcDialog>
+		<SendForMeSettings v-if="sendForMeOpen && host.files.sendForMe"
+			:api="host.files.sendForMe"
+			:initial="host.config.sendForMe"
+			@close="sendForMeOpen = false; chat.requestComposerFocus()" />
 		<EngineConnections v-if="engineConnectionsOpen && host.files.nativeProviders"
 			:api="host.files.nativeProviders"
 			@close="engineConnectionsOpen = false; chat.requestComposerFocus()" />

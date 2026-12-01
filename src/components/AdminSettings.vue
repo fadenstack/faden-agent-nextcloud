@@ -13,6 +13,8 @@ import { errorMessage } from '../integrations/nextcloud/files.ts'
 interface ProviderApp {
 	enabled: boolean
 	writesEnabled: boolean
+	/** "Allow sending": Mail and Talk only. */
+	sendEnabled?: boolean
 	collections: string[]
 	sourceClass: string
 }
@@ -41,6 +43,7 @@ const initial = loadState<ProviderSettings>('fadenstack_agent', 'admin-providers
 const apps = reactive(Object.fromEntries(Object.entries(initial.apps).map(([name, app]) => [name, {
 	enabled: app.enabled,
 	writesEnabled: app.writesEnabled,
+	sendEnabled: app.sendEnabled === true,
 	collections: app.collections.join(', '),
 	sourceClass: app.sourceClass === 'protected' ? 'protected' : 'standard',
 }])))
@@ -50,6 +53,8 @@ const providerMessage = ref('')
 const providerSaving = ref(false)
 
 const list = (value: string) => value.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean)
+// The apps in which the agent can send for a person: "Allow sending" (needs "propose changes"), and the person's own setting.
+const SENDING = ['mail', 'talk']
 
 function appName(name: string): string {
 	return ({
@@ -78,6 +83,7 @@ async function saveProviders() {
 			apps: Object.fromEntries(Object.entries(apps).map(([name, app]) => [name, {
 				enabled: app.enabled,
 				writesEnabled: app.enabled && app.writesEnabled,
+				...(SENDING.includes(name) ? { sendEnabled: app.enabled && app.writesEnabled && app.sendEnabled } : {}),
 				collections: list(app.collections),
 				sourceClass: app.sourceClass,
 			}])),
@@ -87,6 +93,7 @@ async function saveProviders() {
 		for (const [name, app] of Object.entries(saved.apps)) {
 			if (apps[name]) {
 				apps[name].collections = app.collections.join(', ')
+				apps[name].sendEnabled = app.sendEnabled === true
 			}
 		}
 		domains.value = saved.organisationDomains.join(', ')
@@ -133,6 +140,15 @@ async function saveProviders() {
 				<legend>{{ appName(name) }}</legend>
 				<label><input v-model="app.enabled" type="checkbox">{{ t('fadenstack_agent', 'The agent may read in {app}', { app: appName(name) }) }}</label>
 				<label><input v-model="app.writesEnabled" type="checkbox" :disabled="!app.enabled">{{ t('fadenstack_agent', 'The agent may propose changes in {app}', { app: appName(name) }) }}</label>
+				<template v-if="SENDING.includes(name)">
+					<label><input v-model="app.sendEnabled"
+						type="checkbox"
+						:disabled="!app.enabled || !app.writesEnabled"
+						:aria-describedby="`fadenstack-sending-help-${name}`">{{ t('fadenstack_agent', 'Allow sending') }}</label>
+					<p :id="`fadenstack-sending-help-${name}`">
+						{{ t('fadenstack_agent', 'The agent may send a mail or post a Talk message for people who turn on Send for me in their panel. Each message still waits for their Allow.') }}
+					</p>
+				</template>
 				<label>{{ collectionLabel(name) }}<input v-model="app.collections" :required="app.enabled" :disabled="!app.enabled"></label>
 				<label>{{ t('fadenstack_agent', 'Kind of data') }}
 					<select v-model="app.sourceClass" :disabled="!app.enabled">

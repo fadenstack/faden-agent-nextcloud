@@ -80,6 +80,8 @@ const organization = computed(() => ['nc_files_copy', 'nc_files_move', 'nc_files
 const structured = computed(() => /^(nc_tables_|nc_deck_|nc_mail_|nc_talk_|nc_collectives_|nc_forms_|nc_notes_|nc_bookmarks_|nc_whiteboard_|nc_flow_|nc_windmill_|nc_n8n_)/.test(part.value.toolName))
 const contentAction = computed(() => /^(nc_collectives_|nc_forms_|nc_notes_|nc_bookmarks_|nc_whiteboard_|nc_flow_|nc_windmill_|nc_n8n_)/.test(part.value.toolName))
 const engineAction = computed(() => /^(nc_windmill_|nc_n8n_)/.test(part.value.toolName))
+// A mail or Talk message the agent sends for the person ("Send for me"): the card says, just above Allow, that it is final.
+const sends = computed(() => ['nc_mail_send_draft', 'nc_talk_send_message'].includes(part.value.toolName))
 const communicationSummary = computed(() => {
 	switch (part.value.toolName) {
 	case 'nc_mail_save_draft': return t('fadenstack_agent', 'Save only; no email is sent. Native last-write-wins: another editor can change this draft. Stop can leave a partial draft. Audit only; no Undo.')
@@ -249,6 +251,9 @@ function deny() {
 			</div>
 			<pre class="fdn-approval-args" dir="auto">{{ part.request.arguments.content }}</pre>
 		</template>
+		<p v-if="sends" class="fadenstack-send-note">
+			{{ t('fadenstack_agent', 'Send for me (preview). Once sent, the message cannot be called back.') }}
+		</p>
 		<div v-if="part.isPending" class="fdn-approval-actions">
 			<button type="button"
 				class="fdn-button fdn-primary"
@@ -282,6 +287,8 @@ function deny() {
 .fadenstack-file-fields dd { grid-column: 2; align-self: start; white-space: pre-wrap; }
 
 .fadenstack-field-row { display: contents; }
+
+.fadenstack-send-note { font-weight: bold; }
 
 .fadenstack-content-fields { display: block; }
 

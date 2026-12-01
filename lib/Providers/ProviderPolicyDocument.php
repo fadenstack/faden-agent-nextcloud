@@ -12,6 +12,8 @@ namespace OCA\FadenstackAgent\Providers;
 final class ProviderPolicyDocument {
 	public const SECTIONS = ['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'];
 	public const SOURCE_CLASSES = ['standard', 'protected', 'unknown'];
+	/** The apps whose section has the administrator's "Allow sending" (`sendEnabled`): the agent can send in them. */
+	public const SENDING = ['mail', 'talk'];
 	public const MAX_BYTES = 32768;
 	public const MAX_COLLECTIONS = 8;
 
@@ -33,12 +35,12 @@ final class ProviderPolicyDocument {
 
 	/**
 	 * One section, checked: `enabled`, `collections` (1 to 8 distinct path segments when enabled), `sourceClass`,
-	 * `writesEnabled`.
+	 * `writesEnabled`, `sendEnabled` (default false; it means something only for the apps in SENDING, Mail and Talk).
 	 *
 	 * @throws \InvalidArgumentException|\OCA\FadenstackAgent\Service\Problem when the section is not valid
 	 */
 	public static function section(mixed $config): array {
-		if (!is_array($config) || !is_bool($config['enabled'] ?? null) || array_diff(array_keys($config), ['enabled', 'collections', 'sourceClass', 'writesEnabled'])) {
+		if (!is_array($config) || !is_bool($config['enabled'] ?? null) || array_diff(array_keys($config), ['enabled', 'collections', 'sourceClass', 'writesEnabled', 'sendEnabled'])) {
 			throw new \InvalidArgumentException();
 		}
 		$collections = $config['collections'] ?? null;
@@ -56,10 +58,13 @@ final class ProviderPolicyDocument {
 		if (!in_array($sourceClass, self::SOURCE_CLASSES, true)) {
 			throw new \InvalidArgumentException();
 		}
-		if (isset($config['writesEnabled']) && !is_bool($config['writesEnabled'])) {
-			throw new \InvalidArgumentException();
+		foreach (['writesEnabled', 'sendEnabled'] as $switch) {
+			if (isset($config[$switch]) && !is_bool($config[$switch])) {
+				throw new \InvalidArgumentException();
+			}
 		}
-		return ['enabled' => $config['enabled'], 'collections' => $collections, 'sourceClass' => $sourceClass, 'writesEnabled' => $config['writesEnabled'] ?? false];
+		return ['enabled' => $config['enabled'], 'collections' => $collections, 'sourceClass' => $sourceClass, 'writesEnabled' => $config['writesEnabled'] ?? false,
+			'sendEnabled' => $config['sendEnabled'] ?? false];
 	}
 
 	/** Encodes and decodes again, so nothing is stored that the runtime would refuse. */

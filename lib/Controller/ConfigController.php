@@ -7,6 +7,7 @@ namespace OCA\FadenstackAgent\Controller;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\FileService;
 use OCA\FadenstackAgent\Service\Problem;
+use OCA\FadenstackAgent\Service\SendForMe;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -20,8 +21,30 @@ class ConfigController extends Controller {
 		IRequest $request,
 		private Configuration $config,
 		private FileService $files,
+		private SendForMe $sendForMe,
 	) {
 		parent::__construct($appName, $request);
+	}
+	/** The person's "Send for me (preview)" setting. A person's own route: no administrator, a valid CSRF token. */
+	#[NoAdminRequired]
+	public function sendForMe(): DataResponse {
+		$r = new DataResponse($this->sendForMe->state());
+		$r->addHeader('Cache-Control', 'no-store');
+		return $r;
+	}
+	/** Turns "Send for me (preview)" on (kept with the time and the text's version) or off (deleted). */
+	#[NoAdminRequired]
+	public function saveSendForMe(mixed $on = null): DataResponse {
+		if (!is_bool($on)) {
+			return new DataResponse(['message' => 'Send on as true or false.'], 400);
+		}
+		try {
+			$r = new DataResponse($this->sendForMe->set($on));
+			$r->addHeader('Cache-Control', 'no-store');
+			return $r;
+		} catch (Problem $e) {
+			return new DataResponse(['message' => $e->getMessage()], $e->status);
+		}
 	}
 	#[NoAdminRequired]
 	#[NoCSRFRequired]

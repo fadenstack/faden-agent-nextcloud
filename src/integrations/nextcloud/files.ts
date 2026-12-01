@@ -2,7 +2,7 @@ import axios from '@nextcloud/axios'
 import { getRequestToken } from '@nextcloud/auth'
 import { t } from '@nextcloud/l10n'
 import { generateRemoteUrl, generateUrl } from '@nextcloud/router'
-import type { AppCapabilities, CalendarApi, ContactsApi, DavAddressBook, DavCalendar, DavCalendarObject, DavCollection, DavContact, DavCreatePlan, DavFolderCreatePlan, DeckApi, DeckBoardSnapshot, FileApi, FileContext, FileCopyMoveResult, FileMetadata, FolderCreateOutcome, FolderCreateProposal, FolderCreateResult, FolderListing, HistoryApi, Identity, Listing, NativeContentResults, Proposal, ReadResult, SearchCapabilities, SearchPlan, SearchTransport, ShareEntry, ShareListing, TablesApi, TableSnapshot, TasksApi, WriteArguments, WriteMark, WriteResult } from './types.ts'
+import type { AppCapabilities, CalendarApi, ContactsApi, DavAddressBook, DavCalendar, DavCalendarObject, DavCollection, DavContact, DavCreatePlan, DavFolderCreatePlan, DeckApi, DeckBoardSnapshot, FileApi, FileContext, FileCopyMoveResult, FileMetadata, FolderCreateOutcome, FolderCreateProposal, FolderCreateResult, FolderListing, HistoryApi, Identity, Listing, NativeContentResults, Proposal, ReadResult, SearchCapabilities, SearchPlan, SearchTransport, SendForMe, SendForMeApi, ShareEntry, ShareListing, TablesApi, TableSnapshot, TasksApi, WriteArguments, WriteMark, WriteResult } from './types.ts'
 import type { NativeResource, ResourcePurpose } from '../../platform/scope.ts'
 import { davFilePath, davSegment, positiveInteger, strongEtagHeader } from './adapterGuards.ts'
 import { contentProperty, parseDavDocument, parseDavProperties } from './caldav.ts'
@@ -103,6 +103,20 @@ export class NextcloudFiles implements FileApi {
 			signal: AbortSignal.timeout(5000),
 		})
 	})
+
+	/** "Send for me (preview)": the person's own setting, through Nextcloud's CSRF-protected request (no session header needed). */
+	readonly sendForMe: SendForMeApi = {
+		get: async (signal) => {
+			try {
+				return sendForMeState((await axios.get<unknown>(generateUrl('/apps/fadenstack_agent/settings/send-for-me'), { signal, timeout: 10000 })).data)
+			} catch (error) { throw nextcloudError(error) }
+		},
+		set: async (on, signal) => {
+			try {
+				return sendForMeState((await axios.put<unknown>(generateUrl('/apps/fadenstack_agent/settings/send-for-me'), { on }, { signal, timeout: 10000 })).data)
+			} catch (error) { throw nextcloudError(error) }
+		},
+	}
 
 	readonly history: HistoryApi = {
 		availability: (signal) => this.authenticatedPost('/history/availability', {}, signal),
@@ -919,6 +933,14 @@ export class NextcloudRequestError extends Error {
 }
 export function requestErrorName(status: number): string {
 	return ({ 403: 'NextcloudForbidden', 404: 'NextcloudNotFound', 409: 'NextcloudConflict', 412: 'NextcloudPreconditionFailed', 423: 'NextcloudLocked', 429: 'NextcloudTooManyRequests' } as Record<number, string>)[status] ?? (status >= 500 ? 'NextcloudServerError' : 'NextcloudRequestFailed')
+}
+/** The server's answer for "Send for me", checked: four booleans, nothing else read. */
+function sendForMeState(value: unknown): SendForMe {
+	const data = value as Partial<Record<keyof SendForMe, unknown>> | null
+	if (!data || typeof data !== 'object' || (['available', 'on', 'mail', 'talk'] as const).some((key) => typeof data[key] !== 'boolean')) {
+		throw new Error('Invalid Send for me setting.')
+	}
+	return { available: data.available as boolean, on: data.on as boolean, mail: data.mail as boolean, talk: data.talk as boolean }
 }
 export function nextcloudError(error: unknown): unknown {
 	const status = (error as { response?: { status?: unknown } })?.response?.status
