@@ -421,5 +421,10 @@ OC.L10N.register("fadenstack_agent", {
   "Expires": "Läuft ab",
   "Your organisation turned this agent off.": "Ihre Organisation hat diesen Agenten ausgeschaltet.",
   "Ask Fadenstack": "Fadenstack fragen",
-  "The native view did not finish loading. Nothing was changed. Try again.": "Die Ansicht der App wurde nicht fertig geladen. Es wurde nichts geändert. Versuchen Sie es erneut."
+  "The native view did not finish loading. Nothing was changed. Try again.": "Die Ansicht der App wurde nicht fertig geladen. Es wurde nichts geändert. Versuchen Sie es erneut.",
+  "This message was drafted with AI on behalf of %s.": "Diese Nachricht wurde im Auftrag von %s mit KI verfasst.",
+  "This message was drafted with AI.": "Diese Nachricht wurde mit KI verfasst.",
+  "This message was drafted with AI on behalf of %1$s.": "Diese Nachricht wurde im Auftrag von %1$s mit KI verfasst.",
+  "This message was drafted with AI.%1$.0s": "Diese Nachricht wurde mit KI verfasst.%1$.0s",
+  "AI-generated %s": "KI-generiert %s"
 }, "nplurals=2; plural=(n != 1);");

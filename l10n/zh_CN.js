@@ -419,5 +419,10 @@ OC.L10N.register("fadenstack_agent", {
   "Expires": "到期",
   "Your organisation turned this agent off.": "您的组织已关闭此智能体。",
   "Ask Fadenstack": "询问 Fadenstack",
-  "The native view did not finish loading. Nothing was changed. Try again.": "应用视图未能完成加载。未做任何更改。请重试。"
+  "The native view did not finish loading. Nothing was changed. Try again.": "应用视图未能完成加载。未做任何更改。请重试。",
+  "This message was drafted with AI on behalf of %s.": "此邮件由 AI 代表%s起草。",
+  "This message was drafted with AI.": "此邮件由 AI 起草。",
+  "This message was drafted with AI on behalf of %1$s.": "此消息由 AI 代表%1$s起草。",
+  "This message was drafted with AI.%1$.0s": "此消息由 AI 起草。%1$.0s",
+  "AI-generated %s": "人工智能生成 %s"
 }, "nplurals=1; plural=0;");

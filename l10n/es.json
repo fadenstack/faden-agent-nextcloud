@@ -422,7 +422,12 @@
     "Expires": "Caduca",
     "Your organisation turned this agent off.": "Su organización apagó este agente.",
     "Ask Fadenstack": "Preguntar a Fadenstack",
-    "The native view did not finish loading. Nothing was changed. Try again.": "La vista de la aplicación no terminó de cargarse. No se cambió nada. Inténtelo de nuevo."
+    "The native view did not finish loading. Nothing was changed. Try again.": "La vista de la aplicación no terminó de cargarse. No se cambió nada. Inténtelo de nuevo.",
+    "This message was drafted with AI on behalf of %s.": "Este mensaje se redactó con IA en nombre de %s.",
+    "This message was drafted with AI.": "Este mensaje se redactó con IA.",
+    "This message was drafted with AI on behalf of %1$s.": "Este mensaje se redactó con IA en nombre de %1$s.",
+    "This message was drafted with AI.%1$.0s": "Este mensaje se redactó con IA.%1$.0s",
+    "AI-generated %s": "Generado por IA %s"
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"
 }
