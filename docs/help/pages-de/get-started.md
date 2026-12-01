@@ -51,16 +51,36 @@ Der Nextcloud-Administrator tut das einmal für alle.
 
 ![Das Formular Fadenstack Agent unter Zusätzliche Einstellungen: Integration aktivieren, Fadenstack-Serveradresse, Kennung des veröffentlichten Agenten, Experimentell: Entwicklungsmodus (aus) und Speichern](images/start/admin-settings.png)
 
-Auf dem Fadenstack-Server veröffentlicht der Administrator den Agenten, gibt den Benutzern Zugriff darauf und
-erlaubt der Nextcloud-Adresse, den Server aus dem Browser aufzurufen.
+Auf dem Fadenstack-Server legt der Administrator den Agenten aus der Agentendefinition der App an,
+[contracts/nextcloud-assistant.json](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/contracts/nextcloud-assistant.json), wählt das Modell und veröffentlicht ihn. Die Definition bringt die
+Anweisungen des Agenten und seinen Werkzeugvertrag mit: Jede Änderung und jede Nachricht braucht die Zustimmung der
+Person, unabhängig vom Werkzeugmodus. Danach gibt der Administrator den Benutzern Zugriff auf den Agenten und erlaubt
+der Nextcloud-Adresse, den Server aus dem Browser aufzurufen.
+
+### Weitere Nextcloud-Apps {#other-apps}
+
+Der Agent arbeitet in Dateien. Unter **Weitere Nextcloud-Apps** auf derselben Einstellungsseite kann der
+Nextcloud-Administrator ihn auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk arbeiten lassen. Alles dort ist aus,
+bis es eingeschaltet wird.
+
+- Für jede App: **Der Agent darf in … lesen** und getrennt davon **Der Agent darf Änderungen in … vorschlagen**. Jede
+  Änderung wartet weiter auf die Zustimmung der Person.
+- Die Sammlungen: Kalender, Aufgabenlisten und Adressbücher mit ihrem Namen im Konto jeder Person (zum Beispiel
+  `personal` oder `contacts`). Für E-Mail und Talk bedeutet `personal` die eigenen Konten und Unterhaltungen jeder
+  Person.
+- **Art der Daten**: **Normal** oder **Geschützt** für besondere Kategorien von Daten, nur mit einem dafür
+  eingerichteten Fadenstack-Server.
+- Für E-Mail und Talk lässt **Senden erlauben** den Agenten eine E-Mail senden oder eine Talk-Nachricht schreiben,
+  für Personen, die in ihrem Bereich **Für mich senden** einschalten. Jede Nachricht wartet weiter auf ihr Erlauben.
+- **Die E-Mail-Domains Ihrer Organisation**: Eine E-Mail, die der Agent an jemanden außerhalb davon schreibt, beginnt
+  mit einer Zeile, die sagt, dass sie mit KI verfasst wurde.
 
 ??? info "Mehr zu den Einstellungen des Administrators"
     - Der Zugriff jedes Benutzers auf Nextcloud kommt immer aus seiner eigenen Nextcloud-Sitzung. Die App speichert
       kein Administratorpasswort und kein gemeinsames Konto.
     - **Experimentell: Entwicklungsmodus** ist standardmäßig aus. Er dient nur zum Testen, nie für den
-      Produktivbetrieb: Er schaltet Tools für andere Nextcloud-Apps frei (darunter Mail und Talk, die Inhalte an
-      andere Personen senden) und für externe Workflow-Dienste. Er kann auch die KI-Kennzeichnung von Dateien
-      ausschalten. Siehe [Produktinformationen](product-information.md).
+      Produktivbetrieb: Er schaltet Tools für die Nextcloud-Apps frei, die nicht unter Weitere Nextcloud-Apps stehen,
+      und für externe Workflow-Dienste. Er kann auch die KI-Kennzeichnung von Dateien ausschalten. Siehe [Produktinformationen](product-information.md).
     - Wird die App deaktiviert oder entfernt, löscht sie ihre Aufzeichnungen der Änderungen des Agenten und die
       Schlüssel, die Benutzer für externe Workflow-Dienste gespeichert haben (siehe [Ihre Daten](your-data.md)). Die
       Einstellungen der Organisation bleiben. Um die App zu entfernen und dies zu behalten, verwenden Sie

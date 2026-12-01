@@ -47,15 +47,34 @@ The Nextcloud administrator does this once for everyone.
 
 ![The Fadenstack Agent form in Additional settings: Enable integration, Fadenstack server origin, Published agent identifier, Experimental: development mode (off) and Save](images/start/admin-settings.png)
 
-On the Fadenstack server, the administrator publishes the agent and gives people access to it, and allows the
-Nextcloud address to call the server from the browser.
+On the Fadenstack server, the administrator creates the agent from the app's agent definition,
+[contracts/nextcloud-assistant.json](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/contracts/nextcloud-assistant.json), picks the model and publishes it. The definition brings the
+agent's instructions and its tool contract: every change and every message needs the person's approval, whatever the
+tool mode. The administrator then gives people access to the agent and allows the Nextcloud address to call the
+server from the browser.
+
+### Other Nextcloud apps {#other-apps}
+
+The agent works in Files. Under **Other Nextcloud apps** on the same settings page, the Nextcloud administrator can
+also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there is off until it is turned on.
+
+- For each app: **The agent may read in …**, and separately **The agent may propose changes in …**. Each change still
+  waits for the person's approval.
+- The collections: calendars, task lists and address books by their name in each person's account (for example
+  `personal` or `contacts`). For Mail and Talk, `personal` means each person's own accounts and conversations.
+- **Kind of data**: **Normal**, or **Protected** for special categories of data, only with a Fadenstack server set up
+  for them.
+- For Mail and Talk, **Allow sending** lets the agent send a mail or post a Talk message for people who turn on
+  **Send for me** in their panel. Each message still waits for their Allow.
+- **Your organisation's mail domains**: a mail the agent writes to anyone outside them starts with a line saying that
+  it was drafted with AI.
 
 ??? info "More about the administrator's settings"
     - Each person's access to Nextcloud always comes from their own Nextcloud session. The app stores no
       administrator password and no shared account.
     - **Experimental: development mode** is off by default. It is for testing only, never for production: it unlocks
-      tools for other Nextcloud apps (among them Mail and Talk, which send content to other people) and outside
-      workflow services. It can also switch off the AI marks on files. See
+      tools for the Nextcloud apps not listed under Other Nextcloud apps, and for outside workflow services. It can
+      also switch off the AI marks on files. See
       [Product information](product-information.md).
     - Disabling or removing the app erases its records of the agent's changes and the keys people stored for outside
       workflow services (see [Your data](your-data.md)). The organisation's settings stay. To remove the app and keep
