@@ -70,21 +70,25 @@
       },
       {
         "name": "nc_actions_undo",
+        "schema_sha256": "7e36e734beb61c0278907d2bd106c0c92ca23732196553e4b31978bb9760541b",
         "risk": "destructive",
         "approval": "always"
       },
       {
         "name": "nc_actions_redo",
+        "schema_sha256": "7e36e734beb61c0278907d2bd106c0c92ca23732196553e4b31978bb9760541b",
         "risk": "destructive",
         "approval": "always"
       },
       {
         "name": "nc_actions_reconcile",
+        "schema_sha256": "7e36e734beb61c0278907d2bd106c0c92ca23732196553e4b31978bb9760541b",
         "risk": "destructive",
         "approval": "always"
       },
       {
         "name": "nc_actions_revalidate",
+        "schema_sha256": "7e36e734beb61c0278907d2bd106c0c92ca23732196553e4b31978bb9760541b",
         "risk": "destructive",
         "approval": "always"
       },

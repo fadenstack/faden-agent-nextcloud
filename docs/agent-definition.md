@@ -23,6 +23,10 @@ never covered by a grant or a remembered approval. The app classes these tools a
 side wins. Reads follow the conversation's level. A target names the argument that holds the place a call acts on,
 so a grant covers a call only inside its places.
 
+The four History tools (`nc_actions_*`) also pin their schema (`schema_sha256`, the SDK's hash of
+`contracts/history-tools.json`): a person starts Undo and Redo from the History directly, and the server runs a direct
+command only with a pinned schema.
+
 | Tool | Class | Approval | Target | Reason |
 |---|---|---|---|---|
 | `nc_get_selected_file` | read | by level | - | Reads the file the person included this turn. |

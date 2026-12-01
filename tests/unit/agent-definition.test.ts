@@ -5,6 +5,10 @@ import {
 	MAIL_CAPABILITIES, TALK_CAPABILITIES, TASKS_CAPABILITIES,
 } from '../../src/platform/catalog.ts'
 import { APP_UI } from '../../src/agent/appUi.ts'
+// The SDK's own hash of a command's schema (not exported from the package root).
+// @ts-expect-error The SDK ships no types for this internal module.
+import { commandSchemaHash } from '../../node_modules/@fadenstack/agents/dist/commands.js'
+import historyContract from '../../contracts/history-tools.json'
 
 // The agent definition an administrator creates on the Fadenstack server: its contract must allow every tool this
 // release can offer (a published contract that omits a tool hides it), and no development-only app's tool.
@@ -28,6 +32,14 @@ describe('contracts/nextcloud-agent.json', () => {
 		for (const name of ['nc_mail_send_draft', 'nc_talk_send_message', 'nc_mail_save_draft', 'nc_calendar_delete']) {
 			expect(contract.find((tool) => tool.name === name)).toMatchObject({ name, risk: 'destructive', approval: 'always' })
 		}
+	})
+
+	it('pins the schema of the tools a person starts directly (History), as the SDK hashes it', async () => {
+		// Core refuses a direct command (Undo, Redo from the History) unless its row pins the schema (host_schema_required).
+		const pinned = (contract as { name: string, schema_sha256?: string }[]).filter((tool) => tool.schema_sha256)
+		expect(pinned.map((tool) => tool.name).sort()).toEqual(['nc_actions_reconcile', 'nc_actions_redo', 'nc_actions_revalidate', 'nc_actions_undo'])
+		const hash = await commandSchemaHash(historyContract.parameters as never)
+		for (const tool of pinned) expect(tool.schema_sha256, tool.name).toBe(hash)
 	})
 
 	it('starts at ask, goes no higher than auto, and never grants a destructive tool', () => {
