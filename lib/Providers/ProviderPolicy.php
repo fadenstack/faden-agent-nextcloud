@@ -25,7 +25,8 @@ final class ProviderPolicy {
 		if (!$audit) {
 			$this->configuration->requireEnabled();
 		}
-		if (!$audit && !$this->configuration->providerReadsEnabled()) {
+		// A released app needs only the administrator's switches; any other app also needs the development option.
+		if (!$audit && !$this->configuration->providerReadsEnabled($section)) {
 			throw new Problem('The native provider read slice is unavailable.', 403);
 		}
 		$uid = $this->users->getUser()?->getUID();
@@ -37,39 +38,14 @@ final class ProviderPolicy {
 			throw new Problem(ucfirst($section) . ' tools have not been enabled by the administrator.', 403);
 		}
 		try {
-			if (strlen($raw) > 32768) {
-				throw new \InvalidArgumentException();
-			}
-			$value = json_decode($raw, true, 16, JSON_THROW_ON_ERROR);
-			if (!is_array($value) || ($value['version'] ?? null) !== 1 || array_diff(array_keys($value), ['version', 'calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'])) {
-				throw new \InvalidArgumentException();
-			}
+			$value = ProviderPolicyDocument::decode($raw);
 			if (!array_key_exists($section, $value)) {
 				throw new \OutOfBoundsException();
 			}
-			$config = $value[$section];
-			if (!is_array($config) || !is_bool($config['enabled'] ?? null) || array_diff(array_keys($config), ['enabled', 'collections', 'sourceClass', 'writesEnabled'])) {
-				throw new \InvalidArgumentException();
-			}
-			$collections = $config['collections'] ?? null;
-			if (!is_array($collections) || !array_is_list($collections) || (!$collections && $config['enabled']) || count($collections) > 8
-				|| count(array_unique($collections, SORT_REGULAR)) !== count($collections)) {
-				throw new \InvalidArgumentException();
-			}
-			foreach ($collections as $collection) {
-				if (!is_string($collection)) {
-					throw new \InvalidArgumentException();
-				}
-				NativeRequest::segment($collection);
-			}
-			$sourceClass = $config['sourceClass'] ?? 'unknown';
-			if (!in_array($sourceClass, ['standard', 'protected', 'unknown'], true)) {
-				throw new \InvalidArgumentException();
-			}
-			if (isset($config['writesEnabled']) && !is_bool($config['writesEnabled'])) {
-				throw new \InvalidArgumentException();
-			}
-			$writesAllowed = ($config['writesEnabled'] ?? false) && $this->configuration->providerWritesEnabled();
+			$config = ProviderPolicyDocument::section($value[$section]);
+			$collections = $config['collections'];
+			$sourceClass = $config['sourceClass'];
+			$writesAllowed = $config['writesEnabled'] && $this->configuration->providerWritesEnabled($section);
 		} catch (\OutOfBoundsException) {
 			throw new Problem(ucfirst($section) . ' tools have not been configured.', 403);
 		} catch (\Throwable) {
@@ -124,7 +100,9 @@ final class ProviderPolicy {
 		}
 		$policy = $this->parsePolicy($provider, $audit);
 		foreach ($policy['collections'] as $id) {
-			if (!preg_match($provider === 'mail' ? '/^[1-9][0-9]{0,14}$/D' : '/^[a-z0-9]{4,30}$/D', $id)) {
+			// Personal: the signed-in person's own Mail accounts or own Talk conversations, resolved from the native
+			// session, never from an agent file or tool argument (as for the content providers below).
+			if ($id !== 'personal' && !preg_match($provider === 'mail' ? '/^[1-9][0-9]{0,14}$/D' : '/^[a-z0-9]{4,30}$/D', $id)) {
 				throw new Problem('Use canonical native account or room identifiers.', 503);
 			}
 		}

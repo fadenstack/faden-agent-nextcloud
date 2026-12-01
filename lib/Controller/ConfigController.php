@@ -32,6 +32,14 @@ class ConfigController extends Controller {
 		return $r;
 	}
 	// Nextcloud's default middleware requires an administrator and a valid CSRF token.
+	public function saveProviders(array $apps = [], array $organisationDomains = []): DataResponse {
+		try {
+			return new DataResponse($this->config->saveProviders($apps, $organisationDomains));
+		} catch (Problem $e) {
+			return new DataResponse(['message' => $e->getMessage()], $e->status);
+		}
+	}
+	// Nextcloud's default middleware requires an administrator and a valid CSRF token.
 	public function save(string $serverUrl, string $agent, bool $enabled = false, bool $development = false): DataResponse {
 		try {
 			return new DataResponse($this->config->save($serverUrl, $agent, $enabled, $development));

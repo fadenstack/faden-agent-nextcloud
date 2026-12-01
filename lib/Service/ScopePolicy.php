@@ -35,6 +35,26 @@ class ScopePolicy {
 	private const CLASSES = ['standard', 'protected', 'unknown'];
 	private const AUDIENCES = ['private', 'shared', 'public', 'unknown'];
 
+	/** The app a provider tool belongs to: its name is nc_<app>_<operation>. Null for Files and History tools. */
+	public static function providerSection(string $tool): ?string {
+		$all = [...self::DAV_TOOLS, ...self::STRUCTURED_TOOLS, ...self::COMMUNICATION_TOOLS, ...self::CONTENT_TOOLS,
+			...self::WORKFLOW_TOOLS, ...self::ENGINE_TOOLS, ...self::AGENTFILE_TOOLS];
+		return in_array($tool, $all, true) ? explode('_', $tool, 3)[1] : null;
+	}
+
+	/** Whether a provider tool may be offered for the active apps; Tasks also needs the calendar list. */
+	public static function providerToolActive(string $tool, array $sections): bool {
+		$section = self::providerSection($tool);
+		return $section === null || in_array($section, $sections, true) || ($tool === 'nc_calendar_list' && in_array('tasks', $sections, true));
+	}
+
+	/** Provider tools of the apps the administrator turned on and this release (or the development option) allows. */
+	private function activeProviderTools(): array {
+		$sections = (new Configuration($this->config))->providerSections();
+		return array_values(array_filter([...self::DAV_TOOLS, ...self::STRUCTURED_TOOLS, ...self::COMMUNICATION_TOOLS, ...self::CONTENT_TOOLS,
+			...self::WORKFLOW_TOOLS, ...self::ENGINE_TOOLS, ...self::AGENTFILE_TOOLS], fn (string $tool): bool => self::providerToolActive($tool, $sections)));
+	}
+
 	public function __construct(
 		private IConfig $config,
 		private IRootFolder $root,
@@ -131,6 +151,8 @@ class ScopePolicy {
 				&& $this->config->getAppValue(Application::APP_ID, 'folder_create_enabled', '0') === '1') {
 				$tools = [...$tools, 'nc_files_create_folder'];
 			}
+			// The apps turned on in the settings page work without a scope policy of their own.
+			$tools = [...$tools, ...$this->activeProviderTools()];
 			return ['revision' => 'legacy-files-v1', 'sources' => [['kind' => 'user-files']], 'destinations' => [['kind' => 'user-files']],
 				'tools' => $tools, 'sourceClasses' => ['standard'], 'downstreamPolicy' => 'unverified',
 				'destinationAudiences' => ['private'], 'movements' => [['source' => 'standard', 'destination' => 'private']],
@@ -158,10 +180,12 @@ class ScopePolicy {
 				|| $this->config->getAppValue(Application::APP_ID, 'files_mutations_enabled', '0') !== '1') {
 				$tools = array_values(array_diff($tools, self::FILE_MUTATION_TOOLS));
 			}
-			if ($this->config->getAppValue(Application::APP_ID, 'development', '0') !== '1'
-				|| $this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') !== '1') {
-				$tools = array_values(array_diff($tools, self::DAV_TOOLS, self::STRUCTURED_TOOLS, self::COMMUNICATION_TOOLS, self::CONTENT_TOOLS, self::WORKFLOW_TOOLS, self::ENGINE_TOOLS, self::AGENTFILE_TOOLS));
-			}
+			// With the development option and the read switch, every provider tool stays, as before (the runtime policy
+			// still refuses an app without its section). Otherwise only the released apps the settings page turned on.
+			$developmentAll = $this->config->getAppValue(Application::APP_ID, 'development', '0') === '1'
+				&& $this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') === '1';
+			$active = $developmentAll ? [] : $this->activeProviderTools();
+			$tools = array_values(array_filter($tools, fn (string $tool): bool => self::providerSection($tool) === null || $developmentAll || in_array($tool, $active, true)));
 			if ($this->config->getAppValue(Application::APP_ID, 'development', '0') !== '1'
 				|| $this->config->getAppValue(Application::APP_ID, 'folder_create_enabled', '0') !== '1') {
 				$tools = array_values(array_diff($tools, ['nc_files_create_folder']));

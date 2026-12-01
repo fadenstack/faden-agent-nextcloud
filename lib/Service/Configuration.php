@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Service;
 
 use OCA\FadenstackAgent\AppInfo\Application;
+use OCA\FadenstackAgent\Providers\ProviderPolicyDocument;
 use OCP\IConfig;
 
 class Configuration {
@@ -53,14 +54,191 @@ class Configuration {
 		return $this->config->getAppValue(Application::APP_ID, 'files_reads_enabled', '0') === '1';
 	}
 
-	/** Development-only provider read slice; never enables any expanded mutation. */
-	public function providerReadsEnabled(): bool {
-		return $this->get()['development'] && $this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') === '1';
+	/**
+	 * Nextcloud apps whose tools this release offers without the development option (owner, 1 Dec 2026). Each one still
+	 * needs the administrator's switches (provider_policy, provider_reads_enabled, provider_writes_enabled), off by
+	 * default. An app leaves this list, and stays development-only, when its code, marks or checks are not ready.
+	 */
+	public const RELEASED_PROVIDERS = ['calendar', 'tasks', 'contacts', 'mail', 'talk'];
+
+	/** Whether an app's tools may run at all: released, or any app while the development option is on. */
+	public function providerAvailable(string $section): bool {
+		return in_array($section, self::RELEASED_PROVIDERS, true) || $this->get()['development'];
 	}
 
-	/** Development-only provider write slice; requires provider_writes_enabled flag. */
-	public function providerWritesEnabled(): bool {
-		return $this->get()['development'] && $this->config->getAppValue(Application::APP_ID, 'provider_writes_enabled', '0') === '1';
+	/** The administrator's read switch for other apps; with an app named, only where that app is available. */
+	public function providerReadsEnabled(?string $section = null): bool {
+		return $this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') === '1'
+			&& ($section === null ? ($this->get()['development'] || self::RELEASED_PROVIDERS !== []) : $this->providerAvailable($section));
+	}
+
+	/** The administrator's write switch for other apps; each change still waits for the person's approval. */
+	public function providerWritesEnabled(?string $section = null): bool {
+		return $this->config->getAppValue(Application::APP_ID, 'provider_writes_enabled', '0') === '1'
+			&& ($section === null ? ($this->get()['development'] || self::RELEASED_PROVIDERS !== []) : $this->providerAvailable($section));
+	}
+
+	/** The apps whose tools the agent offers: on in provider_policy, available, and the read switch on. */
+	public function providerSections(): array {
+		if (!$this->providerReadsEnabled()) {
+			return [];
+		}
+		try {
+			$document = ProviderPolicyDocument::decode($this->config->getAppValue(Application::APP_ID, 'provider_policy', ''));
+		} catch (\Throwable) {
+			return [];
+		}
+		$active = [];
+		foreach (ProviderPolicyDocument::SECTIONS as $section) {
+			if (!array_key_exists($section, $document) || !$this->providerAvailable($section)) {
+				continue;
+			}
+			try {
+				if (ProviderPolicyDocument::section($document[$section])['enabled']) {
+					$active[] = $section;
+				}
+			} catch (\Throwable) {
+				continue;
+			}
+		}
+		return $active;
+	}
+
+	/** The settings page's view of the released apps; an unset app shows as off. */
+	public function providers(): array {
+		$raw = $this->config->getAppValue(Application::APP_ID, 'provider_policy', '');
+		$valid = true;
+		try {
+			$document = $raw === '' ? ['version' => 1] : ProviderPolicyDocument::decode($raw);
+		} catch (\Throwable) {
+			$document = ['version' => 1];
+			$valid = false;
+		}
+		$apps = [];
+		foreach (self::RELEASED_PROVIDERS as $section) {
+			$apps[$section] = ['enabled' => false, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard'];
+			if (array_key_exists($section, $document)) {
+				try {
+					$apps[$section] = ProviderPolicyDocument::section($document[$section]);
+				} catch (\Throwable) {
+					$valid = false;
+				}
+			}
+		}
+		return ['apps' => $apps, 'policyValid' => $valid, 'organisationDomains' => $this->organisationDomains()];
+	}
+
+	/**
+	 * Saves the settings page's per-app switches. Apps the page does not show (development-only ones, set with occ)
+	 * are kept as they are. The read and write switches follow the sections: on when any app is on.
+	 */
+	public function saveProviders(array $apps, array $organisationDomains): array {
+		if (array_diff(array_keys($apps), self::RELEASED_PROVIDERS)) {
+			throw new Problem('Only the apps listed on this page can be set here.', 400);
+		}
+		$raw = $this->config->getAppValue(Application::APP_ID, 'provider_policy', '');
+		try {
+			$document = $raw === '' ? ['version' => 1] : ProviderPolicyDocument::decode($raw);
+		} catch (\Throwable) {
+			throw new Problem('The saved app settings cannot be read. Correct provider_policy with occ first.', 409);
+		}
+		foreach ($apps as $section => $input) {
+			if (!is_array($input) || !is_bool($input['enabled'] ?? null) || !is_bool($input['writesEnabled'] ?? null)
+				|| !is_array($input['collections'] ?? null) || !in_array($input['sourceClass'] ?? null, ['standard', 'protected'], true)) {
+				throw new Problem('Check the settings of ' . $section . '.', 400);
+			}
+			$collections = [];
+			foreach ($input['collections'] as $collection) {
+				if (!is_string($collection)) {
+					throw new Problem('Check the settings of ' . $section . '.', 400);
+				}
+				$collection = trim($collection);
+				if ($collection !== '' && !in_array($collection, $collections, true)) {
+					$collections[] = $collection;
+				}
+			}
+			$entry = ['enabled' => $input['enabled'], 'collections' => $collections, 'sourceClass' => $input['sourceClass'],
+				'writesEnabled' => $input['enabled'] && $input['writesEnabled']];
+			try {
+				ProviderPolicyDocument::section($entry);
+				$this->assertCollections($section, $collections);
+			} catch (Problem $e) {
+				throw new Problem('Check the settings of ' . $section . ': ' . $e->getMessage(), 400);
+			} catch (\Throwable) {
+				throw new Problem($input['enabled'] && !$collections
+					? 'Name at least one collection for ' . $section . ', or turn it off.'
+					: 'Check the settings of ' . $section . ': at most ' . ProviderPolicyDocument::MAX_COLLECTIONS . ' collections, each a single name.', 400);
+			}
+			$document[$section] = $entry;
+		}
+		$domains = self::normaliseDomains($organisationDomains);
+		$reads = $writes = false;
+		foreach (ProviderPolicyDocument::SECTIONS as $section) {
+			if (!array_key_exists($section, $document)) {
+				continue;
+			}
+			try {
+				$config = ProviderPolicyDocument::section($document[$section]);
+			} catch (\Throwable) {
+				continue;
+			}
+			$reads = $reads || $config['enabled'];
+			$writes = $writes || ($config['enabled'] && $config['writesEnabled']);
+		}
+		$this->config->setAppValue(Application::APP_ID, 'provider_policy', ProviderPolicyDocument::encode($document));
+		$this->config->setAppValue(Application::APP_ID, 'provider_reads_enabled', $reads ? '1' : '0');
+		$this->config->setAppValue(Application::APP_ID, 'provider_writes_enabled', $writes ? '1' : '0');
+		$this->config->setAppValue(Application::APP_ID, 'organisation_domains', json_encode($domains, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+		return $this->providers();
+	}
+
+	/** The same per-app collection rules as the runtime policy (ProviderPolicy), checked before anything is saved. */
+	private function assertCollections(string $section, array $collections): void {
+		foreach ($collections as $id) {
+			$ok = match ($section) {
+				'calendar', 'tasks', 'contacts' => true,
+				'mail' => $id === 'personal' || preg_match('/^[1-9][0-9]{0,14}$/D', $id) === 1,
+				'talk' => $id === 'personal' || preg_match('/^[a-z0-9]{4,30}$/D', $id) === 1,
+				default => false,
+			};
+			if (!$ok) {
+				throw new Problem('"' . $id . '" is not a valid collection for ' . $section . '.', 400);
+			}
+		}
+	}
+
+	/** The organisation's own mail domains (Mail's "written with AI" line goes only to people outside them). */
+	public function organisationDomains(): array {
+		try {
+			$value = json_decode($this->config->getAppValue(Application::APP_ID, 'organisation_domains', '[]'), true, 4, JSON_THROW_ON_ERROR);
+			return is_array($value) ? self::normaliseDomains($value) : [];
+		} catch (\Throwable) {
+			return [];
+		}
+	}
+
+	/** Trimmed, a leading "@" or "." removed, lower case; only names that look like domains, at most 50. */
+	public static function normaliseDomains(array $values): array {
+		$domains = [];
+		foreach ($values as $value) {
+			if (!is_string($value)) {
+				throw new Problem('List each domain as text, for example example.com.', 400);
+			}
+			$domain = strtolower(ltrim(trim($value), '@.'));
+			if ($domain === '') {
+				continue;
+			}
+			if (strlen($domain) > 253 || !preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/D', $domain)) {
+				throw new Problem('"' . $value . '" is not a domain such as example.com.', 400);
+			}
+			if (!in_array($domain, $domains, true)) {
+				$domains[] = $domain;
+			}
+		}
+		if (count($domains) > 50) {
+			throw new Problem('List at most 50 domains.', 400);
+		}
+		return $domains;
 	}
 
 	/** Typed Files organization pilot; separate from the legacy adapter switch. */

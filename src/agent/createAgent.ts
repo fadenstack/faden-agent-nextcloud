@@ -112,6 +112,14 @@ import { currentEngineSurface, workflowSource } from '../workspace/engineSurface
 import type { EngineSurface, WorkflowTarget } from '../workspace/engineSurface.ts'
 import { APP_VERSION } from '../version.ts'
 
+/** Every app with native provider tools; the server's providerSections narrows this to the active ones. */
+const PROVIDER_SECTIONS = ['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile']
+
+/** A provider tool's app, from its name nc_<app>_<operation>. */
+export function toolSection(name: string): string {
+	return name.split('_')[1] ?? ''
+}
+
 export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentWithContacts {
 	readonly selection: SelectedContext
 	readonly discovery: NextcloudSearchService
@@ -220,21 +228,25 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		const client = new FadenstackClient({ serverUrl: config.serverUrl, agent: config.agent, credentials: this.tokens, fetch: this.#fetch, allowInsecureHttp: this.#developmentHttp })
 		this.#reportPlacement = (report, signal) => client.agent!.provenance.reportPlacement(report, signal)
 		const experimental = experimentalAdaptersAllowed(config)
-		if (config.development && config.providerReadsEnabled === true && config.scopePolicy && files.nativeProviders) {
+		// The server names the apps whose tools may be offered: on in the settings, and released (or the development
+		// option). Without the list (an older server), the development option and the read switch decide, as before.
+		const sections = new Set(config.providerSections ?? (config.development && config.providerReadsEnabled === true ? PROVIDER_SECTIONS : []))
+		if (sections.size && config.scopePolicy && files.nativeProviders) {
 			this.#providerReads = new ProviderReadRuntime(files.nativeProviders, (provider, value) => this.assertEngineRead(provider, value))
 		}
+		const native = (section: string) => !!this.#providerReads && sections.has(section)
 		const filesReadsActive = config.filesReadsEnabled === true && !!config.scopePolicy && !!files.organizeRead && !!files.sharesRead
 		const folderCreateActive = (config.development === true && config.folderCreateEnabled === true && !!config.scopePolicy && !!files.scopeResource && !!files.proposeFolderCreate && !!files.approveFolderCreate && !!files.commitFolderCreate)
 			|| (experimental && config.extendedFilesEnabled === true && !files.proposeFolderCreate && !!files.createFolder)
 		const extendedFilesMutations = (config.development === true && config.filesMutationsEnabled === true && !!config.scopePolicy && !!files.fileOperations)
 			|| (experimental && config.extendedFilesEnabled === true && (!!files.createFolder || (!!files.copyFile && !!files.moveFile)))
-		const tablesEnabled = !!files.tables && ((!!this.#providerReads && !!files.nativeProviders?.structuredPropose) || (experimental && config.tablesEnabled === true))
-		const deckEnabled = !!files.deck && ((!!this.#providerReads && !!files.nativeProviders?.structuredPropose) || (experimental && config.deckEnabled === true))
+		const tablesEnabled = !!files.tables && ((native('tables') && !!files.nativeProviders?.structuredPropose) || (experimental && config.tablesEnabled === true))
+		const deckEnabled = !!files.deck && ((native('deck') && !!files.nativeProviders?.structuredPropose) || (experimental && config.deckEnabled === true))
 		const calendarEnabled = !this.#providerReads && experimental && config.calendarEnabled === true && !!files.calendar
 		const tasksEnabled = !this.#providerReads && experimental && config.tasksEnabled === true && !!files.tasks
 		const contactsEnabled = !this.#providerReads && experimental && config.contactsEnabled === true && !!files.contacts
-		const mailEnabled = (!!this.#providerReads && !!files.nativeProviders?.communicationPropose) || (experimental && config.mailEnabled === true && !!files.mail)
-		const talkEnabled = (!!this.#providerReads && !!files.nativeProviders?.communicationPropose) || (experimental && config.talkEnabled === true && !!files.talk)
+		const mailEnabled = (native('mail') && !!files.nativeProviders?.communicationPropose) || (experimental && config.mailEnabled === true && !!files.mail)
+		const talkEnabled = (native('talk') && !!files.nativeProviders?.communicationPropose) || (experimental && config.talkEnabled === true && !!files.talk)
 		const nativeContent = !!this.#providerReads && !!files.nativeProviders?.contentPropose
 		const nativeEngines = !!this.#providerReads && !!files.nativeProviders?.contentRead
 		const collectivesEnabled = !nativeContent && experimental && config.collectivesEnabled === true && !!files.collectives
@@ -277,15 +289,15 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			.addTools(...(agentfileEnabled ? agentfileTool(this) : []))
 			.addTools(...(notesEnabled ? notesTools(this) : []))
 			.addTools(...(bookmarksEnabled ? bookmarksTools(this) : []))
-			.addTools(...(nativeContent ? nativeContentTools(this) : []))
-			.addTools(...(nativeContent ? nativeWorkflowTools(this) : []))
-			.addTools(...(nativeEngines ? nativeEngineReadTools(this) : []))
-			.addTools(...(nativeEngines ? nativeAgentfileTools(this) : []))
-			.addTools(...(nativeContent ? nativeEngineDraftTools(this) : []))
-			.addTools(...(nativeContent ? nativeEngineRunTools(this) : []))
-			.addTools(...(this.#providerReads ? nativeCalendarReadTools(this.#providerReads, this) : []))
-			.addTools(...(this.#providerReads ? nativeTasksTools(this.#providerReads, this) : []))
-			.addTools(...(this.#providerReads ? nativeContactsTools(this.#providerReads, this) : []))
+			.addTools(...(nativeContent ? nativeContentTools(this).filter((tool) => sections.has(toolSection(tool.name))) : []))
+			.addTools(...(nativeContent ? nativeWorkflowTools(this).filter((tool) => sections.has(toolSection(tool.name))) : []))
+			.addTools(...(nativeEngines ? nativeEngineReadTools(this).filter((tool) => sections.has(toolSection(tool.name))) : []))
+			.addTools(...(nativeEngines ? nativeAgentfileTools(this).filter((tool) => sections.has(toolSection(tool.name))) : []))
+			.addTools(...(nativeContent ? nativeEngineDraftTools(this).filter((tool) => sections.has(toolSection(tool.name))) : []))
+			.addTools(...(nativeContent ? nativeEngineRunTools(this).filter((tool) => sections.has(toolSection(tool.name))) : []))
+			.addTools(...(this.#providerReads && (sections.has('calendar') || sections.has('tasks')) ? nativeCalendarReadTools(this.#providerReads, this).filter((tool) => sections.has('calendar') || tool.name === 'nc_calendar_list') : []))
+			.addTools(...(native('tasks') ? nativeTasksTools(this.#providerReads!, this) : []))
+			.addTools(...(native('contacts') ? nativeContactsTools(this.#providerReads!, this) : []))
 			.addChatStage(StageOrder.context - 1, (inner) => ({
 				stream: (messages, options = {}) => {
 					if (this.#providerCompletion) {

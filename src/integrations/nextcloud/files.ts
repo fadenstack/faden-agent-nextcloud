@@ -537,6 +537,7 @@ export class NextcloudFiles implements FileApi {
 			|| now.historyEnabled !== this.initial.historyEnabled
 			|| now.fileProvenanceEnabled !== this.initial.fileProvenanceEnabled
 			|| now.providerReadsEnabled !== this.initial.providerReadsEnabled
+			|| (now.providerSections ?? []).join(',') !== (this.initial.providerSections ?? []).join(',')
 			|| now.development !== this.initial.development
 			|| (['extendedFilesEnabled', 'tablesEnabled', 'deckEnabled', 'calendarEnabled', 'tasksEnabled', 'contactsEnabled', 'filesReadsEnabled', 'folderCreateEnabled', 'filesMutationsEnabled'] as const).some((key) => now[key] !== this.initial[key])
 			|| now.scopePolicy?.version !== this.initial.scopePolicy?.version

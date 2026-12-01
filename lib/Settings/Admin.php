@@ -19,6 +19,7 @@ class Admin implements ISettings {
 	}
 	public function getForm(): TemplateResponse {
 		$this->state->provideInitialState('admin-config', $this->config->get());
+		$this->state->provideInitialState('admin-providers', $this->config->providers());
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-admin');
 		Util::addStyle(Application::APP_ID, Application::APP_ID . '-admin');
 		return new TemplateResponse(Application::APP_ID, 'admin');

@@ -21,6 +21,8 @@ export interface Identity extends AppConfig {
 	filesReadsEnabled?: boolean
 	folderCreateEnabled?: boolean
 	providerReadsEnabled?: boolean
+	/** The other Nextcloud apps whose tools the agent offers (server-decided: on in the settings, and released or the development option). */
+	providerSections?: string[]
 	filesMutationsEnabled?: boolean
 	/** Development fixtures only until native provider scope/history acceptance. */
 	extendedFilesEnabled?: boolean
