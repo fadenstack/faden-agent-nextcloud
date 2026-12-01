@@ -10,6 +10,7 @@ use OCA\FadenstackAgent\History\JournalService;
 use OCA\FadenstackAgent\History\SqlJournalStore;
 use OCA\FadenstackAgent\Providers\CalendarProvider;
 use OCA\FadenstackAgent\Providers\ContactsProvider;
+use OCA\FadenstackAgent\Providers\DavProvenance;
 use OCA\FadenstackAgent\Providers\NativeApiBridge;
 use OCA\FadenstackAgent\Providers\ProviderAuthority;
 use OCA\FadenstackAgent\Providers\ProviderPolicy;
@@ -65,8 +66,11 @@ final class DavDisclosureTest extends TestCase {
 		$type = match ($kind) {
 			'calendar' => CalendarProvider::class, 'tasks' => TasksProvider::class, 'contacts' => ContactsProvider::class
 		};
+		// The record-id signer runs at commit only; a refusal before native I/O never reaches it.
+		$provenance = $this->createMock(DavProvenance::class);
+		$provenance->expects(self::never())->method('mark');
 		return new $type($bridge, $policy, $configuration, $session, $users, $journal,
-			new ProviderAuthority($bridge, $policy));
+			new ProviderAuthority($bridge, $policy), $provenance);
 	}
 
 	public static function blockedWrites(): array {

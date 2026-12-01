@@ -26,6 +26,7 @@ final class TasksProvider {
 		private IUserSession $users,
 		private JournalService $journal,
 		private ProviderAuthority $authority,
+		private DavProvenance $provenance,
 	) {
 	}
 
@@ -200,14 +201,19 @@ final class TasksProvider {
 		return $lists;
 	}
 
-	public function tasks(string $collectionId): array {
+	/**
+	 * Open tasks by default (not COMPLETED or CANCELLED, no COMPLETED date), all with $includeCompleted; at most 50, the
+	 * earliest DUE first and tasks without one last. Entries the policy withholds are counted, not shown.
+	 */
+	public function tasks(string $collectionId, bool $includeCompleted = false): array {
 		$policy = $this->policy->tasks();
 		$this->policy->assertDisclosure($policy);
 		if (!in_array($collectionId, $policy['collections'], true)) {
 			throw new Problem('The task list is outside the configured scope.', 404);
 		}
 		$xpath = $this->document($this->bridge->send(NativeRequest::calendarObjects($policy['actor'], $collectionId, 'VTODO')));
-		$tasks = [];
+		$items = [];
+		$withheld = 0;
 		foreach ($xpath->query('/d:multistatus/d:response') as $response) {
 			$href = $this->text($xpath, 'd:href', $response);
 			$filename = DavReference::object($this->bridge->base(), 'tasks', $policy['actor'], $collectionId, $href);
@@ -215,16 +221,19 @@ final class TasksProvider {
 				continue;
 			}
 			$content = $this->text($xpath, 'd:propstat/d:prop/c:calendar-data', $response);
-			if ($content === '') {
+			if ($content === '' || (!$includeCompleted && !DavEntries::openTask($content))) {
 				continue;
 			}
-			if (count($tasks) >= 50 || strlen($content) > 65536) {
-				throw new Problem('Narrow the task request.', 413);
+			$class = DavEntries::disclosed($this->policy, $policy, $content);
+			if ($class === null) {
+				$withheld++;
+				continue;
 			}
-			$class = CalendarClassification::sourceClass($content, $policy['sourceClass']);
-			$this->policy->assertDisclosure($policy, $class);
+			if (strlen($content) > 65536) {
+				throw new Problem('One task is too large to read.', 413);
+			}
 			$etag = NativeRequest::strongEtag($this->text($xpath, 'd:propstat/d:prop/d:getetag', $response));
-			$tasks[] = [
+			$items[] = ['key' => DavEntries::due($content), 'entry' => [
 				'provider' => 'tasks',
 				'resourceId' => 'nextcloud:tasks:' . rtrim(strtr(base64_encode("{$collectionId}\0{$filename}"), '+/', '-_'), '='),
 				'collectionId' => $collectionId,
@@ -235,9 +244,12 @@ final class TasksProvider {
 				'policyVersion' => $policy['policyVersion'],
 				'contentProfile' => 'icalendar-xml-normalized',
 				'content' => $content,
-			];
+			]];
 		}
-		return $tasks;
+		$shown = DavEntries::earliest($items);
+		$note = DavEntries::note($shown['complete'], $withheld, 'More tasks match than the 50 shown, which are the earliest due (tasks without a due date come last).');
+		return ['tasks' => $shown['entries'], 'complete' => $shown['complete'], 'withheld' => $withheld, 'includeCompleted' => $includeCompleted,
+			...($note !== null ? ['note' => $note] : [])];
 	}
 
 	public function task(string $collectionId, string $filename): array {
@@ -251,9 +263,20 @@ final class TasksProvider {
 		if ($res['status'] !== 200) {
 			throw new Problem('The task resource is not available.', 404);
 		}
-		$this->policy->assertDisclosure($policy, CalendarClassification::sourceClass($res['body'], $policy['sourceClass']));
+		$class = DavEntries::assertEntry($this->policy, $policy, $res['body']);
+		$etag = DavResponse::etag($res['etag'] ?? '');
+		// The full source shape lets the browser re-authorize a task that no longer shows among the open ones.
 		return [
-			'etag' => DavResponse::etag($res['etag'] ?? ''),
+			'provider' => 'tasks',
+			'resourceId' => 'nextcloud:tasks:' . rtrim(strtr(base64_encode("{$collectionId}\0{$filename}"), '+/', '-_'), '='),
+			'collectionId' => $collectionId,
+			'filename' => $filename,
+			'revision' => $etag,
+			'etag' => $etag,
+			'sourceClass' => $class,
+			'audience' => 'unknown',
+			'policyVersion' => $policy['policyVersion'],
+			'contentProfile' => 'icalendar-xml-normalized',
 			'content' => $res['body'],
 		];
 	}
@@ -278,6 +301,7 @@ final class TasksProvider {
 			$this->assertPrivateTask($icsData);
 			$this->policy->assertDisclosure($policy, CalendarClassification::sourceClass($icsData, $policy['sourceClass']));
 		}
+		$sign = $operation === 'create' && DavMark::signs($icsData, null);
 
 		$identity = $this->journalIdentity($policy);
 		$this->authority->mutation('tasks', $collectionId, $operation);
@@ -307,8 +331,9 @@ final class TasksProvider {
 			if ($currentEtag !== $expectedEtag) {
 				throw new Problem('The task resource changed. Read it again before proposing a write.', 409);
 			}
-			$this->policy->assertDisclosure($policy, CalendarClassification::sourceClass($current['body'], $policy['sourceClass']));
+			DavEntries::assertEntry($this->policy, $policy, $current['body']);
 			$this->assertPrivateTask($current['body']);
+			$sign = DavMark::signs($icsData, $current['body']);
 		} else { // delete
 			if ($expectedEtag === null || $expectedEtag === '' || str_starts_with(trim($expectedEtag), 'W/') || str_starts_with(trim($expectedEtag), 'w/')) {
 				throw new Problem('A strong native expectedEtag is required.', 400);
@@ -322,7 +347,7 @@ final class TasksProvider {
 			if ($currentEtag !== $expectedEtag) {
 				throw new Problem('The task resource changed. Read it again before proposing a write.', 409);
 			}
-			$this->policy->assertDisclosure($policy, CalendarClassification::sourceClass($current['body'], $policy['sourceClass']));
+			DavEntries::assertEntry($this->policy, $policy, $current['body']);
 			$this->assertPrivateTask($current['body']);
 			$icsData = '';
 		}
@@ -337,6 +362,7 @@ final class TasksProvider {
 			'content' => $icsData,
 			'sourceClass' => CalendarClassification::sourceClass($operation === 'create' ? $icsData : $current['body'], $policy['sourceClass']),
 			'hash' => hash('sha256', $icsData),
+			'sign' => $sign,
 			'target' => "Task list {$collectionId}, task {$filename}",
 			'expires' => time() + 600,
 			'approved' => false,
@@ -374,7 +400,7 @@ final class TasksProvider {
 		return ['approved' => true];
 	}
 
-	public function commit(string $id): array {
+	public function commit(string $id, #[\SensitiveParameter] string $cloudToken = ''): array {
 		$policy = $this->mutationPolicy();
 		$p = $this->proposal($id);
 		$identity = $this->assertProposalIdentity($p, $policy);
@@ -386,6 +412,14 @@ final class TasksProvider {
 		$state = $this->state();
 		unset($state['proposals'][$id]);
 		$this->setState($state);
+
+		// Sign before the journal and the PUT: a signer failure saves nothing. A delete writes no content and no mark.
+		$recordId = null;
+		if (($p['sign'] ?? false) === true) {
+			$marked = $this->provenance->mark($p['content'], 'text/calendar', $p['operation'] === 'create' ? 'generated' : 'rewritten', $cloudToken);
+			$p['content'] = $marked['content'];
+			$recordId = $marked['recordId'];
+		}
 
 		$journalResource = new JournalResource('tasks', 'collection:' . $p['collectionId'] . '/task:' . $p['filename'], 'collection:' . $p['collectionId']);
 		$journalEntry = $this->journal->prepare($identity, $journalResource, $p['toolName'], ['content' => $p['content'], 'sourceClass' => $p['sourceClass']], [], ['etag' => $p['expectedEtag']]);
@@ -434,6 +468,7 @@ final class TasksProvider {
 				'target' => $p['target'],
 				'collectionId' => $p['collectionId'],
 				'filename' => $p['filename'],
+				...($recordId !== null ? ['recordId' => $recordId] : []),
 			];
 		} catch (Problem $verifyErr) {
 			if ($p['operation'] === 'delete' && $verifyErr->status === 404) {
