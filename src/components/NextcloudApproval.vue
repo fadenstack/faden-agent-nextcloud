@@ -209,7 +209,7 @@ function deny() {
 		</template>
 		<template v-else-if="['nc_calendar_create', 'nc_calendar_patch', 'nc_calendar_delete'].includes(part.toolName)">
 			<p class="fdn-approval-description">
-				{{ part.toolName === 'nc_calendar_delete' ? t('fadenstack_agent', 'This private non-recurring calendar event will be deleted.') : part.toolName === 'nc_calendar_create' ? t('fadenstack_agent', 'A private non-recurring event will be created without attendees in this calendar.') : t('fadenstack_agent', 'The specified fields of this private calendar event will be updated.') }}
+				{{ part.toolName === 'nc_calendar_delete' ? t('fadenstack_agent', 'This non-recurring calendar event will be deleted.') : part.toolName === 'nc_calendar_create' ? t('fadenstack_agent', 'A non-recurring event will be created without attendees in this calendar.') : t('fadenstack_agent', 'The specified fields of this calendar event will be updated.') }}
 			</p>
 			<div class="fdn-label">
 				{{ part.toolName === 'nc_calendar_delete' ? t('fadenstack_agent', 'Target') : t('fadenstack_agent', 'Proposed event') }}

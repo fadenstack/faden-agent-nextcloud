@@ -29,6 +29,7 @@ import {
 	calendarTools,
 	CONTACTS_MUTATIONS,
 	contactsTools,
+	dictatedEditKind,
 	parseDavProperties,
 	patchIcs,
 	patchVcard,
@@ -2162,6 +2163,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			const v = validateCalendarCreateArgs(args)
 			const uid = v.filename.slice(0, -4)
 			const rawAfter = buildEventIcs({
+				editKind: dictatedEditKind(v.description, this.chat.turns.at(-1)?.userText),
 				uid,
 				summary: v.summary,
 				description: v.description,
@@ -2213,7 +2215,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			for (const [k, val] of Object.entries(v.changes)) {
 				mappedChanges[k.toUpperCase()] = val !== null && val !== undefined ? String(val) : null
 			}
-			const rawAfter = patchIcs(current.raw, 'VEVENT', mappedChanges)
+			const rawAfter = patchIcs(current.raw, 'VEVENT', mappedChanges, { editKind: dictatedEditKind(mappedChanges.DESCRIPTION, this.chat.turns.at(-1)?.userText) })
 			const after = parseDavProperties(rawAfter, 'VEVENT').values
 			let proposalId: string | undefined
 			let revision = v.expectedEtag
@@ -2395,6 +2397,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			const v = validateTasksCreateArgs(args)
 			const uid = v.filename.slice(0, -4)
 			const rawAfter = buildTaskIcs({
+				editKind: dictatedEditKind(v.description, this.chat.turns.at(-1)?.userText),
 				uid,
 				summary: v.summary,
 				description: v.description,
@@ -2463,7 +2466,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					mappedChanges[k.toUpperCase()] = val !== null && val !== undefined ? String(val) : null
 				}
 			}
-			const rawAfter = patchIcs(current.raw, 'VTODO', mappedChanges)
+			const rawAfter = patchIcs(current.raw, 'VTODO', mappedChanges, { editKind: dictatedEditKind(mappedChanges.DESCRIPTION, this.chat.turns.at(-1)?.userText) })
 			const after = parseDavProperties(rawAfter, 'VTODO').values
 			let proposalId: string | undefined
 			let revision = v.expectedEtag
@@ -2708,6 +2711,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			const v = validateContactsCreateArgs(args)
 			const uid = v.filename.slice(0, -4)
 			const rawAfter = buildContactVcard({
+				editKind: dictatedEditKind(v.note, this.chat.turns.at(-1)?.userText),
 				uid,
 				fn: v.fn,
 				email: v.email,
@@ -2758,7 +2762,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					mappedChanges[k.toUpperCase()] = val !== null && val !== undefined ? String(val) : null
 				}
 			}
-			const rawAfter = patchVcard(currentRaw, mappedChanges)
+			const rawAfter = patchVcard(currentRaw, mappedChanges, { editKind: dictatedEditKind(mappedChanges.NOTE, this.chat.turns.at(-1)?.userText) })
 			const after = parseDavProperties(rawAfter, 'VCARD').values
 			let proposalId: string | undefined
 			let revision = v.expectedEtag

@@ -71,7 +71,7 @@ final class DavProvenanceTest extends TestCase {
 		});
 		$clients = $this->createMock(IClientService::class);
 		$clients->method('newClient')->willReturn($client);
-		return new DavProvenance(new EngineProvenance(new CloudApi($config, $clients)), $config);
+		return new DavProvenance(new EngineProvenance(new CloudApi($config, $clients)));
 	}
 
 	public function testTheRecordIdIsSignedOverTheEntryWithoutItAndPutNextToTheFlag(): void {
@@ -119,9 +119,11 @@ final class DavProvenanceTest extends TestCase {
 		self::assertSame([], $this->sent);
 	}
 
-	public function testTheMarkingSwitchLeavesTheFlagAndAddsNoRecordId(): void {
-		$marked = $this->service('{}', null, false)->mark(self::EVENT, 'text/calendar', 'generated', self::TOKEN);
-		self::assertSame(['content' => self::EVENT, 'recordId' => null], $marked);
-		self::assertSame([], $this->sent);
+	public function testTheFilesMarkingSwitchDoesNotTurnOffAnEntrysRecord(): void {
+		// Files' marks can be turned off with the development option; a released app's marks cannot.
+		[$records, $anchors] = self::signer('rec-0003', 'text/calendar', 'generated');
+		$marked = $this->service($records, $anchors, false)->mark(self::EVENT, 'text/calendar', 'generated', self::TOKEN);
+		self::assertSame('rec-0003', $marked['recordId']);
+		self::assertStringContainsString("X-FADENSTACK-AI-RECORD-ID:rec-0003\r\n", $marked['content']);
 	}
 }

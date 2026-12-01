@@ -165,6 +165,17 @@ export function marksFreeText(text: string, kind: EditKind): boolean {
 	return text.trim() !== '' && !DEFAULT_EXEMPT_EDIT_KINDS.includes(kind)
 }
 
+/**
+ * The kind of free text the person dictated: when the text (case, spacing and a closing full stop aside) stands in the
+ * person's own message of this turn, the agent only placed it, so it is `extracted`: recorded, not marked. Otherwise
+ * undefined, and the builder's own rule decides (new text generated, changed text by the SDK's similarity rule).
+ */
+export function dictatedEditKind(text: string | null | undefined, personText: string | null | undefined): EditKind | undefined {
+	const plain = (value: string) => value.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.!?;,:]+$/u, '').trim()
+	const own = typeof text === 'string' ? plain(text) : ''
+	return own !== '' && typeof personText === 'string' && plain(personText).includes(own) ? 'extracted' : undefined
+}
+
 /** Mark a component whose free text the agent wrote. An unmarked edit keeps a mark an earlier write set, as it is. */
 function applyMark(target: ICAL.Component, marked: boolean): void {
 	if (!marked) {
