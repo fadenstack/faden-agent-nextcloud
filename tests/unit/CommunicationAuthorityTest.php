@@ -24,14 +24,14 @@ use OCP\Share\IManager;
 use PHPUnit\Framework\TestCase;
 
 final class CommunicationAuthorityTest extends TestCase {
-	private function fixture(array $responses, bool $enabled = true, string $version = '5.13.1', string $provider = 'mail', array $override = []): array {
+	private function fixture(array $responses, bool $enabled = true, string $version = '5.13.1', string $provider = 'mail', array $override = [], ?array $collections = null): array {
 		if (isset($responses['/apps/mail/api/accounts']) && is_array($responses['/apps/mail/api/accounts'])) {
 			$responses['/apps/mail/api/accounts/1'] = $responses['/apps/mail/api/accounts'][0] ?? ['status' => 'fail', 'data' => []];
 		}
 		if (isset($responses['/apps/mail/api/accounts']) && is_string($responses['/apps/mail/api/accounts'])) {
 			$responses['/apps/mail/api/accounts/1'] = $responses['/apps/mail/api/accounts'];
 		}
-		$section = ['enabled' => true, 'writesEnabled' => true, 'collections' => [$provider === 'mail' ? '1' : 'abcd1234'], 'sourceClass' => 'standard'];
+		$section = ['enabled' => true, 'writesEnabled' => true, 'collections' => $collections ?? [$provider === 'mail' ? '1' : 'abcd1234'], 'sourceClass' => 'standard'];
 		$settings = [...['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'provider_writes_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
 			'provider_policy' => json_encode(['version' => 1, $provider => $section])], ...$override];
 		$config = $this->createMock(IConfig::class);
@@ -188,5 +188,69 @@ final class CommunicationAuthorityTest extends TestCase {
 		$client->expects(self::never())->method('request');
 		$this->expectException(Problem::class);
 		$native->mailAccount(1);
+	}
+
+	/** "personal" for Mail needs ProviderPolicy::communication() to accept it (a parallel change); until then this skips. */
+	private function personalMail(array $responses): array {
+		[$native, $client] = $this->fixture($responses, collections: ['personal']);
+		try {
+			$native->policy('mail');
+		} catch (Problem $error) {
+			if ($error->status === 503) {
+				self::markTestSkipped('ProviderPolicy::communication() does not accept "personal" for Mail yet.');
+			}
+			throw $error;
+		}
+		return [$native, $client];
+	}
+	public function testPersonalMailIsThePersonsOwnAccountsNeverDelegatedOnes(): void {
+		$own = $this->account();
+		$delegated = [...$this->account(), 'accountId' => 2, 'isDelegated' => true, 'emailAddress' => 'boss@example.invalid'];
+		$second = [...$this->account(), 'accountId' => 3, 'emailAddress' => 'alice.private@example.invalid'];
+		[$native] = $this->personalMail(['/apps/mail/api/accounts' => [$own, $delegated, $second], '/apps/mail/api/accounts/3' => $second, '/apps/mail/api/accounts/2' => $delegated]);
+		self::assertSame([1, 3], array_map(static fn ($value) => $value['account']['accountId'], $native->mailAccounts()));
+		self::assertSame(['1', '3'], $native->mailAccountIds());
+		self::assertSame('alice.private@example.invalid', $native->mailAccount(3)['account']['emailAddress']);
+		$this->expectException(Problem::class);
+		$native->mailAccount(2);
+	}
+	public function testPersonalMailWithoutTheNativeOwnershipFieldAdmitsNothing(): void {
+		$account = $this->account();
+		unset($account['isDelegated']);
+		[$native] = $this->personalMail(['/apps/mail/api/accounts' => [$account]]);
+		self::assertSame([], $native->mailAccounts());
+		$this->expectException(Problem::class);
+		$native->mailAccount(1);
+	}
+	public function testPersonalTalkAdmitsRoomsWhereNativeMembershipHoldsAndListsOnlyThePersonsOwn(): void {
+		$ocs = static fn ($data) => ['ocs' => ['meta' => ['status' => 'ok', 'statuscode' => 200], 'data' => $data]];
+		$rooms = [
+			$this->room(),
+			$this->room(['token' => 'efgh5678', 'readOnly' => 1]),
+			$this->room(['token' => 'note1234', 'type' => 6]),
+			$this->room(['token' => 'self1234', 'participantType' => 5]),
+			$this->room(['token' => 'bobs1234', 'actorId' => 'bob']),
+		];
+		$responses = [...$this->talkResponses($this->room()),
+			'/ocs/v2.php/apps/spreed/api/v4/room?format=json&noStatusUpdate=1&includeStatus=false&includeLastMessage=false' => $ocs($rooms)];
+		[$native] = $this->fixture($responses, true, '25.0.7', 'talk', [], ['personal']);
+		self::assertSame([['token' => 'abcd1234', 'canWrite' => true], ['token' => 'efgh5678', 'canWrite' => false]], $native->talkRooms());
+		self::assertSame([], $native->talkTokens());
+		self::assertSame('abcd1234', $native->talkRoom('abcd1234')['room']['token'], 'Admitted by native membership, not by a configured list.');
+		$this->expectException(Problem::class);
+		$native->talkRoom('personal');
+	}
+	public function testPersonalTalkStillRequiresTheCallerInTheNativeAudience(): void {
+		[$native] = $this->fixture($this->talkResponses($this->room(['actorId' => 'bob'])), true, '25.0.7', 'talk', [], ['personal']);
+		$this->expectException(Problem::class);
+		$native->talkRoom('abcd1234');
+	}
+	public function testListedTalkRoomsDoNotListThePersonsOtherConversations(): void {
+		[$native, $client] = $this->fixture([], true, '25.0.7', 'talk');
+		$client->expects(self::never())->method('request');
+		self::assertSame([], $native->talkRooms());
+		self::assertSame(['abcd1234'], $native->talkTokens());
+		$this->expectException(Problem::class);
+		$native->talkRoom('efgh5678');
 	}
 }

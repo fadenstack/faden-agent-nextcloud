@@ -68,4 +68,13 @@ final class CommunicationRequestTest extends TestCase {
 		self::assertSame('', $request->body);
 		self::assertSame('{"init":true}', NativeRequest::mail('alice', 'sync', 7)->body);
 	}
+
+	public function testThePersonsConversationListCarriesNoMessagesAndChangesNoPresence(): void {
+		$request = NativeRequest::talkRooms('alice');
+		self::assertSame('GET', $request->method);
+		self::assertSame('', $request->body);
+		parse_str(parse_url($request->path, PHP_URL_QUERY), $query);
+		self::assertSame('/ocs/v2.php/apps/spreed/api/v4/room', parse_url($request->path, PHP_URL_PATH));
+		self::assertSame(['format' => 'json', 'noStatusUpdate' => '1', 'includeStatus' => 'false', 'includeLastMessage' => 'false'], $query);
+	}
 }

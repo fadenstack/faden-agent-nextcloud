@@ -162,6 +162,11 @@ final class NativeRequest {
 		return self::jsonRequest($actor, $method, $path, $payload, $operation === 'history');
 	}
 
+	/** The caller's own Talk conversations: no last message, no status, no presence update. */
+	public static function talkRooms(string $actor): self {
+		return self::jsonRequest($actor, 'GET', '/ocs/v2.php/apps/spreed/api/v4/room?format=json&noStatusUpdate=1&includeStatus=false&includeLastMessage=false', []);
+	}
+
 	private static function jsonRequest(string $actor, string $method, string $path, array $payload, bool $emptyHistory = false): self {
 		$body = $method === 'GET' ? '' : json_encode($payload ?: new \stdClass(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 		if (strlen($body) > 131072) {

@@ -70,7 +70,7 @@ final class CommunicationProvider {
 				$policy = $this->native->policy($provider);
 				$tools = [];
 				$values = [];
-				foreach ($policy['collections'] as $id) {
+				foreach ($provider === 'mail' ? $this->native->mailAccountIds() : $this->native->talkTokens() as $id) {
 					try {
 						$values[] = $provider === 'mail' ? $this->native->mailAccount((int)$id) : $this->native->talkRoom($id);
 					} catch (Problem $error) {
@@ -78,6 +78,10 @@ final class CommunicationProvider {
 							throw $error;
 						}
 					}
+				}
+				if ($provider === 'talk') {
+					// "personal": the person's own conversations, with their current write rights.
+					$values = [...$values, ...$this->native->talkRooms()];
 				}
 				foreach ($values as $value) {
 					$tools[] = self::TOOLS[$provider][0];
@@ -102,7 +106,7 @@ final class CommunicationProvider {
 		if ($account !== null) {
 			return $this->native->mailMessage($this->accountId($account), $id, $audit);
 		}
-		foreach ($this->native->policy('mail', $audit)['collections'] as $accountId) {
+		foreach ($this->native->mailAccountIds($audit) as $accountId) {
 			try {
 				return $this->native->mailMessage((int)$accountId, $id, $audit);
 			} catch (Problem $error) {
