@@ -23,6 +23,14 @@ for (const file of sources(join(root, 'src'))) {
 	for (const match of text.matchAll(single)) keys.set(unescape(match[1]!), { plural: false })
 	for (const match of text.matchAll(plural)) keys.set(`_${unescape(match[1]!)}_::_${unescape(match[2]!)}_`, { plural: true })
 }
+// The server's own texts in the person's language (IL10N::t in lib/: the AI line of Mail and Talk messages).
+const server = new RegExp(String.raw`->t\(\s*` + quoted, 'g')
+function phpSources(dir: string): string[] {
+	return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? phpSources(join(dir, entry.name)) : entry.name.endsWith('.php') ? [join(dir, entry.name)] : [])
+}
+for (const file of phpSources(join(root, 'lib'))) {
+	for (const match of readFileSync(file, 'utf8').matchAll(server)) keys.set(unescape(match[1]!), { plural: false })
+}
 const placeholders = (text: string) => [...text.matchAll(/\{[a-zA-Z]+\}/g)].map(match => match[0]).sort()
 const forms = { de: 2, es: 2, fr: 2, zh_CN: 1 } as const
 

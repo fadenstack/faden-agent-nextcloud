@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Providers;
 
 use OCA\FadenstackAgent\AppInfo\Application;
+use OCP\IL10N;
 use OCP\IUserSession;
 use OCP\L10N\IFactory;
 
@@ -16,16 +17,6 @@ use OCP\L10N\IFactory;
 final class AiDisclosure {
 	/** The languages whose line counts as already there. */
 	public const LANGUAGES = ['en', 'de', 'fr', 'es', 'zh_CN'];
-	public const WITH_NAME = 'This message was drafted with AI on behalf of %s.';
-	public const WITHOUT_NAME = 'This message was drafted with AI.';
-	/**
-	 * Talk's own entries: the same English words, but its Chinese says 消息 (a message), not 邮件 (an e-mail). Their
-	 * positional placeholders keep them apart from Mail's in the catalogue; `%1$.0s` prints nothing.
-	 */
-	public const TALK_WITH_NAME = 'This message was drafted with AI on behalf of %1$s.';
-	public const TALK_WITHOUT_NAME = 'This message was drafted with AI.%1$.0s';
-	/** The SDK's mark title (HtmlAttributeMarker): its label, a space, the record's id. */
-	public const TITLE = 'AI-generated %s';
 	private const PLACEHOLDER = 'RECORDIDPLACEHOLDER';
 
 	public function __construct(
@@ -40,22 +31,35 @@ final class AiDisclosure {
 		return trim(preg_replace('/[\x00-\x1f\x7f]+/', ' ', $name) ?? '');
 	}
 
+	private static function mailLine(IL10N $l, string $name): string {
+		return $name !== '' ? $l->t('This message was drafted with AI on behalf of %s.', [$name]) : $l->t('This message was drafted with AI.');
+	}
+
+	/**
+	 * Talk's own entries: the same English words, but its Chinese says 消息 (a message), not 邮件 (an e-mail). Their
+	 * positional placeholders keep them apart from Mail's in the catalogue; `%1$.0s` prints nothing.
+	 */
+	private static function talkLine(IL10N $l, string $name): string {
+		return $name !== '' ? $l->t('This message was drafted with AI on behalf of %1$s.', [$name]) : $l->t('This message was drafted with AI.%1$.0s', ['']);
+	}
+
+	/** The SDK's mark title (HtmlAttributeMarker): its label, a space, the record's id. */
+	private static function titleText(IL10N $l, string $recordId): string {
+		return $l->t('AI-generated %s', [$recordId]);
+	}
+
 	/**
 	 * The line in the person's language: with their name when the sender's address is known (always in Talk, which
 	 * posts from their own account) and they have one.
 	 */
 	public function line(bool $senderKnown, bool $talk = false): string {
-		$name = $senderKnown || $talk ? $this->name() : '';
 		$l = $this->l10n->get(Application::APP_ID);
-		if ($talk) {
-			return $l->t($name !== '' ? self::TALK_WITH_NAME : self::TALK_WITHOUT_NAME, [$name]);
-		}
-		return $name !== '' ? $l->t(self::WITH_NAME, [$name]) : $l->t(self::WITHOUT_NAME);
+		return $talk ? self::talkLine($l, $this->name()) : self::mailLine($l, $senderKnown ? $this->name() : '');
 	}
 
 	/** The title of the element that carries a record's id in HTML, in the person's language. */
 	public function title(string $recordId): string {
-		return $this->l10n->get(Application::APP_ID)->t(self::TITLE, [$recordId]);
+		return self::titleText($this->l10n->get(Application::APP_ID), $recordId);
 	}
 
 	/** Every form of the line that counts: both, in each of the five languages, with the person's name; Talk's too for Talk. */
@@ -64,14 +68,14 @@ final class AiDisclosure {
 		$forms = [];
 		foreach (self::LANGUAGES as $language) {
 			$l = $this->l10n->get(Application::APP_ID, $language);
-			$forms[] = $l->t(self::WITHOUT_NAME);
+			$forms[] = self::mailLine($l, '');
 			if ($talk) {
-				$forms[] = $l->t(self::TALK_WITHOUT_NAME, ['']);
+				$forms[] = self::talkLine($l, '');
 			}
 			if ($name !== '') {
-				$forms[] = $l->t(self::WITH_NAME, [$name]);
+				$forms[] = self::mailLine($l, $name);
 				if ($talk) {
-					$forms[] = $l->t(self::TALK_WITH_NAME, [$name]);
+					$forms[] = self::talkLine($l, $name);
 				}
 			}
 		}
@@ -100,7 +104,7 @@ final class AiDisclosure {
 			return true;
 		}
 		foreach (self::LANGUAGES as $language) {
-			[$prefix, $suffix] = explode(self::PLACEHOLDER, $this->l10n->get(Application::APP_ID, $language)->t(self::TITLE, [self::PLACEHOLDER])) + [1 => ''];
+			[$prefix, $suffix] = explode(self::PLACEHOLDER, self::titleText($this->l10n->get(Application::APP_ID, $language), self::PLACEHOLDER)) + [1 => ''];
 			$pattern = '/\btitle\s*=\s*(["\'])\s*' . preg_quote(htmlspecialchars($prefix, ENT_NOQUOTES | ENT_HTML5, 'UTF-8'), '/') . MessageMark::RECORD_ID_TEXT
 				. preg_quote(htmlspecialchars($suffix, ENT_NOQUOTES | ENT_HTML5, 'UTF-8'), '/') . '\s*\1/iu';
 			if (preg_match($pattern, $html) === 1) {
