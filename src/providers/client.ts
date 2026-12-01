@@ -4,6 +4,7 @@ import { workflowSource } from '../workspace/engineSurface.ts'
 import type { WorkflowSource } from '../workspace/engineSurface.ts'
 import type { DeckBoardSnapshot, TableSnapshot } from '../integrations/nextcloud/types.ts'
 import { changedEngineConnection, engineConnectionList, engineOAuthAuthorization, engineOAuthList, engineWebhookList, engineWorkspaceLinks } from './engineConnections.ts'
+import { communicationArguments } from './communicationEditKind.ts'
 import type { EngineConnectionSummary, EngineOAuthSummary, EngineWebhookSummary, EngineWorkspaceLink } from './engineConnections.ts'
 
 export interface CommunicationRead extends Record<string, unknown> { resource: ProviderResource }
@@ -225,7 +226,8 @@ export function nativeProvidersApi(post: <T>(path: string, body: unknown, signal
 		communicationPropose: async (toolName, args, signal) => {
 			const requestId = [...crypto.getRandomValues(new Uint8Array(24))].map((value) => value.toString(16).padStart(2, '0')).join('')
 			try {
-				const value = await post<CommunicationProposal>('/providers/communications/propose', { toolName, args, requestId }, signal)
+				// The sign-in token lets the server sign the AI record of the text; the edit kind is decided here.
+				const value = await authenticatedPost<CommunicationProposal>('/providers/communications/propose', { toolName, args: await communicationArguments(toolName, args), requestId }, signal)
 				if (value.id !== requestId || !/^[a-f0-9]{64}$/.test(value.digest) || value.toolName !== toolName || !['mail', 'talk'].includes(value.provider)
 					|| value.history !== 'audit-only' || !Array.isArray(value.display) || !value.resource || !value.payload) { throw new Error('Invalid native communications preview.') }
 				signal.throwIfAborted()

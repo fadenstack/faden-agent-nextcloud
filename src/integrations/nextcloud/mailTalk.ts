@@ -6,6 +6,8 @@
  */
 import { defineTool } from '@fadenstack/agents'
 import type { ToolCallContext } from '@fadenstack/agents'
+import { EDIT_KINDS } from '@fadenstack/client'
+import type { JsonSchema } from '@fadenstack/client'
 import type { FileApi, MailDraft } from './types.ts'
 import { positiveInteger, stringArgument } from './adapterGuards.ts'
 
@@ -25,6 +27,12 @@ export interface MailTalkHost {
 	recordResult(callId: string, value: unknown, context: ToolCallContext): void
 	commitMailMutation?(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
 	commitTalkMutation?(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
+}
+
+/** What the text is, and what it revises: the device decides the edit kind from these; `original` is never sent. */
+const EDIT_PARAMETERS: Readonly<Record<string, JsonSchema>> = {
+	edit_kind: { type: 'string', enum: [...EDIT_KINDS], description: 'What this text is: generated (new text, the default), rewritten or summarised (AI-marked), or translated, corrected, formatted or extracted (no AI marks). For corrected or rewritten, also pass original.' },
+	original: { type: 'string', maxLength: 65536, description: 'The exact text this revises: the person\'s own words they asked you to send, or the earlier draft body. It tells a light correction from a rewrite on the device and is not sent.' },
 }
 
 export function validateMailReadArgs(args: Readonly<Record<string, unknown>>): { query?: string, accountId?: string, mailboxId?: number, messageId?: number } {
@@ -147,7 +155,7 @@ export function mailTools(host: MailTalkHost) {
 		defineTool({
 			name: 'nc_mail_save_draft',
 			toolClass: 'destructive',
-			description: 'Request native review to create or update an unsent Mail draft with recipients, subject, body and optional attachments. Invoke this tool to open the trusted Allow/Deny preview; no write occurs before Allow. Do not ask for typed chat approval or imitate the card. Saving never sends email.',
+			description: 'Request native review to create or update an unsent Mail draft with recipients, subject, body and optional attachments. Invoke this tool to open the trusted Allow/Deny preview; no write occurs before Allow. Do not ask for typed chat approval or imitate the card. Saving never sends email. Nextcloud marks AI-written text and puts the AI line first when anyone is outside the organisation: never write that line yourself.',
 			parameters: {
 				type: 'object',
 				properties: {
@@ -160,6 +168,7 @@ export function mailTools(host: MailTalkHost) {
 					cc: { type: 'array', items: { type: 'string' }, maxItems: 50 },
 					bcc: { type: 'array', items: { type: 'string' }, maxItems: 50 },
 					attachments: { type: 'array', items: { type: 'string' } },
+					...EDIT_PARAMETERS,
 				},
 				required: ['accountRef', 'subject', 'body', 'recipients'],
 				additionalProperties: false,
@@ -237,13 +246,14 @@ export function talkTools(host: MailTalkHost) {
 			name: 'nc_talk_send_message',
 			openWorld: true,
 			toolClass: 'destructive',
-			description: 'Request native review to send a message or reply to an authorized Talk room, checking audience and role. Invoke this tool to open the trusted Allow/Deny preview; no send occurs before Allow. Do not ask for typed chat approval or imitate the card. Never retry an uncertain send.',
+			description: 'Request native review to send a message or reply to an authorized Talk room, checking audience and role. Invoke this tool to open the trusted Allow/Deny preview; no send occurs before Allow. Do not ask for typed chat approval or imitate the card. Never retry an uncertain send. Nextcloud starts every message with the AI line and marks AI-written text: never write that line yourself.',
 			parameters: {
 				type: 'object',
 				properties: {
 					roomToken: { type: 'string', minLength: 4, maxLength: 64, description: 'Target room token.' },
 					message: { type: 'string', minLength: 1, maxLength: 4000, description: 'Message content.' },
 					replyTo: { type: 'integer', minimum: 1, description: 'Optional parent message ID for threaded reply.' },
+					...EDIT_PARAMETERS,
 				},
 				required: ['roomToken', 'message'],
 				additionalProperties: false,

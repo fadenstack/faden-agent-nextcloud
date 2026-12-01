@@ -30,6 +30,7 @@ final class CommunicationProvider {
 		private JournalService $journal,
 		private StructuredTickets $tickets,
 		private ILockingProvider $locks,
+		private CommunicationMarks $marks,
 	) {
 	}
 	public function attemptId(): ?string {
@@ -201,7 +202,16 @@ final class CommunicationProvider {
 		}
 		throw new Problem('The native attachment is unavailable or needs the native editor.', 403);
 	}
-	private function plan(string $toolName, array $args): array {
+	private static function emails(array ...$lists): array {
+		return array_column(array_merge(...$lists), 'email');
+	}
+	/**
+	 * `$sign` signs the AI record of the agent's text when a proposal is made; when an approved plan is checked
+	 * again it returns the record signed then, so the plan is the same and nothing is signed twice.
+	 *
+	 * @param \Closure(string, string): ?array $sign
+	 */
+	private function plan(string $toolName, array $args, \Closure $sign): array {
 		$provider = str_starts_with($toolName, 'nc_mail_') ? 'mail' : 'talk';
 		if (!in_array($toolName, array_slice(self::TOOLS[$provider], 1), true) || !$this->configuration->folderDispatchSupported()) {
 			throw new Problem('Unsupported native communications operation.', 403);
@@ -211,7 +221,7 @@ final class CommunicationProvider {
 			throw new Problem('This native write is disabled.', 403);
 		}
 		if ($provider === 'talk') {
-			if (array_diff(array_keys($args), ['roomToken', 'message', 'replyTo']) || !is_string($args['roomToken'] ?? null) || !is_string($args['message'] ?? null)
+			if (array_diff(array_keys($args), ['roomToken', 'message', 'replyTo', 'editKind']) || !is_string($args['roomToken'] ?? null) || !is_string($args['message'] ?? null)
 				|| trim($args['message']) === '' || mb_strlen($args['message']) > 4000) {
 				throw new Problem('Use a bounded native Talk message.', 400);
 			}
@@ -233,17 +243,19 @@ final class CommunicationProvider {
 					throw new Problem('Read a replyable parent in this room before replying.', 403);
 				}
 			}
-			$payload = ['message' => trim($args['message']), 'silent' => false, ...(isset($args['replyTo']) ? ['replyTo' => $args['replyTo']] : [])];
+			// Last, so that nothing is signed for a plan refused above.
+			$composed = $this->marks->talk(trim($args['message']), MessageMark::kind($args['editKind'] ?? null), $sign);
+			$payload = ['message' => $composed['message'], 'silent' => false, ...(isset($args['replyTo']) ? ['replyTo' => $args['replyTo']] : [])];
 			$resource = $this->resource('talk', $args['roomToken'], $value, $value['room']);
 			return ['provider' => 'talk', 'toolName' => $toolName, 'args' => $args, 'collectionId' => $args['roomToken'], 'target' => 'Talk: ' . $value['room']['displayName'], 'payload' => $payload,
-				'before' => $parent, 'authority' => $value['authorityRevision'], 'resource' => $resource, 'audience' => $value['participants'], 'steps' => ['send_talk'],
-				'display' => [['label' => 'Room and audience', 'after' => $value['room']['displayName'] . "\n" . $value['audience'] . "\n" . implode("\n", array_map(static fn ($member) => $member['displayName'] . ' (' . $member['actorType'] . ':' . $member['actorId'] . ')', $value['participants']))], ['label' => 'Message', 'after' => $payload['message']], ['label' => 'Reply parent', 'after' => $parent ? '#' . $parent['id'] . ': ' . $parent['message'] : 'New message']], 'history' => 'audit-only', 'limitation' => self::LIMITATION];
+				'before' => $parent, 'authority' => $value['authorityRevision'], 'resource' => $resource, 'audience' => $value['participants'], 'steps' => ['send_talk'], 'mark' => $composed['mark'],
+				'display' => [['label' => 'Room and audience', 'after' => $value['room']['displayName'] . "\n" . $value['audience'] . "\n" . implode("\n", array_map(static fn ($member) => $member['displayName'] . ' (' . $member['actorType'] . ':' . $member['actorId'] . ')', $value['participants']))], ['label' => 'Message', 'after' => $payload['message']], ['label' => 'Reply parent', 'after' => $parent ? '#' . $parent['id'] . ': ' . $parent['message'] : 'New message'], ...$composed['display']], 'history' => 'audit-only', 'limitation' => self::LIMITATION];
 		}
 		$send = $toolName === 'nc_mail_send_draft';
 		// Mailbox delegation and external recipient access are not a complete ACL
 		// inventory. Never mislabel an SMTP audience or shared mailbox private.
 		$this->movement($policy, 'unknown');
-		$allowed = $send ? ['draftId', 'expectedRevision', 'accountRef'] : ['accountRef', 'draftId', 'expectedRevision', 'subject', 'body', 'recipients', 'cc', 'bcc', 'attachments'];
+		$allowed = $send ? ['draftId', 'expectedRevision', 'accountRef'] : ['accountRef', 'draftId', 'expectedRevision', 'subject', 'body', 'recipients', 'cc', 'bcc', 'attachments', 'editKind'];
 		if (array_diff(array_keys($args), $allowed)) {
 			throw new Problem('Unexpected native Mail arguments.', 400);
 		}
@@ -285,26 +297,34 @@ final class CommunicationProvider {
 				throw new Problem('Native Mail would change these attachment bytes. Use the native editor or a canonical attachment copy. No draft or send was dispatched.', 403);
 			}
 		}
-		$payload = ['accountId' => $accountId, 'subject' => trim($subject), 'bodyPlain' => MailMime::text($body), 'bodyHtml' => $send ? $before['mime']['bodyHtml'] : null,
-			'editorBody' => null, 'isHtml' => $send && $before['mime']['bodyHtml'] !== null, 'smimeSign' => false, 'smimeEncrypt' => false, 'sendAt' => null, 'requestMdn' => false, 'isPgpMime' => false,
-			'to' => self::addresses($send ? $before['message']['to'] ?? [] : $args['recipients'] ?? [], true),
-			'cc' => self::addresses($send ? $before['message']['cc'] ?? [] : $args['cc'] ?? $before['message']['cc'] ?? []),
-			'bcc' => self::addresses($send ? $before['message']['bcc'] ?? [] : $args['bcc'] ?? $before['message']['bcc'] ?? []),
-			'attachments' => array_column($parts, 'native'), 'inReplyToMessageId' => $before['mime']['inReplyToMessageId'] ?? null, 'isAiGenerated' => $send ? $before['mime']['isAiGenerated'] : true];
-		if (count($payload['to']) + count($payload['cc']) + count($payload['bcc']) > 50) {
+		$to = self::addresses($send ? $before['message']['to'] ?? [] : $args['recipients'] ?? [], true);
+		$cc = self::addresses($send ? $before['message']['cc'] ?? [] : $args['cc'] ?? $before['message']['cc'] ?? []);
+		$bcc = self::addresses($send ? $before['message']['bcc'] ?? [] : $args['bcc'] ?? $before['message']['bcc'] ?? []);
+		if (count($to) + count($cc) + count($bcc) > 50) {
 			throw new Problem('Use at most 50 total recipients.', 413);
 		}
+		$kind = $send ? null : MessageMark::kind($args['editKind'] ?? null);
 		$boxId = self::id($value['account'][$send ? 'sentMailboxId' : 'draftsMailboxId'] ?? null);
 		$existing = $this->native->mailMessages($value, $boxId);
 		$attachmentFacts = array_map(static fn ($p) => ['fileName' => $p['fileName'], 'mime' => $p['mime'], 'size' => $p['nativeSize'], 'sha256' => $p['nativeSha256']], $parts);
 		$resource = $this->resource('mail', (string)$accountId, $value, $before ? $before['mime']['revision'] : $value['account']);
+		// Last, so that nothing is signed for a plan refused above.
+		$composed = $send
+			? $this->marks->send($value['account']['emailAddress'], self::emails($to, $cc, $bcc), MailMime::text($body), $before['mime']['bodyHtml'], $before['mime']['isAiGenerated'])
+			: $this->marks->draft($value['account']['emailAddress'], self::emails($to, $cc, $bcc), MailMime::text($body), $kind, $sign,
+				$before !== null && $this->marks->aiWritten($before['mime']['bodyPlain'], $before['mime']['bodyHtml'], $before['mime']['isAiGenerated']));
+		$payload = ['accountId' => $accountId, 'subject' => trim($subject), 'bodyPlain' => $composed['bodyPlain'], 'bodyHtml' => $composed['bodyHtml'],
+			'editorBody' => null, 'isHtml' => $composed['bodyHtml'] !== null, 'smimeSign' => false, 'smimeEncrypt' => false, 'sendAt' => null, 'requestMdn' => false, 'isPgpMime' => false,
+			'to' => $to, 'cc' => $cc, 'bcc' => $bcc,
+			'attachments' => array_column($parts, 'native'), 'inReplyToMessageId' => $before['mime']['inReplyToMessageId'] ?? null, 'isAiGenerated' => $composed['isAiGenerated']];
 		return ['provider' => 'mail', 'toolName' => $toolName, 'args' => $args, 'collectionId' => (string)$accountId, 'target' => ($send ? 'Send: ' : 'Draft: ') . trim($subject), 'payload' => $payload,
 			'before' => $before ? ['messageId' => $args['draftId'], 'revision' => $before['mime']['revision']] : null, 'authority' => $value['authorityRevision'], 'resource' => $resource,
-			'account' => $value['account'], 'boxId' => $boxId, 'existingIds' => array_column($existing, 'databaseId'), 'attachmentFacts' => $attachmentFacts,
+			'account' => $value['account'], 'boxId' => $boxId, 'existingIds' => array_column($existing, 'databaseId'), 'attachmentFacts' => $attachmentFacts, 'mark' => $composed['mark'] ?? null,
 			'steps' => [$send ? 'stage_outbox' : 'save_local_draft', $send ? 'send_smtp' : 'persist_imap', ...($before ? ['retire_source'] : [])],
 			'display' => [['label' => 'Account / From', 'after' => $value['account']['name'] . ' <' . $value['account']['emailAddress'] . '> (account ' . $accountId . ')'],
 				['label' => 'To / Cc / Bcc', 'after' => implode("\n", array_map(static fn ($key) => ucfirst($key) . ': ' . (implode(', ', array_map(static fn ($address) => $address['label'] === $address['email'] ? $address['email'] : $address['label'] . ' <' . $address['email'] . '>', $payload[$key])) ?: 'None'), ['to', 'cc', 'bcc']))],
 				['label' => 'Subject / body', 'after' => $payload['subject'] . "\n\n" . ($payload['bodyPlain'] ?? '') . ($payload['bodyHtml'] !== null ? "\n\nHTML source (inert):\n" . $payload['bodyHtml'] : '')],
+				...$composed['display'],
 				['label' => 'Attachments', 'after' => implode("\n", array_map(static fn ($part) => $part['fileName'] . ' · ' . $part['mime'] . ' · ' . $part['size'] . ' bytes · SHA-256 ' . $part['sha256'], $attachmentFacts)) ?: 'None'],
 				['label' => 'Original draft', 'after' => $before ? 'Retire only after the replacement or SMTP acceptance is independently verified; Stop can retain both.' : 'Create a new draft.']], 'history' => 'audit-only', 'limitation' => self::LIMITATION];
 	}
@@ -315,11 +335,12 @@ final class CommunicationProvider {
 	private function view(array $p): array {
 		return array_intersect_key($p, array_flip(['id', 'digest', 'toolName', 'provider', 'target', 'before', 'payload', 'resource', 'display', 'limitation', 'history', 'expires']));
 	}
-	public function propose(string $toolName, array $args, string $requestId): array {
+	/** `$cloudToken` signs the AI record of a marked message; request-local, never stored. */
+	public function propose(string $toolName, array $args, string $requestId, #[\SensitiveParameter] string $cloudToken = ''): array {
 		$identity = $this->identity();
 		$this->tickets->start($identity, $requestId);
 		try {
-			$p = $this->plan($toolName, $args);
+			$p = $this->plan($toolName, $args, fn (string $text, string $kind): array => $this->marks->sign($text, $kind, $cloudToken));
 			$p['id'] = $requestId;
 			$p['expires'] = time() + 600;
 			$p['binding'] = $this->binding($p['resource']);
@@ -351,7 +372,7 @@ final class CommunicationProvider {
 		return $p;
 	}
 	private function validate(array $p): void {
-		$now = $this->plan($p['toolName'], $p['args']);
+		$now = $this->plan($p['toolName'], $p['args'], static fn (): ?array => $p['mark'] ?? null);
 		// The latest Sent/Drafts window is observation metadata, not the approved effect.
 		unset($now['existingIds']);
 		$prior = array_intersect_key($p, $now);
@@ -434,9 +455,11 @@ final class CommunicationProvider {
 			}
 			if ($p['provider'] === 'talk') {
 				$this->dispatched = true;
-				$result = $this->native->talkRequest($value['policy'], 'send', $p['collectionId'], [...$p['payload'], 'referenceId' => 'faden-' . $p['id']]);
+				// Every participant's client gets referenceId with the message: it carries the AI record's id.
+				$reference = MessageMark::reference($p['mark'] ?? null, $p['id']);
+				$result = $this->native->talkRequest($value['policy'], 'send', $p['collectionId'], [...$p['payload'], 'referenceId' => $reference]);
 				$history = $this->native->talkRequest($value['policy'], 'history', $p['collectionId']);
-				$found = array_values(array_filter($history, static fn ($m) => ($m['id'] ?? null) === ($result['id'] ?? null) && ($m['referenceId'] ?? '') === 'faden-' . $p['id'] && ($m['token'] ?? '') === $p['collectionId'] && ($m['message'] ?? '') === $p['payload']['message']));
+				$found = array_values(array_filter($history, static fn ($m) => ($m['id'] ?? null) === ($result['id'] ?? null) && ($m['referenceId'] ?? '') === $reference && ($m['token'] ?? '') === $p['collectionId'] && ($m['message'] ?? '') === $p['payload']['message']));
 				if (count($found) !== 1 || ($found[0]['actorId'] ?? '') !== $identity->userId || (isset($p['payload']['replyTo']) && ($found[0]['parent']['id'] ?? null) !== $p['payload']['replyTo'])) {
 					throw new Problem('The native Talk result is unverified. Inspect without resending.', 503);
 				}
