@@ -19,7 +19,11 @@ use OCP\L10N\IFactory;
  */
 final class SendForMe {
 	public const KEY = 'send_for_me';
-	/** The version of the text shown with the switch; a new text gets a new version. */
+	/**
+	 * The version of the text shown with the switch. Raise it only for a material change (what the agent can send, to
+	 * whom, what the person must check, or the risks the text states): a choice made under an older version then counts
+	 * as off, and the person sees the new text and turns it on again. A wording or typo fix keeps the version.
+	 */
 	public const TEXT = 'send-for-me-1';
 	/** The Nextcloud app behind each sending section. */
 	private const APPS = ['mail' => 'mail', 'talk' => 'spreed'];
@@ -33,7 +37,7 @@ final class SendForMe {
 	) {
 	}
 
-	/** Whether the person turned it on: a stored record of this setting, nothing else. */
+	/** Whether the person turned it on under the current text: a stored record of this setting and this version. */
 	public function on(string $uid): bool {
 		$raw = $this->config->getUserValue($uid, Application::APP_ID, self::KEY, '');
 		if ($raw === '') {
@@ -44,7 +48,7 @@ final class SendForMe {
 		} catch (\JsonException) {
 			return false;
 		}
-		return is_array($value) && ($value['on'] ?? null) === true && is_string($value['at'] ?? null) && is_string($value['text'] ?? null);
+		return is_array($value) && ($value['on'] ?? null) === true && is_string($value['at'] ?? null) && ($value['text'] ?? null) === self::TEXT;
 	}
 
 	/**

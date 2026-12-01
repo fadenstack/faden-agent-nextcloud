@@ -152,7 +152,9 @@ final class SendForMeTest extends TestCase {
 	public function testOnlyAStoredRecordCountsAsOn(): void {
 		$config = $this->config();
 		$sendForMe = $this->sendForMe($config);
-		foreach (['', '1', 'true', '{"on":false,"at":"2026-12-01T09:00:00Z","text":"send-for-me-1"}', '{"on":true}', '{not json'] as $value) {
+		foreach (['', '1', 'true', '{"on":false,"at":"2026-12-01T09:00:00Z","text":"send-for-me-1"}', '{"on":true}', '{not json',
+			// A choice made under an older text counts as off: the person sees the new text and turns it on again.
+			'{"on":true,"at":"2026-12-01T09:00:00Z","text":"send-for-me-0"}'] as $value) {
 			$this->preferences['alice']['fadenstack_agent']['send_for_me'] = $value;
 			self::assertFalse($sendForMe->on('alice'), $value);
 		}
