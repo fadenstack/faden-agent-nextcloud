@@ -32,14 +32,18 @@ function native(): NativeProvidersApi {
 	const commit = async () => ({ status: 'saved', outcome: 'verified', etag: 'new-revision', target: 'synthetic' })
 	return {
 		capabilities: vi.fn(async () => captured.capabilities),
-		calendarCollections: vi.fn(async () => captured.calendarCollections), calendarEvents: vi.fn(async () => captured.calendarEvents),
-		calendarEvent: vi.fn(async () => ({ etag: captured.calendarEvents[0].revision.replace(/^"|"$/g, ''), content: captured.marker.calendar.content })),
+		// The list answers and single reads carry the shapes the native routes answer with since the real-data round.
+		calendarCollections: vi.fn(async () => captured.calendarCollections),
+		calendarEvents: vi.fn(async () => ({ events: captured.calendarEvents, complete: true, withheld: 0, range: { start: '2028-01-25T09:00:00Z', end: '2028-04-01T09:00:00Z' } })),
+		calendarEvent: vi.fn(async () => ({ ...captured.calendarEvents[0], etag: captured.calendarEvents[0].revision.replace(/^"|"$/g, ''), content: captured.marker.calendar.content })),
 		calendarPropose: vi.fn(propose), calendarApprove: vi.fn(async () => ({ approved: true })), calendarCommit: vi.fn(commit),
 		tasksLists: vi.fn(async () => captured.tasksLists), tasksItems: vi.fn(async () => captured.tasks),
-		taskItem: vi.fn(async () => ({ etag: captured.tasks[0].revision.replace(/^"|"$/g, ''), content: captured.marker.tasks.content })),
+		tasksRead: vi.fn(async () => ({ tasks: captured.tasks, complete: true, withheld: 0, includeCompleted: false })),
+		taskItem: vi.fn(async () => ({ ...captured.tasks[0], etag: captured.tasks[0].revision.replace(/^"|"$/g, ''), content: captured.marker.tasks.content })),
 		tasksPropose: vi.fn(propose), tasksApprove: vi.fn(async () => ({ approved: true })), tasksCommit: vi.fn(commit),
 		contactsBooks: vi.fn(async () => captured.books), contactsFind: vi.fn(async () => captured.found),
-		contactsRead: vi.fn(async (_book, filename) => filename ? captured.contact : { contacts: [captured.contact], complete: true }),
+		contactsSearch: vi.fn(async () => ({ contacts: captured.found, complete: true, withheld: 0 })),
+		contactsRead: vi.fn(async (_book, filename) => filename ? captured.contact : { contacts: [captured.contact], complete: true, withheld: 0 }),
 		contactsPropose: vi.fn(propose), contactsApprove: vi.fn(async () => ({ approved: true })), contactsCommit: vi.fn(commit),
 	} as NativeProvidersApi
 }
@@ -187,7 +191,7 @@ describe('Native DAV closeout through the published SDK using captured native DT
 	it('a read then verified edit rebases only its own revision and completes the chat follow-up', async () => {
 		const api = native(), { coordinator } = workspace('files')
 		vi.mocked(api.calendarCommit).mockImplementation(async () => {
-			vi.mocked(api.calendarEvents).mockResolvedValue([{ ...captured.calendarEvents[0], revision: 'new-revision', content: captured.calendarEvents[0].content.replace('Synthetic Taylor review', 'Updated') }])
+			vi.mocked(api.calendarEvent).mockResolvedValue({ ...captured.calendarEvents[0], revision: 'new-revision', etag: 'new-revision', content: captured.calendarEvents[0].content.replace('Synthetic Taylor review', 'Updated') })
 			return { status: 'saved', outcome: 'verified', etag: 'new-revision', target: 'synthetic' }
 		})
 		let round = 0
@@ -211,8 +215,9 @@ describe('Native DAV closeout through the published SDK using captured native DT
 	it.each(['deleted', 'permission-lost', 'audience-changed'])('a verified %s effect finishes locally without replaying an unauthorized source', async condition => {
 		const api = native()
 		vi.mocked(api.calendarCommit).mockImplementation(async () => {
-			if (condition === 'deleted' || condition === 'permission-lost') vi.mocked(api.calendarEvents).mockResolvedValue([])
-			else vi.mocked(api.calendarEvents).mockResolvedValue([{ ...captured.calendarEvents[0], revision: 'new-revision', audience: 'public' }])
+			// The event is authorized again on its own (a single read): gone or refused reads as no longer available.
+			if (condition === 'deleted' || condition === 'permission-lost') vi.mocked(api.calendarEvent).mockRejectedValue(new Error('The native provider refused this request.'))
+			else vi.mocked(api.calendarEvent).mockResolvedValue({ ...captured.calendarEvents[0], revision: 'new-revision', etag: 'new-revision', audience: 'public' })
 			return { status: condition === 'deleted' ? 'deleted' : 'saved', outcome: 'verified', etag: 'new-revision', target: 'synthetic' }
 		})
 		let round = 0

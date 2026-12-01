@@ -90,7 +90,8 @@ function mockNativeApi(overrides: Partial<NativeProvidersApi> = {}): NativeProvi
 
 		tasksLists: vi.fn(async () => [collection]),
 		tasksItems: vi.fn(async () => [taskItem]),
-		taskItem: vi.fn(async () => ({ etag: 'task-r1', content: taskItem.content })),
+		tasksRead: vi.fn(async () => ({ tasks: [taskItem], complete: true, withheld: 0, includeCompleted: false })),
+		taskItem: vi.fn(async () => ({ ...taskItem, etag: 'task-r1' })),
 		tasksPropose: vi.fn(async (operation, collectionId, filename, icsData, expectedEtag) => ({
 			id: 'prop-tasks-123',
 			operation,
@@ -179,9 +180,13 @@ describe('Native Tasks mutation lifecycle and runtime', () => {
 
 		await host.send('Read my tasks.', false)
 		expect(host.chat.turns[0].state).toBe('completed')
+		expect(native.tasksRead).toHaveBeenCalledWith('personal', false, expect.any(AbortSignal))
 		expect(result).toEqual({
 			calendarId: 'personal',
 			complete: true,
+			withheld: 0,
+			includeCompleted: false,
+			limit: 50,
 			tasks: [
 				{
 					filename: 'task-1.ics',

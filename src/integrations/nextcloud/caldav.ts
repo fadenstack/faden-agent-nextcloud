@@ -7,7 +7,9 @@
 import ICAL from 'ical.js'
 import { defineTool } from '@fadenstack/agents'
 import type { ToolCallContext } from '@fadenstack/agents'
-import type { JsonSchema } from '@fadenstack/client'
+import { DEFAULT_EXEMPT_EDIT_KINDS } from '@fadenstack/client'
+import type { EditKind, JsonSchema } from '@fadenstack/client'
+import { suggestEditKind } from '@fadenstack/provenance'
 
 export const CALENDAR_MUTATIONS = new Set([
 	'nc_calendar_create',
@@ -137,6 +139,46 @@ function validUtc(value: string): boolean {
 }
 
 type JCalData = ConstructorParameters<typeof ICAL.Component>[0]
+
+/** The AI mark of an entry; the record id next to it is put in by the server only, when it signs the entry. */
+export const AI_GENERATED = 'x-fadenstack-ai-generated'
+export const AI_RECORD_ID = 'x-fadenstack-ai-record-id'
+
+/**
+ * The edit kind of the free text the agent writes into an entry (an event's or task's DESCRIPTION, a contact's NOTE),
+ * decided as the SDK's marking pipeline decides a placement's: the declared kind (`generated` for new text, `rewritten`
+ * for a change of earlier text), then, for a declared `rewritten` or `corrected` with earlier text, the SDK's similarity
+ * classifier (`suggestEditKind`: a small change is `corrected`). A title, a date, a phone number or categories are data
+ * values, never free text.
+ */
+export function freeTextEditKind(text: string, original?: string, declared?: EditKind): EditKind {
+	const earlier = original?.trim() ? original : undefined
+	const kind = declared ?? (earlier ? 'rewritten' : 'generated')
+	return earlier && (kind === 'rewritten' || kind === 'corrected') ? suggestEditKind(earlier, text) : kind
+}
+
+/**
+ * Whether that free text gets the AI mark: a kind the SDK marks (generated, rewritten, summarised), whatever its length;
+ * the kinds it exempts by default (translated, corrected, formatted, extracted) are not marked. Blank text is no text.
+ */
+export function marksFreeText(text: string, kind: EditKind): boolean {
+	return text.trim() !== '' && !DEFAULT_EXEMPT_EDIT_KINDS.includes(kind)
+}
+
+/** Mark a component whose free text the agent wrote. An unmarked edit keeps a mark an earlier write set, as it is. */
+function applyMark(target: ICAL.Component, marked: boolean): void {
+	if (!marked) {
+		return
+	}
+	target.removeAllProperties(AI_RECORD_ID)
+	target.removeAllProperties(AI_GENERATED)
+	target.addPropertyWithValue(AI_GENERATED, 'TRUE')
+}
+
+/** The free text's edit options of a patch: the kind the agent declared for it, when it declared one. */
+export interface FreeTextOptions {
+	readonly editKind?: EditKind
+}
 
 /** Validate structure/version for reads as well as private edits. No scheduling restriction on reads. */
 export function parseDavDocument(raw: string): ICAL.Component {
@@ -346,8 +388,12 @@ export function assertPrivateComponent(raw: string, component: string): ParsedCo
  * Patch requested fields in an existing iCalendar component while preserving
  * unknown properties, parameters, timezones and alarms.
  */
-export function patchIcs(raw: string, component: string, changes: Record<string, string | null>): string {
+export function patchIcs(raw: string, component: string, changes: Record<string, string | null>, options: FreeTextOptions = {}): string {
 	const { root, target, counts } = assertPrivateComponent(raw, component)
+	const description = typeof changes.DESCRIPTION === 'string' ? changes.DESCRIPTION.replace(/\r\n|\r/g, '\n') : undefined
+	const earlier = target.getFirstPropertyValue('description')
+	const marked = description !== undefined
+		&& marksFreeText(description, freeTextEditKind(description, typeof earlier === 'string' ? earlier : undefined, options.editKind))
 	for (const key of Object.keys(changes)) {
 		if ((counts[key.toUpperCase()] ?? 0) > 1) {
 			throw new Error('Repeated properties are ambiguous; choose a specialized editor.')
@@ -406,6 +452,7 @@ export function patchIcs(raw: string, component: string, changes: Record<string,
 			target.addProperty(prop)
 		}
 	}
+	applyMark(target, marked)
 	return serializeDav(root)
 }
 
@@ -413,8 +460,11 @@ export function patchIcs(raw: string, component: string, changes: Record<string,
  * Patch requested fields in an existing vCard component while preserving
  * unknown properties, repeated lines, categories, photo, notes and UID.
  */
-export function patchVcard(raw: string, changes: Record<string, string | null>): string {
+export function patchVcard(raw: string, changes: Record<string, string | null>, options: FreeTextOptions = {}): string {
 	const { root, target, counts } = assertPrivateComponent(raw, 'VCARD')
+	const note = typeof changes.NOTE === 'string' ? changes.NOTE.replace(/\r\n|\r/g, '\n') : undefined
+	const earlier = target.getFirstPropertyValue('note')
+	const marked = note !== undefined && marksFreeText(note, freeTextEditKind(note, typeof earlier === 'string' ? earlier : undefined, options.editKind))
 	for (const key of Object.keys(changes)) {
 		if ((counts[key.toUpperCase()] ?? 0) > 1) {
 			throw new Error('Repeated contact properties are ambiguous; choose one in the native editor.')
@@ -465,6 +515,7 @@ export function patchVcard(raw: string, changes: Record<string, string | null>):
 			target.addPropertyWithValue(propName, normalized)
 		}
 	}
+	applyMark(target, marked)
 	return serializeDav(root)
 }
 
@@ -475,6 +526,8 @@ export function buildEventIcs(params: {
 	location?: string
 	startUtc: string
 	endUtc: string
+	/** The kind of the description text, when the agent declared one: `generated` by default. */
+	editKind?: EditKind
 }): string {
 	const start = Date.parse(params.startUtc)
 	const end = Date.parse(params.endUtc)
@@ -496,13 +549,13 @@ export function buildEventIcs(params: {
 	const endTime = ICAL.Time.fromDateTimeString(params.endUtc)
 	vevent.addPropertyWithValue('dtend', endTime)
 
-	vevent.addPropertyWithValue('class', 'PRIVATE')
+	// No CLASS: RFC 5545's default PUBLIC, as Nextcloud Calendar's own new events ("When shared show full event").
 	vevent.addPropertyWithValue('transp', 'OPAQUE')
-	vevent.addPropertyWithValue('x-fadenstack-ai-generated', 'TRUE')
 
 	if (params.description) {
 		vevent.addPropertyWithValue('description', componentText(params.description))
 	}
+	applyMark(vevent, !!params.description && marksFreeText(params.description, freeTextEditKind(params.description, undefined, params.editKind)))
 	if (params.location) {
 		vevent.addPropertyWithValue('location', componentText(params.location, 120))
 	}
@@ -517,6 +570,8 @@ export function buildTaskIcs(params: {
 	description?: string
 	dueDate: string
 	priority?: number
+	/** The kind of the description text, when the agent declared one: `generated` by default. */
+	editKind?: EditKind
 }): string {
 	validateAllDayDate(params.dueDate)
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(params.dueDate)) {
@@ -543,11 +598,11 @@ export function buildTaskIcs(params: {
 
 	vtodo.addPropertyWithValue('status', 'NEEDS-ACTION')
 	vtodo.addPropertyWithValue('percent-complete', 0)
-	vtodo.addPropertyWithValue('x-fadenstack-ai-generated', 'TRUE')
 
 	if (params.description) {
 		vtodo.addPropertyWithValue('description', componentText(params.description))
 	}
+	applyMark(vtodo, !!params.description && marksFreeText(params.description, freeTextEditKind(params.description, undefined, params.editKind)))
 	if (params.priority !== undefined && params.priority >= 0 && params.priority <= 9) {
 		vtodo.addPropertyWithValue('priority', params.priority)
 	}
@@ -563,6 +618,8 @@ export function buildContactVcard(params: {
 	tel?: string
 	note?: string
 	categories?: string
+	/** The kind of the note text, when the agent declared one: `generated` by default. */
+	editKind?: EditKind
 }): string {
 	if (!params.fn || typeof params.fn !== 'string' || params.fn.trim().length === 0) {
 		throw new Error('A contact name (fn) is required.')
@@ -575,7 +632,6 @@ export function buildContactVcard(params: {
 	const nProp = new ICAL.Property('n')
 	nProp.setValue([params.fn.trim(), '', '', '', ''])
 	vcard.addProperty(nProp)
-	vcard.addPropertyWithValue('x-fadenstack-ai-generated', 'TRUE')
 	if (params.email) {
 		vcard.addPropertyWithValue('email', singleLineText(params.email.trim(), 120))
 	}
@@ -593,6 +649,7 @@ export function buildContactVcard(params: {
 		catProp.setValues(componentText(params.categories, 120).split(','))
 		vcard.addProperty(catProp)
 	}
+	applyMark(vcard, !!params.note && marksFreeText(params.note, freeTextEditKind(params.note, undefined, params.editKind)))
 	return serializeDav(vcard)
 }
 
@@ -906,7 +963,7 @@ export function calendarTools(agent: AgentWithCalendar) {
 		defineTool({
 			name: 'nc_calendar_create',
 			toolClass: 'destructive',
-			description: 'Create one private, non-recurring event without attendees in a calendar. Requires explicit individual approval.',
+			description: 'Create one non-recurring event without attendees in a calendar. Requires explicit individual approval.',
 			parameters: {
 				type: 'object',
 				properties: {
@@ -926,7 +983,7 @@ export function calendarTools(agent: AgentWithCalendar) {
 		defineTool({
 			name: 'nc_calendar_patch',
 			toolClass: 'destructive',
-			description: 'Patch summary, description or location on one private non-recurring event, preserving UID, timezone, alarms and other properties. Requires expectedEtag and individual approval.',
+			description: 'Patch summary, description or location on one non-recurring event without attendees, preserving UID, timezone, alarms, its sharing class and other properties. Requires expectedEtag and individual approval.',
 			parameters: {
 				type: 'object',
 				properties: {
@@ -952,7 +1009,7 @@ export function calendarTools(agent: AgentWithCalendar) {
 		defineTool({
 			name: 'nc_calendar_delete',
 			toolClass: 'destructive',
-			description: 'Delete one private non-recurring event using its exact expectedEtag and individual approval.',
+			description: 'Delete one non-recurring event without attendees using its exact expectedEtag and individual approval.',
 			parameters: {
 				type: 'object',
 				properties: {

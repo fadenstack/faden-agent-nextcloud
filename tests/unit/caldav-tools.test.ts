@@ -565,7 +565,8 @@ describe('NC10: Calendar, Tasks, and Contacts Tools', () => {
 			expect(plan.target).toBe('Calendar personal, event copilot-new-event.ics')
 			expect(plan.before).toBeNull()
 			expect((plan.after as Record<string, string>).SUMMARY).toBe('Project Sync')
-			expect(plan.rawAfter).toContain('CLASS:PRIVATE')
+			// New events carry no CLASS (RFC 5545's PUBLIC, as Nextcloud Calendar's own); the generated description is marked.
+			expect(plan.rawAfter).not.toContain('CLASS')
 			expect(plan.rawAfter).toContain('X-FADENSTACK-AI-GENERATED:TRUE')
 		})
 

@@ -26,6 +26,7 @@ final class ContactsProvider {
 		private IUserSession $users,
 		private JournalService $journal,
 		private ProviderAuthority $authority,
+		private DavProvenance $provenance,
 	) {
 	}
 
@@ -177,6 +178,7 @@ final class ContactsProvider {
 		return $books;
 	}
 
+	/** At most 20 matches across the first 10 books; entries the policy withholds are counted, not shown. */
 	public function find(string $query): array {
 		$policy = $this->policy->contacts();
 		$this->policy->assertDisclosure($policy);
@@ -185,6 +187,8 @@ final class ContactsProvider {
 		}
 		$books = $this->books();
 		$found = [];
+		$withheld = 0;
+		$complete = true;
 		foreach (array_slice($books, 0, 10) as $book) {
 			$bookId = $book['collectionId'];
 			$xpath = $this->document($this->bridge->send(NativeRequest::findAddressbookObjects($policy['actor'], $bookId, $query)));
@@ -198,32 +202,42 @@ final class ContactsProvider {
 				if ($content === '') {
 					continue;
 				}
-				$class = CalendarClassification::sourceClass($content, $policy['sourceClass']);
-				$this->policy->assertDisclosure($policy, $class);
+				$class = DavEntries::disclosed($this->policy, $policy, $content);
+				if ($class === null) {
+					$withheld++;
+					continue;
+				}
+				if (count($found) >= 20) {
+					$complete = false;
+					continue;
+				}
 				if (strlen($content) > 65536) {
 					throw new Problem('Narrow the contact request.', 413);
 				}
 				$etag = NativeRequest::strongEtag($this->text($xpath, 'd:propstat/d:prop/d:getetag', $response));
-				$found[] = [
-					'provider' => 'contacts',
-					'resourceId' => 'nextcloud:contacts:' . rtrim(strtr(base64_encode("{$bookId}\0{$filename}"), '+/', '-_'), '='),
-					'collectionId' => $bookId,
-					'filename' => $filename,
-					'revision' => $etag,
-					'sourceClass' => $class,
-					'audience' => 'unknown',
-					'policyVersion' => $policy['policyVersion'],
-					'contentProfile' => 'vcard-xml-normalized',
-					'content' => $content,
-				];
-				if (count($found) >= 20) {
-					return ['contacts' => $found, 'complete' => false];
-				}
+				$found[] = $this->summary($policy, $bookId, $filename, $etag, $class, $content);
 			}
 		}
-		return ['contacts' => $found, 'complete' => true];
+		$note = DavEntries::note($complete, $withheld, 'More contacts match than the 20 shown. Use a longer search text.');
+		return ['contacts' => $found, 'complete' => $complete, 'withheld' => $withheld, ...($note !== null ? ['note' => $note] : [])];
 	}
 
+	private function summary(array $policy, string $bookId, string $filename, string $etag, string $class, string $content): array {
+		return [
+			'provider' => 'contacts',
+			'resourceId' => 'nextcloud:contacts:' . rtrim(strtr(base64_encode("{$bookId}\0{$filename}"), '+/', '-_'), '='),
+			'collectionId' => $bookId,
+			'filename' => $filename,
+			'revision' => $etag,
+			'sourceClass' => $class,
+			'audience' => 'unknown',
+			'policyVersion' => $policy['policyVersion'],
+			'contentProfile' => 'vcard-xml-normalized',
+			'content' => $content,
+		];
+	}
+
+	/** One contact, or at most 50 of a book (the native order); entries the policy withholds are counted, not shown. */
 	public function read(string $bookId, ?string $filename = null): array {
 		$policy = $this->policy->contacts();
 		$this->policy->assertDisclosure($policy);
@@ -236,8 +250,7 @@ final class ContactsProvider {
 			if ($res['status'] !== 200) {
 				throw new Problem('The contact resource is not available.', 404);
 			}
-			$class = CalendarClassification::sourceClass($res['body'], $policy['sourceClass']);
-			$this->policy->assertDisclosure($policy, $class);
+			$class = DavEntries::assertEntry($this->policy, $policy, $res['body']);
 			$etag = DavResponse::etag($res['etag'] ?? '');
 			return [
 				'provider' => 'contacts', 'collectionId' => $bookId, 'filename' => $filename,
@@ -250,6 +263,8 @@ final class ContactsProvider {
 
 		$xpath = $this->document($this->bridge->send(NativeRequest::addressbookObjects($policy['actor'], $bookId)));
 		$contacts = [];
+		$withheld = 0;
+		$complete = true;
 		foreach ($xpath->query('/d:multistatus/d:response') as $response) {
 			$href = $this->text($xpath, 'd:href', $response);
 			$fn = DavReference::object($this->bridge->base(), 'contacts', $policy['actor'], $bookId, $href);
@@ -260,28 +275,22 @@ final class ContactsProvider {
 			if ($content === '') {
 				continue;
 			}
+			$class = DavEntries::disclosed($this->policy, $policy, $content);
+			if ($class === null) {
+				$withheld++;
+				continue;
+			}
+			if (count($contacts) >= DavEntries::LIMIT) {
+				$complete = false;
+				continue;
+			}
 			if (strlen($content) > 65536) {
 				throw new Problem('Narrow the contact request.', 413);
 			}
-			$class = CalendarClassification::sourceClass($content, $policy['sourceClass']);
-			$this->policy->assertDisclosure($policy, $class);
-			$contacts[] = [
-				'provider' => 'contacts',
-				'resourceId' => 'nextcloud:contacts:' . rtrim(strtr(base64_encode("{$bookId}\0{$fn}"), '+/', '-_'), '='),
-				'collectionId' => $bookId,
-				'filename' => $fn,
-				'revision' => DavResponse::etag($this->text($xpath, 'd:propstat/d:prop/d:getetag', $response)),
-				'sourceClass' => $class,
-				'audience' => 'unknown',
-				'policyVersion' => $policy['policyVersion'],
-				'contentProfile' => 'vcard-xml-normalized',
-				'content' => $content,
-			];
-			if (count($contacts) >= 50) {
-				break;
-			}
+			$contacts[] = $this->summary($policy, $bookId, $fn, DavResponse::etag($this->text($xpath, 'd:propstat/d:prop/d:getetag', $response)), $class, $content);
 		}
-		return ['contacts' => $contacts, 'complete' => count($contacts) < 50];
+		$note = DavEntries::note($complete, $withheld, 'More contacts are in this address book than the 50 shown. Use nc_contacts_find with a name to narrow it.');
+		return ['contacts' => $contacts, 'complete' => $complete, 'withheld' => $withheld, ...($note !== null ? ['note' => $note] : [])];
 	}
 
 	public function propose(string $operation, string $bookId, string $filename, string $vcardData, ?string $expectedEtag = null): array {
@@ -304,6 +313,7 @@ final class ContactsProvider {
 			$this->assertPrivateContact($vcardData);
 			$this->policy->assertDisclosure($policy, CalendarClassification::sourceClass($vcardData, $policy['sourceClass']));
 		}
+		$sign = $operation === 'create' && DavMark::signs($vcardData, null);
 
 		$identity = $this->journalIdentity($policy);
 		$this->authority->mutation('contacts', $bookId, $operation);
@@ -333,8 +343,9 @@ final class ContactsProvider {
 			if ($currentEtag !== $expectedEtag) {
 				throw new Problem('The contact resource changed. Read it again before proposing a write.', 409);
 			}
-			$this->policy->assertDisclosure($policy, CalendarClassification::sourceClass($current['body'], $policy['sourceClass']));
+			DavEntries::assertEntry($this->policy, $policy, $current['body']);
 			$this->assertPrivateContact($current['body']);
+			$sign = DavMark::signs($vcardData, $current['body']);
 		} else { // delete
 			if ($expectedEtag === null || $expectedEtag === '' || str_starts_with(trim($expectedEtag), 'W/') || str_starts_with(trim($expectedEtag), 'w/')) {
 				throw new Problem('A strong native expectedEtag is required.', 400);
@@ -348,7 +359,7 @@ final class ContactsProvider {
 			if ($currentEtag !== $expectedEtag) {
 				throw new Problem('The contact resource changed. Read it again before proposing a write.', 409);
 			}
-			$this->policy->assertDisclosure($policy, CalendarClassification::sourceClass($current['body'], $policy['sourceClass']));
+			DavEntries::assertEntry($this->policy, $policy, $current['body']);
 			$this->assertPrivateContact($current['body']);
 			$vcardData = '';
 		}
@@ -363,6 +374,7 @@ final class ContactsProvider {
 			'content' => $vcardData,
 			'sourceClass' => CalendarClassification::sourceClass($operation === 'create' ? $vcardData : $current['body'], $policy['sourceClass']),
 			'hash' => hash('sha256', $vcardData),
+			'sign' => $sign,
 			'target' => "Address book {$bookId}, contact {$filename}",
 			'expires' => time() + 600,
 			'approved' => false,
@@ -400,7 +412,7 @@ final class ContactsProvider {
 		return ['approved' => true];
 	}
 
-	public function commit(string $id): array {
+	public function commit(string $id, #[\SensitiveParameter] string $cloudToken = ''): array {
 		$policy = $this->mutationPolicy();
 		$p = $this->proposal($id);
 		$identity = $this->assertProposalIdentity($p, $policy);
@@ -411,6 +423,14 @@ final class ContactsProvider {
 		$state = $this->state();
 		unset($state['proposals'][$id]);
 		$this->setState($state);
+
+		// Sign before the journal and the PUT: a signer failure saves nothing. A delete writes no content and no mark.
+		$recordId = null;
+		if (($p['sign'] ?? false) === true) {
+			$marked = $this->provenance->mark($p['content'], 'text/vcard', $p['operation'] === 'create' ? 'generated' : 'rewritten', $cloudToken);
+			$p['content'] = $marked['content'];
+			$recordId = $marked['recordId'];
+		}
 
 		$journalResource = new JournalResource('contacts', 'book:' . $p['collectionId'] . '/contact:' . $p['filename'], 'book:' . $p['collectionId']);
 		$journalEntry = $this->journal->prepare($identity, $journalResource, $p['toolName'], ['content' => $p['content'], 'sourceClass' => $p['sourceClass']], [], ['etag' => $p['expectedEtag']]);
@@ -458,6 +478,7 @@ final class ContactsProvider {
 				'target' => $p['target'],
 				'collectionId' => $p['collectionId'],
 				'filename' => $p['filename'],
+				...($recordId !== null ? ['recordId' => $recordId] : []),
 			];
 		} catch (Problem $verifyErr) {
 			if ($p['operation'] === 'delete' && $verifyErr->status === 404) {

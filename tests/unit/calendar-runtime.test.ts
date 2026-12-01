@@ -81,8 +81,8 @@ function mockNativeApi(overrides: Partial<NativeProvidersApi> = {}): NativeProvi
 	return {
 		capabilities: vi.fn(async () => [writeCapability]),
 		calendarCollections: vi.fn(async () => [collection]),
-		calendarEvents: vi.fn(async () => [event]),
-		calendarEvent: vi.fn(async () => ({ etag: 'event-r1', content: event.content })),
+		calendarEvents: vi.fn(async () => ({ events: [event], complete: true, withheld: 0, range: { start: '2026-10-23T12:00:00Z', end: '2026-12-29T12:00:00Z' } })),
+		calendarEvent: vi.fn(async () => ({ ...event, etag: 'event-r1' })),
 		calendarPropose: vi.fn(async (operation, collectionId, filename, icsData, expectedEtag) => ({
 			id: 'prop-123',
 			operation,

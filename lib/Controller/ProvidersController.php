@@ -261,8 +261,8 @@ final class ProvidersController extends Controller {
 	}
 
 	#[NoAdminRequired]
-	public function calendarEvents(string $collectionId): DataResponse {
-		return $this->run(fn () => $this->calendar->events($collectionId));
+	public function calendarEvents(string $collectionId, ?string $start = null, ?string $end = null): DataResponse {
+		return $this->run(fn () => $this->calendar->events($collectionId, $start, $end));
 	}
 
 	#[NoAdminRequired]
@@ -282,7 +282,8 @@ final class ProvidersController extends Controller {
 
 	#[NoAdminRequired]
 	public function calendarCommit(string $id): DataResponse {
-		return $this->run(fn () => $this->calendar->commit($id));
+		// The person's short cloud token signs the entry's record at commit time; it stays in this request.
+		return $this->run(fn () => $this->calendar->commit($id, $this->request->getHeader('X-Fadenstack-Agent-Token')));
 	}
 
 	// --- Tasks ---
@@ -293,8 +294,8 @@ final class ProvidersController extends Controller {
 	}
 
 	#[NoAdminRequired]
-	public function tasksItems(string $collectionId): DataResponse {
-		return $this->run(fn () => ['tasks' => $this->tasks->tasks($collectionId)]);
+	public function tasksItems(string $collectionId, bool $includeCompleted = false): DataResponse {
+		return $this->run(fn () => $this->tasks->tasks($collectionId, $includeCompleted));
 	}
 
 	#[NoAdminRequired]
@@ -314,7 +315,7 @@ final class ProvidersController extends Controller {
 
 	#[NoAdminRequired]
 	public function tasksCommit(string $id): DataResponse {
-		return $this->run(fn () => $this->tasks->commit($id));
+		return $this->run(fn () => $this->tasks->commit($id, $this->request->getHeader('X-Fadenstack-Agent-Token')));
 	}
 
 	// --- Contacts ---
@@ -346,6 +347,6 @@ final class ProvidersController extends Controller {
 
 	#[NoAdminRequired]
 	public function contactsCommit(string $id): DataResponse {
-		return $this->run(fn () => $this->contacts->commit($id));
+		return $this->run(fn () => $this->contacts->commit($id, $this->request->getHeader('X-Fadenstack-Agent-Token')));
 	}
 }

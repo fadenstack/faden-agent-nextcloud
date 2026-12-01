@@ -316,11 +316,14 @@ final class NativeRequest {
 			['Depth' => '1', 'Content-Type' => 'application/xml; charset=utf-8']);
 	}
 
-	public static function calendarObjects(string $actor, string $calendar, string $component): self {
+	/** @param array{start: int, end: int}|null $range Unix seconds; the native server expands recurrences in it. */
+	public static function calendarObjects(string $actor, string $calendar, string $component, ?array $range = null): self {
 		if (!in_array($component, ['VEVENT', 'VTODO'], true)) {
 			throw new Problem('Unsupported calendar component.', 400);
 		}
-		$body = '<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="' . $component . '"/></c:comp-filter></c:filter></c:calendar-query>';
+		$filter = $range === null ? '<c:comp-filter name="' . $component . '"/>'
+			: '<c:comp-filter name="' . $component . '"><c:time-range start="' . DavEntries::caldavTime($range['start']) . '" end="' . DavEntries::caldavTime($range['end']) . '"/></c:comp-filter>';
+		$body = '<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR">' . $filter . '</c:comp-filter></c:filter></c:calendar-query>';
 		return new self($actor, 'REPORT', '/remote.php/dav/calendars/' . self::segment($actor) . '/' . self::segment($calendar) . '/', $body,
 			['Depth' => '1', 'Content-Type' => 'application/xml; charset=utf-8']);
 	}

@@ -550,6 +550,10 @@ export class NextcloudFiles implements FileApi {
 		if ((this.initial.historyEnabled || this.initial.fileProvenanceEnabled) && (/^\/proposals(?:\/|$)/.test(path) || /^\/files\/(?:folder|operations)(?:\/|$)/.test(path) || path === '/creations/finish')) {
 			return this.authenticatedPost(path, body, signal)
 		}
+		// A marked calendar event, task or contact is signed at commit time with the person's short cloud token, as a file is.
+		if (this.initial.fileProvenanceEnabled && /^\/providers\/(?:calendar|tasks|contacts)\/[^/]+\/commit$/.test(path)) {
+			return this.authenticatedPost(path, body, signal)
+		}
 		try {
 			return (await axios.post<T>(generateUrl(`/apps/fadenstack_agent${path}`), body, {
 				headers: { 'X-Fadenstack-Session': this.initial.binding },

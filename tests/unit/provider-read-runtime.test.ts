@@ -57,12 +57,15 @@ const event: CalendarEvent = {
 	content: 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Fadenstack test//EN\r\nBEGIN:VEVENT\r\nUID:test-1\r\nDTSTART:20261030T120000Z\r\nDTEND:20261030T123000Z\r\nSUMMARY:Synthetic planning\r\nX-KEEP:preserved\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
 }
 const signal = () => new AbortController().signal
+const answer = (events: CalendarEvent[]) => ({ events, complete: true, withheld: 0, range: { start: '2026-10-23T12:00:00Z', end: '2026-12-29T12:00:00Z' } })
 
 function api(): NativeProvidersApi {
 	return {
 		capabilities: vi.fn(async () => [capability]),
 		calendarCollections: vi.fn(async () => [collection]),
-		calendarEvents: vi.fn(async () => [event]),
+		calendarEvents: vi.fn(async () => answer([event])),
+		// An event read earlier is authorized again on its own, whatever window it was read with.
+		calendarEvent: vi.fn(async () => ({ ...event, etag: event.revision })),
 	}
 }
 async function ready(native = api(), options: { published?: PublishedTool[]; policy?: ScopePolicy; budget?: TurnBudget } = {}) {
@@ -91,7 +94,7 @@ describe('Native provider read runtime', () => {
 		const result = await runtime.events(collection.resourceId, signal()) as { events: { properties: Record<string, string> }[] }
 		expect(result.events[0].properties.SUMMARY).toBe('Synthetic planning')
 		expect(result.events[0].properties['X-KEEP']).toBe('preserved')
-		expect(native.calendarEvents).toHaveBeenCalledWith('team', expect.any(AbortSignal))
+		expect(native.calendarEvents).toHaveBeenCalledWith('team', expect.any(AbortSignal), {})
 	})
 
 	it('intersects native capabilities with the administrator tool grant', async () => {
@@ -115,7 +118,7 @@ describe('Native provider read runtime', () => {
 		await runtime.collections(signal())
 		await runtime.events(collection.resourceId, signal())
 		const changes = { revision: 'event-r2', audience: 'public', sourceClass: 'protected', policyVersion: 'new-policy', collectionId: 'other' } as const
-		vi.mocked(native.calendarEvents).mockResolvedValue([{ ...event, [field]: changes[field] }])
+		vi.mocked(native.calendarEvent).mockResolvedValue({ ...event, etag: event.revision, [field]: changes[field] })
 		await expect(runtime.assertProcessing(signal())).rejects.toThrow('changed')
 	})
 
@@ -124,7 +127,7 @@ describe('Native provider read runtime', () => {
 		await runtime.collections(signal())
 		await runtime.events(collection.resourceId, signal())
 		runtime.finish('session-1')
-		vi.mocked(native.calendarEvents).mockResolvedValue([])
+		vi.mocked(native.calendarEvent).mockRejectedValue(new Error('The native provider refused this request.'))
 		await expect(runtime.prepare('session-1', published, policy, new TurnBudget(), () => {}, signal())).rejects.toThrow('no longer available')
 	})
 
@@ -161,10 +164,12 @@ describe('Native provider read runtime', () => {
 		await expect(runtime.collections(signal())).rejects.toThrow('outside the current policy')
 		vi.mocked(native.calendarCollections).mockResolvedValue([collection])
 		await runtime.collections(signal())
-		vi.mocked(native.calendarEvents).mockResolvedValue([{ ...event, collectionId: 'other' }])
+		vi.mocked(native.calendarEvents).mockResolvedValue(answer([{ ...event, collectionId: 'other' }]))
 		await expect(runtime.events(collection.resourceId, signal())).rejects.toThrow('Invalid native')
-		vi.mocked(native.calendarEvents).mockResolvedValue(Array.from({ length: 51 }, () => event))
+		vi.mocked(native.calendarEvents).mockResolvedValue(answer(Array.from({ length: 51 }, () => event)))
 		await expect(runtime.events(collection.resourceId, signal())).rejects.toThrow('Narrow')
+		vi.mocked(native.calendarEvents).mockResolvedValue({ ...answer([event]), withheld: -1 })
+		await expect(runtime.events(collection.resourceId, signal())).rejects.toThrow('Invalid native')
 	})
 
 	it('a late cancelled response cannot populate a subsequent turn', async () => {
@@ -285,7 +290,7 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		await host.send('Read my allowed calendar.', false)
 		expect(round).toBe(3)
 		expect(host.chat.turns[0].state).toBe('completed')
-		expect(native.calendarEvents).toHaveBeenCalledWith('team', expect.any(AbortSignal))
+		expect(native.calendarEvents).toHaveBeenCalledWith('team', expect.any(AbortSignal), {})
 		await host.dispose()
 	})
 
@@ -295,7 +300,7 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		const gw = gateway(() => ++round === 1
 			? { toolCalls: [{ id: 'list', name: 'nc_calendar_list', arguments: {} }] }
 			: { toolCalls: [{ id: 'read', name: 'nc_calendar_read', arguments: { resource_id: collection.resourceId } }] })
-		vi.mocked(native.calendarEvents).mockResolvedValueOnce([event]).mockResolvedValue([])
+		vi.mocked(native.calendarEvent).mockRejectedValue(new Error('The native provider refused this request.'))
 		const host = new NextcloudAgent(identity, files(native), gw.fetch)
 		await host.signIn('alice', 'test')
 		await host.send('Read my allowed calendar.', false)
