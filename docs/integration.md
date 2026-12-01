@@ -2,10 +2,23 @@
 
 The app connects to an enabled published agent with per-user access grants. It
 never creates agents, publishes instructions, picks models or grants access.
-`contracts/nextcloud-pilot.json` is an optional administrator-reviewed pilot
-definition; the application does not load it. Review its model alias/instructions
-before importing. The supplied server now has `nextcloud-agent` v1 published with
-`qwen3.8-27b-fp8`, which is configured in the local Nextcloud instances.
+
+`contracts/nextcloud-assistant.json` is the agent definition an administrator can
+create on the Fadenstack server (the body `POST /api/agents` takes, as the server's
+templates for Fadenstack's other apps). The application does not load it. It holds:
+
+- the instructions for Files, Calendar, Tasks, Contacts, Mail and Talk, and the
+  greeting and suggestions the app also sends in its manifest;
+- the host tool contract for every tool this release can offer: reads as `read`,
+  every change and every message as `destructive` with `approval: always`, so the
+  server never lets Auto, a remembered approval or a grant skip a card;
+- no model: the administrator picks one when creating the agent.
+
+The contract only allows; the app offers an app's tools only when the administrator
+turned that app on in Nextcloud ("Other Nextcloud apps"), and the sending tools only
+with "Allow sending" and the person's "Send for me". Review the instructions before
+publishing. Tools of the development-only apps are not in the contract; add them
+for a test installation.
 
 | Tool | Host class | Scope |
 | --- | --- | --- |
