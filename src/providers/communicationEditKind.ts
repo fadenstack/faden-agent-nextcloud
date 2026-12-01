@@ -5,7 +5,8 @@
  */
 import { DEFAULT_EXEMPT_EDIT_KINDS, EDIT_KINDS, isEditKind } from '@fadenstack/client'
 import type { EditKind } from '@fadenstack/client'
-import { similarityClassifier } from '@fadenstack/provenance'
+import { similarityClassifier, suggestEditKind } from '@fadenstack/provenance'
+import { standsInOwnMessage } from '../integrations/nextcloud/caldav.ts'
 
 /** The tools that write a message's text, and the argument that holds it. */
 const TEXT_ARGUMENT: Readonly<Record<string, string>> = { nc_mail_save_draft: 'body', nc_talk_send_message: 'message' }
@@ -24,8 +25,13 @@ export interface CommunicationEdit {
  * revises (`original`: the person's own words or the earlier draft), the SDK's similarity classifier decides between a
  * small change (`corrected`, exempt) and a rewrite. A correction that names no original is marked as `rewritten`:
  * when in doubt, mark.
+ *
+ * An exempt kind (translated, corrected, formatted, extracted) stands only on the person's own words, never on the
+ * model's say alone: the text it revises (`original`) stands in the person's message of this turn, and the result stays
+ * close to it (the SDK's suggestEditKind finds a small change; a translation keeps a comparable length). Text the person
+ * dictated outright stands in their message itself. Anything else is marked as `rewritten`.
  */
-export async function communicationEdit(toolName: string, args: Readonly<Record<string, unknown>>): Promise<CommunicationEdit> {
+export async function communicationEdit(toolName: string, args: Readonly<Record<string, unknown>>, personText?: string): Promise<CommunicationEdit> {
 	const argument = TEXT_ARGUMENT[toolName]
 	if (!argument) {
 		throw new Error('This tool writes no message text.')
@@ -43,12 +49,29 @@ export async function communicationEdit(toolName: string, args: Readonly<Record<
 	}
 	const original = args.original as string | undefined
 	const decision = await similarityClassifier().classify({ tool: toolName, declared, mediaType: 'text/plain', content, original })
-	const editKind = (decision?.kind ?? declared) === 'corrected' && original === undefined ? 'rewritten' : decision?.kind ?? declared
-	return { editKind, exempt: DEFAULT_EXEMPT_EDIT_KINDS.includes(editKind), ...(decision?.reason ? { reason: decision.reason } : {}) }
+	const decided = (decision?.kind ?? declared) === 'corrected' && original === undefined ? 'rewritten' : decision?.kind ?? declared
+	const editKind = DEFAULT_EXEMPT_EDIT_KINDS.includes(decided) && !ownWords(decided, content, original, personText) ? 'rewritten' : decided
+	const reason = editKind !== decided ? "An exempt kind needs the person's own words in this turn; marked as rewritten." : decision?.reason
+	return { editKind, exempt: DEFAULT_EXEMPT_EDIT_KINDS.includes(editKind), ...(reason ? { reason } : {}) }
+}
+
+/** The person's own words behind an exempt kind: see communicationEdit. */
+function ownWords(kind: EditKind, content: string, original: string | undefined, personText: string | undefined): boolean {
+	if (original === undefined) {
+		return kind === 'extracted' && standsInOwnMessage(content, personText)
+	}
+	if (!standsInOwnMessage(original, personText)) {
+		return false
+	}
+	if (kind === 'translated') {
+		const ratio = content.trim().length / Math.max(1, original.trim().length)
+		return ratio >= 0.5 && ratio <= 2
+	}
+	return content.trim() === original.trim() || suggestEditKind(original, content) === 'corrected'
 }
 
 /** The arguments the server gets: the decided `editKind` for a tool that writes text, never `edit_kind` or `original`. */
-export async function communicationArguments(toolName: string, args: Readonly<Record<string, unknown>>): Promise<Record<string, unknown>> {
+export async function communicationArguments(toolName: string, args: Readonly<Record<string, unknown>>, personText?: string): Promise<Record<string, unknown>> {
 	const rest = Object.fromEntries(Object.entries(args).filter(([key]) => key !== 'edit_kind' && key !== 'original'))
-	return TEXT_ARGUMENT[toolName] ? { ...rest, editKind: (await communicationEdit(toolName, args)).editKind } : rest
+	return TEXT_ARGUMENT[toolName] ? { ...rest, editKind: (await communicationEdit(toolName, args, personText)).editKind } : rest
 }

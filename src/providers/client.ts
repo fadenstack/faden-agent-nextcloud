@@ -178,7 +178,8 @@ export interface NativeProvidersApi {
 	contentCommit?(proposal: ContentProposal, signal: AbortSignal, step: number): Promise<ContentOutcome>
 	contentCancel?(proposal: ContentProposal): Promise<unknown>
 	communicationRead?(provider: 'mail' | 'talk', args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<CommunicationRead>
-	communicationPropose?(toolName: string, args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<CommunicationProposal>
+	/** `personText`: the person's own message of this turn, which an exempt edit kind needs (communicationEditKind.ts); it stays on the device. */
+	communicationPropose?(toolName: string, args: Readonly<Record<string, unknown>>, signal: AbortSignal, personText?: string): Promise<CommunicationProposal>
 	communicationApprove?(proposal: CommunicationProposal, signal: AbortSignal): Promise<unknown>
 	communicationCommit?(proposal: CommunicationProposal, signal: AbortSignal, step: number): Promise<CommunicationOutcome>
 	communicationCancel?(proposal: CommunicationProposal): Promise<unknown>
@@ -261,11 +262,11 @@ export function nativeProvidersApi(post: <T>(path: string, body: unknown, signal
 		contentCommit: (p, signal, step) => post(`/providers/${family(p.provider)}/${p.id}/commit`, { digest: p.digest, ...(family(p.provider) === 'content' ? { step } : {}) }, signal),
 		contentCancel: (p) => post(`/providers/${family(p.provider)}/${p.id}/cancel`, {}, new AbortController().signal),
 		communicationRead: (provider, args, signal) => post('/providers/communications/read', { provider, args }, signal),
-		communicationPropose: async (toolName, args, signal) => {
+		communicationPropose: async (toolName, args, signal, personText) => {
 			const requestId = [...crypto.getRandomValues(new Uint8Array(24))].map((value) => value.toString(16).padStart(2, '0')).join('')
 			try {
 				// The sign-in token lets the server sign the AI record of the text; the edit kind is decided here.
-				const value = await authenticatedPost<CommunicationProposal>('/providers/communications/propose', { toolName, args: await communicationArguments(toolName, args), requestId }, signal)
+				const value = await authenticatedPost<CommunicationProposal>('/providers/communications/propose', { toolName, args: await communicationArguments(toolName, args, personText), requestId }, signal)
 				if (value.id !== requestId || !/^[a-f0-9]{64}$/.test(value.digest) || value.toolName !== toolName || !['mail', 'talk'].includes(value.provider)
 					|| value.history !== 'audit-only' || !Array.isArray(value.display) || !value.resource || !value.payload) { throw new Error('Invalid native communications preview.') }
 				signal.throwIfAborted()

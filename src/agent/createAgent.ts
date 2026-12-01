@@ -528,7 +528,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						}
 						const binding = await this.workspace?.prepareProvider(MAIL_MUTATIONS.has(request.toolName) ? 'mail' : 'spreed', signal)
 						await this.#providerReads.assertProcessing(signal)
-						const plan = await files.nativeProviders.communicationPropose(request.toolName, request.arguments, signal)
+						const plan = await files.nativeProviders.communicationPropose(request.toolName, request.arguments, signal, this.chat.turns.at(-1)?.userText)
 						this.#communicationProposals.set(request.callId, plan)
 						this.#providerReads.inspectLocalSource(plan.resource)
 						this.#providerReads.assertStructuredWrite(plan.provider, plan.resource.collectionId)
