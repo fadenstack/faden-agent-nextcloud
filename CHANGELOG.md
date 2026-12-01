@@ -55,6 +55,16 @@ only with a Fadenstack server (governed mode). See
 - **Source code (AGPL-3.0)** in the panel's settings opens the app's public repository
   (github.com/fadenstack/faden-agent-nextcloud) in a new tab, without a Referer and with
   nothing added to the address. Get started in the Help says where to find it.
+- Mail and Talk carry the AI line and AI marks of Fadenstack's Outlook agent. A Mail
+  draft the agent writes for anyone outside the organisation starts with "This message
+  was drafted with AI on behalf of {name}." in the person's language; every Talk message
+  the agent writes does. Text the agent wrote gets Mail's AI flag and a signed record,
+  whose id a mail carries in its HTML and a Talk message as its reference;
+  translations, corrections, formatting and extracts get none. Sending a draft puts a
+  missing line in when its recipients now include someone outside. The approval card
+  shows the final text. See [Mail and Talk](docs/mail-talk.md).
+- Mail and Talk scopes can be `personal`: each person's own Mail accounts or Talk
+  conversations, resolved by Nextcloud for the signed-in person.
 
 ### Changed
 
@@ -201,6 +211,11 @@ of this release.
 | Added | `read_result` calls (the SDK's tool that reads an earlier result of the chat back): the tool's name and the hash of its arguments, never the text it searches for | The record of tool calls in the page's memory, and the tool events sent to the organisation's Fadenstack server | G | Let the model read an earlier result back instead of answering from memory | On when the model's window is known; no switch | As the record of tool calls, and per the server's event records | Yes: the record of tool calls it joins |
 | Changed | What goes to the model: one more request in three cases, each with a note from the app: when a round after tool results stops with nothing written ("write your answer to the person now, from the results above"); when a reply is a tool's arguments written as text ("your last reply was the arguments for <tool> written as text, not a call"); and when a turn reaches its 16 rounds, without tools, for a short account of what was done, what failed and what is left | The request to the organisation's Fadenstack server | G | An answer instead of an empty turn, of arguments shown as the answer, or of silence at the round limit | On; no switch | The notes are not kept; the account at the round limit is the turn's answer | Yes: one more request reaches the server; the notes carry no personal data |
 | Changed | A failed call's result gets a fixed line when the same tool failed with the same arguments in two or more rounds of a turn ("this call has now failed 2 times with the same arguments …") | The chat in the page; the request to the organisation's Fadenstack server | G | Stop the model from repeating a failing call | On; no switch | As the chat | Yes: a fixed line more reaches the server; no personal data |
+| Added | The AI line, with the person's Nextcloud display name, as the first line of a Mail draft the agent writes for anyone outside the organisation, and of every Talk message the agent writes | The draft and the sent mail; the Talk message; the recipients and the room's members see it | G | Tell people that AI drafted the message (AI Act Art. 50) | On; the person can delete it from a draft in Mail before sending | As the mail or the message | No |
+| Added | Mail and Talk record: `content_sha256` (of the agent's text), `media_type` ("text/plain"), `edit_kind`; the record's id in the mail's HTML (`data-ai-generated`, `title`) and as the Talk message's `referenceId` (`faden-` and the id) | Sent to the organisation's Fadenstack server, `POST /v1/agents/{agent}/provenance/records`, when the agent prepares a Mail draft or Talk message it wrote; the id travels with the mail to its recipients and with the message to every member's Talk client | G | The AI mark on what the agent writes (AI Act Art. 50(2)) | On for the edit kinds generated, rewritten and summarised; no switch | Per the server's provenance records; the id as long as the mail or message | Yes |
+| Changed | Mail's AI flag (`isAiGenerated`, the `X-AI-Generated: 1` header) | The agent's Mail drafts and the mail they become | G | Mail's own AI mark | Was: on every draft the agent saved; on a sent draft, as the draft had it. Now: on drafts of text the agent wrote (not on translations, corrections, formatting or extracts), and on a sent draft that carries Mail's flag, our mark or the AI line | As the mail | No |
+| Changed | Header `X-Fadenstack-Agent-Token` | Now also sent from the browser to the organisation's own Nextcloud server with each Mail or Talk preview; not stored | G | The Fadenstack server signs the record under the person's own sign-in | On; no one | Not stored | No |
+| Added | App setting `organisation_domains` (a JSON array of domains) | Nextcloud's app configuration; read when a Mail draft is prepared or sent | G | Decide who is inside the organisation, so mail to them has no AI line | Empty: only the sender's own domain is inside; the administrator | Until changed | No |
 
 **Kept on the device:** in the browser's IndexedDB, the agent's log (new with SDK
 0.3.1) and the SDK's app record (new with SDK 0.3.0, its `server` with 0.3.1). The

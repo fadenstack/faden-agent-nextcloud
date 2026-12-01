@@ -68,4 +68,26 @@ final class CommunicationRequestTest extends TestCase {
 		self::assertSame('', $request->body);
 		self::assertSame('{"init":true}', NativeRequest::mail('alice', 'sync', 7)->body);
 	}
+
+	public function testTalkReferenceCarriesAProposalOrAnAiRecordIdAndNothingElse(): void {
+		$body = ['message' => 'Synthetic message', 'referenceId' => 'faden-0f8fad5b-d9cb-469f-a165-70867728950e', 'silent' => false];
+		self::assertSame($body, json_decode(NativeRequest::talk('alice', 'send', 'abcd1234', $body)->body, true));
+		foreach (['faden-0F8FAD5B-D9CB-469F-A165-70867728950E', 'faden-record-1', '0f8fad5b-d9cb-469f-a165-70867728950e', 'faden-' . str_repeat('a', 58)] as $reference) {
+			try {
+				NativeRequest::talk('alice', 'send', 'abcd1234', [...$body, 'referenceId' => $reference]);
+				self::fail('Accepted reference ' . $reference);
+			} catch (Problem $error) {
+				self::assertSame(400, $error->status);
+			}
+		}
+	}
+
+	public function testThePersonsConversationListCarriesNoMessagesAndChangesNoPresence(): void {
+		$request = NativeRequest::talkRooms('alice');
+		self::assertSame('GET', $request->method);
+		self::assertSame('', $request->body);
+		parse_str(parse_url($request->path, PHP_URL_QUERY), $query);
+		self::assertSame('/ocs/v2.php/apps/spreed/api/v4/room', parse_url($request->path, PHP_URL_PATH));
+		self::assertSame(['format' => 'json', 'noStatusUpdate' => '1', 'includeStatus' => 'false', 'includeLastMessage' => 'false'], $query);
+	}
 }

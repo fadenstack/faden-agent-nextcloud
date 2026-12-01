@@ -440,5 +440,10 @@ OC.L10N.register("fadenstack_agent", {
   "Normal": "普通",
   "Protected (special categories; only with a Fadenstack server set up for them)": "受保护（特殊类别；仅限为其配置的 Fadenstack 服务器）",
   "Your organisation's mail domains, separated by commas": "您组织的邮件域名，用逗号分隔",
-  "Mail the agent writes to anyone outside these domains starts with a line saying it was drafted with AI. The sender's own domain always counts as inside.": "智能体写给这些域名以外任何人的邮件，开头都会有一行说明该邮件由 AI 起草。发件人自己的域名始终视为内部。"
+  "Mail the agent writes to anyone outside these domains starts with a line saying it was drafted with AI. The sender's own domain always counts as inside.": "智能体写给这些域名以外任何人的邮件，开头都会有一行说明该邮件由 AI 起草。发件人自己的域名始终视为内部。",
+  "This message was drafted with AI on behalf of %s.": "此邮件由 AI 代表%s起草。",
+  "This message was drafted with AI.": "此邮件由 AI 起草。",
+  "This message was drafted with AI on behalf of %1$s.": "此消息由 AI 代表%1$s起草。",
+  "This message was drafted with AI.%1$.0s": "此消息由 AI 起草。%1$.0s",
+  "AI-generated %s": "人工智能生成 %s"
 }, "nplurals=1; plural=0;");

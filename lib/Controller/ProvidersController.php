@@ -213,7 +213,7 @@ final class ProvidersController extends Controller {
 	}
 	#[NoAdminRequired]
 	public function communicationPropose(string $toolName, array $args, string $requestId): DataResponse {
-		return $this->run(fn () => $this->communications->propose($toolName, $args, $requestId));
+		return $this->run(fn () => $this->communications->propose($toolName, $args, $requestId, $this->request->getHeader('X-Fadenstack-Agent-Token')));
 	}
 	#[NoAdminRequired]
 	public function communicationApprove(string $id, string $digest): DataResponse {

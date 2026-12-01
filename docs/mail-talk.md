@@ -44,6 +44,46 @@ it does not open a competing conversation session.
 
 ![Talk message and reply in the native conversation](screenshots/talk-reply.png)
 
+## AI line and AI marks
+
+Mail drafts and Talk messages the agent writes carry what Fadenstack's Outlook
+agent puts on them. Nextcloud decides this before the approval card, so the card
+shows the text that is saved or sent.
+
+- **The AI line** is the first line, then an empty line: "This message was drafted
+  with AI on behalf of {name}." in the person's Nextcloud language (English, German,
+  French, Spanish or Simplified Chinese), with their display name. A Mail draft gets
+  it when it has no recipients yet, an address that cannot be read, or anyone
+  (To, Cc or Bcc) outside the organisation. Every Talk message the agent writes gets
+  it. It is put in once: text that already holds it in any of the five languages
+  keeps its own. The person can delete it from a draft in Mail; the marks stay.
+- **Inside the organisation** are the domains the administrator lists in
+  `organisation_domains` (a JSON array, such as `["example.com", "example.org"]`) and
+  the Mail account's own domain, with their subdomains.
+- **Marks** go on text the agent wrote (edit kinds `generated`, `rewritten`,
+  `summarised`): Mail's own AI flag (the `X-AI-Generated: 1` header, on the draft and
+  on the sent mail) and a record the organisation's Fadenstack server signs from the
+  text's hash. A mail carries the record's id in its HTML part (`data-ai-generated`
+  and a `title`, "AI-generated" and the id); the plain-text part has no id. A Talk
+  message carries it as its `referenceId` (`faden-` and the id), which every
+  participant's Talk client receives with the message and does not show.
+  Translations, corrections, formatting and extracts get no marks and, in Mail, no
+  line. The agent says which kind its text is; for a correction it names the text
+  it corrected, and the browser compares the two with the SDK's classifier (a
+  correction is a small change; anything more counts as rewritten).
+- **Sending a draft** checks the line again for the final recipients. When the draft
+  is AI-written (Mail's flag, a mark or the line) and someone outside now receives
+  it, the line goes in before sending, and the card shows it. To send without it,
+  send from Mail itself.
+
+## Scope "personal"
+
+Instead of account IDs or room tokens, an administrator can scope Mail or Talk to
+`personal`: each person's own Mail accounts (not accounts delegated to them) or the
+Talk conversations they are a member of. Nextcloud resolves it from the signed-in
+person's current lists. Mail read then lists those accounts; Talk read still needs
+a conversation's token, and there is no list of conversations for the agent.
+
 ## Stop, drafts and inspection
 
 The working overlay's **Stop** button uses the same Stop path as chat. It prevents

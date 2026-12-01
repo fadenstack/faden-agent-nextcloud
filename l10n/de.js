@@ -442,5 +442,10 @@ OC.L10N.register("fadenstack_agent", {
   "Normal": "Normal",
   "Protected (special categories; only with a Fadenstack server set up for them)": "Geschützt (besondere Kategorien; nur mit einem dafür eingerichteten Fadenstack-Server)",
   "Your organisation's mail domains, separated by commas": "Die E-Mail-Domains Ihrer Organisation, durch Kommas getrennt",
-  "Mail the agent writes to anyone outside these domains starts with a line saying it was drafted with AI. The sender's own domain always counts as inside.": "E-Mails, die der Agent an jemanden außerhalb dieser Domains schreibt, beginnen mit einer Zeile, die sagt, dass sie mit KI verfasst wurden. Die eigene Domain des Absenders zählt immer als intern."
+  "Mail the agent writes to anyone outside these domains starts with a line saying it was drafted with AI. The sender's own domain always counts as inside.": "E-Mails, die der Agent an jemanden außerhalb dieser Domains schreibt, beginnen mit einer Zeile, die sagt, dass sie mit KI verfasst wurden. Die eigene Domain des Absenders zählt immer als intern.",
+  "This message was drafted with AI on behalf of %s.": "Diese Nachricht wurde im Auftrag von %s mit KI verfasst.",
+  "This message was drafted with AI.": "Diese Nachricht wurde mit KI verfasst.",
+  "This message was drafted with AI on behalf of %1$s.": "Diese Nachricht wurde im Auftrag von %1$s mit KI verfasst.",
+  "This message was drafted with AI.%1$.0s": "Diese Nachricht wurde mit KI verfasst.%1$.0s",
+  "AI-generated %s": "KI-generiert %s"
 }, "nplurals=2; plural=(n != 1);");

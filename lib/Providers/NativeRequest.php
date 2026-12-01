@@ -152,7 +152,8 @@ final class NativeRequest {
 			if (array_diff(array_keys($payload), ['message', 'replyTo', 'referenceId', 'silent'])
 				|| !is_string($payload['message'] ?? null) || trim($payload['message']) === '' || mb_strlen($payload['message']) > 4000
 				|| (isset($payload['replyTo']) && (!is_int($payload['replyTo']) || $payload['replyTo'] < 1))
-				|| !is_string($payload['referenceId'] ?? null) || !preg_match('/^faden-[a-f0-9]{48}$/D', $payload['referenceId'])
+				// A proposal id, or the AI record's id (a UUID): at most 54 of Talk's 64 characters.
+				|| !is_string($payload['referenceId'] ?? null) || !preg_match('/^faden-(?:[a-f0-9]{48}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/D', $payload['referenceId'])
 				|| (isset($payload['silent']) && !is_bool($payload['silent']))) {
 				throw new Problem('Invalid native Talk message.', 400);
 			}
@@ -160,6 +161,11 @@ final class NativeRequest {
 			throw new Problem('Unexpected native Talk read arguments.', 400);
 		}
 		return self::jsonRequest($actor, $method, $path, $payload, $operation === 'history');
+	}
+
+	/** The caller's own Talk conversations: no last message, no status, no presence update. */
+	public static function talkRooms(string $actor): self {
+		return self::jsonRequest($actor, 'GET', '/ocs/v2.php/apps/spreed/api/v4/room?format=json&noStatusUpdate=1&includeStatus=false&includeLastMessage=false', []);
 	}
 
 	private static function jsonRequest(string $actor, string $method, string $path, array $payload, bool $emptyHistory = false): self {

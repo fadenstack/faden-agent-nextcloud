@@ -14,7 +14,7 @@ const tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_t
 const identity: Identity = { userId: 'alice', binding: 'native-session', enabled: true, agent: 'communications', serverUrl: 'https://faden.test', development: true, providerReadsEnabled: true,
 	scopePolicy: { version: 'test', gatewayOrigin: 'https://faden.test', sources: [{ kind: 'user-files' }], destinations: [], tools, sourceClasses: ['standard'], downstreamPolicy: 'unverified',
 		destinationAudiences: ['unknown', 'shared'], movements: [{ source: 'standard', destination: 'unknown' }, { source: 'standard', destination: 'shared' }], developmentLoopback: true } }
-async function flow(name: string, options: { unavailable?: boolean; unknown?: boolean; stopAfterFirst?: boolean; refused?: boolean } = {}) {
+async function flow(name: string, options: { unavailable?: boolean; unknown?: boolean; stopAfterFirst?: boolean; refused?: boolean; display?: { label: string, after: string }[] } = {}) {
 	const provider = name.startsWith('nc_mail') ? 'mail' as const : 'talk' as const
 	const resource: ProviderResource = { provider, resourceId: `nextcloud:${provider}:1`, collectionId: provider === 'mail' ? '1' : 'abcd1234', revision: rev, policyVersion: 'native-policy', sourceClass: 'standard', audience: provider === 'mail' ? 'unknown' : 'shared', filename: provider === 'mail' ? '{"accountId":"1"}' : '{}' }
 	const args = name === 'nc_mail_save_draft' ? { accountRef: '1', subject: 'Synthetic draft', body: 'Exact body', recipients: ['bob@example.invalid'] }
@@ -24,7 +24,7 @@ async function flow(name: string, options: { unavailable?: boolean; unknown?: bo
 		capabilities: vi.fn(async () => options.unavailable ? [] : [{ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-5.13-api' : 'talk-25-v4-v1', policyVersion: 'native-policy', tools: tools.filter(t => t.startsWith(`nc_${provider}_`)), conflict: 'native', history: 'audit-only', refresh: 'child-reload', canRead: true, canWrite: true }]),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), calendarPropose: vi.fn(), calendarApprove: vi.fn(), calendarCommit: vi.fn(),
 		communicationRead: vi.fn(async () => ({ resource, content: { revision: rev } })),
-		communicationPropose: vi.fn(async (toolName, input): Promise<CommunicationProposal> => ({ id: 'b'.repeat(48), digest: 'c'.repeat(64), provider, toolName, target: 'Synthetic communication', payload: { ...input }, before: null, resource, expires: Date.now() / 1000 + 600, history: 'audit-only', limitation: 'Native last-write-wins; audit only, no Undo.', display: [] })),
+		communicationPropose: vi.fn(async (toolName, input): Promise<CommunicationProposal> => ({ id: 'b'.repeat(48), digest: 'c'.repeat(64), provider, toolName, target: 'Synthetic communication', payload: { ...input }, before: null, resource, expires: Date.now() / 1000 + 600, history: 'audit-only', limitation: 'Native last-write-wins; audit only, no Undo.', display: options.display ?? [] })),
 		communicationApprove: vi.fn(async () => ({ approved: true })), communicationCancel: vi.fn(async () => ({})),
 		communicationCommit: vi.fn(async () => {
 			step++
@@ -74,6 +74,29 @@ describe('Native Mail/Talk through published SDK governance', () => {
 			expect(root.querySelector('details p')?.textContent).toBe(part.request.arguments.limitation)
 			if (name === 'nc_talk_send_message') expect(summary).not.toContain('SMTP')
 			expect(run.native.communicationCommit).not.toHaveBeenCalled()
+		} finally { app?.unmount(); root.remove(); run.agent.stop(); await run.send; await run.agent.dispose() }
+	})
+	it('names every recipient, the final body with its AI line and the AI marks before Allow', async () => {
+		const display = [
+			{ label: 'Account / From', after: 'Alice Example <alice@example.test> (account 1)' },
+			{ label: 'To / Cc / Bcc', after: 'To: bob@example.test\nCc: Carol <carol@partner.test>\nBcc: eve@elsewhere.test' },
+			{ label: 'Subject / body', after: 'Plan\n\nThis message was drafted with AI on behalf of Alice Example.\n\nHi all' },
+			{ label: 'AI line', after: 'First line of the body: This message was drafted with AI on behalf of Alice Example.' },
+			{ label: 'AI marks', after: 'Edit kind generated. X-AI-Generated: 1 (Mail\'s AI flag). Signed AI record 0f8fad5b-d9cb-469f-a165-70867728950e in the HTML part.' },
+		]
+		const run = await flow('nc_mail_save_draft', { display })
+		const root = document.createElement('div')
+		document.body.append(root)
+		let app: ReturnType<typeof createApp> | undefined
+		try {
+			const part = await pending(run.agent)
+			app = createApp(NextcloudApproval, { host: run.agent, part, strings: { allow: 'Allow', deny: 'Deny' } as UiStrings })
+			app.mount(root)
+			const rows = Object.fromEntries([...root.querySelectorAll('.fadenstack-field-row')].map(row => [row.querySelector('dt')?.textContent, row.querySelector('dd')?.textContent?.trim()]))
+			expect(rows['To / Cc / Bcc']).toBe('To: bob@example.test\nCc: Carol <carol@partner.test>\nBcc: eve@elsewhere.test')
+			expect(rows['Subject / body']).toContain('This message was drafted with AI on behalf of Alice Example.')
+			expect(rows['AI marks']).toContain('X-AI-Generated: 1')
+			expect(run.native.communicationApprove).not.toHaveBeenCalled()
 		} finally { app?.unmount(); root.remove(); run.agent.stop(); await run.send; await run.agent.dispose() }
 	})
 	it.each(tools.filter(t => !t.endsWith('_read')))('commits the bounded native stages for %s with the general experimental gate off', async name => {

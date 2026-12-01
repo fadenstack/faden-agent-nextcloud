@@ -10,9 +10,15 @@ use OCP\IUserSession;
 
 /** Native public API authority. Never trusts model account/room membership claims. */
 final class CommunicationAuthority {
+	/**
+	 * The collection value for the signed-in person's own Mail accounts (not delegated ones) or Talk conversations,
+	 * resolved here from their current native lists. Never a principal from a tool argument or an agent file.
+	 */
+	public const PERSONAL = 'personal';
 	/** Request-local only. Native write endpoints still recheck the caller. */
 	private array $accountReads = [];
 	private array $mailboxReads = [];
+	private array $roomReads = [];
 	public function __construct(
 		private NativeApiBridge $bridge,
 		private ProviderPolicy $policies,
@@ -29,6 +35,69 @@ final class CommunicationAuthority {
 			throw new Problem('This native communications app version is not enabled and tested.', 403);
 		}
 		return $policy;
+	}
+
+	public static function personal(array $policy): bool {
+		return in_array(self::PERSONAL, $policy['collections'], true);
+	}
+
+	/** The account IDs or room tokens the administrator listed, without "personal". */
+	public static function listed(array $policy): array {
+		return array_values(array_filter($policy['collections'], static fn ($id) => $id !== self::PERSONAL));
+	}
+
+	/** Mail account IDs in scope: the listed ones and, for "personal", the person's own current native accounts. */
+	public function mailAccountIds(bool $audit = false): array {
+		$policy = $this->policy('mail', $audit);
+		if (!self::personal($policy)) {
+			return $policy['collections'];
+		}
+		$ids = self::listed($policy);
+		foreach ($this->mailAccounts($audit) as $value) {
+			$ids[] = (string)$value['account']['accountId'];
+		}
+		return array_values(array_unique($ids));
+	}
+
+	/** Talk room tokens the administrator listed. "personal" rooms come from talkRooms(). */
+	public function talkTokens(bool $audit = false): array {
+		return self::listed($this->policy('talk', $audit));
+	}
+
+	private static function writable(array $policy, array $room): bool {
+		return $policy['writesEnabled'] && ($room['permissions'] & 128) !== 0 && ($room['readOnly'] ?? 1) === 0
+			&& (($room['lobbyState'] ?? 1) === 0 || in_array($room['participantType'], [1, 2], true)) && ($room['isArchived'] ?? true) === false;
+	}
+
+	/**
+	 * For "personal": the signed-in person's own conversations of the supported types, from Talk's own list (no last
+	 * message, no status or presence change). Only tokens and write rights; reads still go through talkRoom().
+	 */
+	public function talkRooms(bool $audit = false): array {
+		$policy = $this->policy('talk', $audit);
+		if (!self::personal($policy)) {
+			return [];
+		}
+		$key = $policy['actor'] . ':' . $policy['policyVersion'];
+		if (isset($this->roomReads[$key])) {
+			return $this->roomReads[$key];
+		}
+		$rooms = $this->decode($this->bridge->send(NativeRequest::talkRooms($policy['actor'])));
+		if (!is_array($rooms) || !array_is_list($rooms) || count($rooms) > 1000) {
+			throw new Problem('Narrow the native Talk conversation list.', 413);
+		}
+		$result = [];
+		foreach ($rooms as $room) {
+			if (!is_array($room) || !is_string($room['token'] ?? null) || !preg_match('/^[a-z0-9]{4,30}$/D', $room['token'])) {
+				throw new Problem('Unverified native Talk conversation.', 503);
+			}
+			if (($room['actorType'] ?? '') !== 'users' || ($room['actorId'] ?? '') !== $policy['actor'] || $room['token'] === self::PERSONAL
+				|| !in_array($room['participantType'] ?? null, [1, 2, 3], true) || !in_array($room['type'] ?? null, [1, 2, 3], true) || !is_int($room['permissions'] ?? null)) {
+				continue;
+			}
+			$result[] = ['token' => $room['token'], 'canWrite' => self::writable($policy, $room)];
+		}
+		return $this->roomReads[$key] = $result;
 	}
 
 	private function decode(array $response): array|string {
@@ -162,7 +231,9 @@ final class CommunicationAuthority {
 			if (!is_array($account) || !is_int($account['accountId'] ?? null)) {
 				throw new Problem('Unverified native Mail account.', 503);
 			}
-			if (!in_array((string)$account['accountId'], $policy['collections'], true)) {
+			// "personal": accounts the person owns. Mail lists delegated accounts too, marked isDelegated.
+			if (!in_array((string)$account['accountId'], self::listed($policy), true)
+				&& !(self::personal($policy) && ($account['isDelegated'] ?? null) === false)) {
 				continue;
 			}
 			foreach (['name', 'emailAddress'] as $field) {
@@ -182,7 +253,8 @@ final class CommunicationAuthority {
 			throw new Problem('A native Mail account is required.', 400);
 		}
 		$policy = $this->policy('mail', $audit);
-		if (!in_array((string)$id, $policy['collections'], true)) {
+		if (!in_array((string)$id, self::listed($policy), true)
+			&& !(self::personal($policy) && in_array($id, array_map(static fn ($value) => $value['account']['accountId'], $this->mailAccounts($audit)), true))) {
 			throw new Problem('The Mail account is outside the configured scope.', 403);
 		}
 		$key = 'account:' . $id . ':' . $policy['policyVersion'];
@@ -252,7 +324,8 @@ final class CommunicationAuthority {
 	/** Stable audience excludes presence, unread counts and transient session identifiers. */
 	public function talkRoom(string $token, bool $audit = false): array {
 		$policy = $this->policy('talk', $audit);
-		if (!in_array($token, $policy['collections'], true)) {
+		// "personal" admits any room in which the native checks below find the caller as a member.
+		if ($token === self::PERSONAL || (!in_array($token, self::listed($policy), true) && !self::personal($policy))) {
 			throw new Problem('The Talk room is outside the configured scope.', 403);
 		}
 		$room = $this->talkRequest($policy, 'room', $token);
@@ -279,8 +352,7 @@ final class CommunicationAuthority {
 			throw new Problem('The caller is no longer in the native audience.', 403);
 		}
 		$stable = array_intersect_key($room, array_flip(['token', 'type', 'displayName', 'objectType', 'objectId', 'readOnly', 'lobbyState', 'permissions', 'defaultPermissions', 'participantType', 'sipEnabled', 'listable', 'messageExpiration', 'isArchived', 'mentionPermissions', 'attributes']));
-		$canWrite = $policy['writesEnabled'] && ($room['permissions'] & 128) !== 0 && ($room['readOnly'] ?? 1) === 0
-			&& (($room['lobbyState'] ?? 1) === 0 || in_array($room['participantType'], [1, 2], true)) && ($room['isArchived'] ?? true) === false;
+		$canWrite = self::writable($policy, $room);
 		return ['policy' => $policy, 'room' => $stable, 'participants' => $audience, 'canWrite' => $canWrite,
 			'audience' => $room['type'] === 3 || ($room['listable'] ?? 0) !== 0 ? 'public-or-discoverable' : 'room-members',
 			'authorityRevision' => StructuredProvider::digest([$stable, $audience])];
