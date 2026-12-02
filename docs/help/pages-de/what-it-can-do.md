@@ -90,7 +90,11 @@ selbst senden, und postet nicht in Talk.
 - Ihre eigenen Dateien: was Sie in Nextcloud öffnen können, einschließlich der Dateien, die andere mit Ihnen
   geteilt haben. Ihre Nextcloud-Berechtigungen gelten für jeden Schritt; der Agent kann nichts öffnen, was Sie
   nicht öffnen können.
-- In der Standardeinrichtung schreibt er nur in Ihre eigenen Dateien und teilt nichts mit anderen.
+- In Dateien schreibt er nur in Ihre eigenen Dateien und teilt nichts mit anderen. In E-Mail und Talk kann er, was er in
+  diesem Chat gelesen hat, auch Dateiinhalte, in einen Entwurf oder eine Nachricht übernehmen. Die Karte zeigt den ganzen
+  Text und alle Empfänger, und er speichert oder sendet nichts, bevor Sie **Zulassen** wählen. In öffentlichen
+  Talk-Unterhaltungen postet er nicht, und als geschützt gekennzeichnete Inhalte übernimmt er nicht in eine E-Mail oder
+  Talk-Nachricht.
 - Er liest Text-, Markdown-, CSV- und JSON-Dateien und PDFs, die Text enthalten.
 
 ## Grenzen {#limits}

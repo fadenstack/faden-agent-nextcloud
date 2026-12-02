@@ -1,0 +1,22 @@
+/**
+ * One line for the model at each request: the person's time zone and their local date and time now. The gateway tells the
+ * model only today's date in UTC, so "tomorrow at 10" became a guess (plain-20261202-b9e6628; rule of 2 Dec 2026, finding
+ * 5). The zone is the person's Nextcloud setting, else the browser's own. It goes with each request to the organisation's
+ * Fadenstack server and its model, like the rest of the chat; the app keeps nothing of it.
+ */
+export function timeNote(zone: string | undefined, now: Date = new Date()): string {
+	const tz = validZone(zone) ?? validZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? 'UTC'
+	const local = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset' }).format(now)
+	return `The person's time zone is ${tz}. Their local date and time now: ${local}. Read and give times in this zone; where a tool takes UTC, convert to UTC first.`
+}
+
+function validZone(zone: string | undefined): string | undefined {
+	if (!zone) {
+		return undefined
+	}
+	try {
+		return new Intl.DateTimeFormat('en-GB', { timeZone: zone }).resolvedOptions().timeZone
+	} catch {
+		return undefined
+	}
+}

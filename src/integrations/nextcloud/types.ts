@@ -23,6 +23,8 @@ export interface Identity extends AppConfig {
 	providerReadsEnabled?: boolean
 	/** The other Nextcloud apps whose tools the agent offers (server-decided: on in the settings, and released or the development option). */
 	providerSections?: string[]
+	/** The person's Nextcloud time zone (IANA), '' when unset. */
+	timeZone?: string
 	/** "Send for me (preview)": whether the administrator allows sending (in Mail, in Talk) and the person's setting. */
 	sendForMe?: SendForMe
 	filesMutationsEnabled?: boolean

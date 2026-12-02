@@ -1,0 +1,123 @@
+import { describe, expect, it, vi } from 'vitest'
+import { ApprovalPart } from '@fadenstack/ui'
+import { FakeGateway } from '../helpers/gateway071.ts'
+import { NextcloudAgent } from '../../src/agent/createAgent.ts'
+import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
+import { communicationAllows, MOVEMENT_PROTECTED, type ScopePolicy } from '../../src/platform/scope.ts'
+import { SourceLedger } from '../../src/platform/sourceLedger.ts'
+import { ScopeViolation } from '../../src/platform/limits.ts'
+import { timeNote } from '../../src/agent/timeNote.ts'
+import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
+import type { CommunicationProposal, NativeProvidersApi } from '../../src/providers/client.ts'
+import type { ProviderResource } from '../../src/providers/scope.ts'
+
+// The rule of 2 Dec 2026 (fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md): on the product default (no scope
+// policy of the organisation's own), what a chat read of Normal data may go into the person's own Mail and the Talk
+// conversations they are in, across apps; a configured scope policy keeps its own rules. A refusal declines the one call
+// with its reason, and the turn goes on.
+
+const rev = 'a'.repeat(64)
+const tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message']
+const base = { version: 'test', gatewayOrigin: 'https://faden.test', sources: [{ kind: 'user-files' as const }], destinations: [{ kind: 'user-files' as const }], tools, sourceClasses: ['standard' as const],
+	downstreamPolicy: 'unverified' as const }
+const productDefault: ScopePolicy = { ...base, destinationAudiences: ['private'], movements: [{ source: 'standard', destination: 'private' }], defaultPolicy: true }
+const configuredPrivate: ScopePolicy = { ...base, destinationAudiences: ['private'], movements: [{ source: 'standard', destination: 'private' }] }
+
+describe('where chat content may go (communicationAllows)', () => {
+	it('opens Normal data to Mail and Talk on the product default, nothing else', () => {
+		expect(communicationAllows(productDefault, 'standard', 'unknown')).toBe(true)
+		expect(communicationAllows(productDefault, 'standard', 'shared')).toBe(true)
+		expect(communicationAllows(productDefault, 'standard', 'public')).toBe(false)
+		expect(communicationAllows(productDefault, 'protected', 'unknown')).toBe(false)
+		expect(communicationAllows(productDefault, 'unknown', 'shared')).toBe(false)
+	})
+	it('lets a configured policy decide by its own movements, Protected only with a configured downstream', () => {
+		expect(communicationAllows(configuredPrivate, 'standard', 'unknown')).toBe(false)
+		const wide: ScopePolicy = { ...configuredPrivate, sourceClasses: ['standard', 'protected'], destinationAudiences: ['unknown'], movements: [{ source: 'standard', destination: 'unknown' }, { source: 'protected', destination: 'unknown' }] }
+		expect(communicationAllows(wide, 'standard', 'unknown')).toBe(true)
+		expect(communicationAllows(wide, 'protected', 'unknown')).toBe(false)
+		expect(communicationAllows({ ...wide, downstreamPolicy: 'configured' }, 'protected', 'unknown')).toBe(true)
+	})
+	it('refuses a protected file of the chat for Mail and Talk with the reason', () => {
+		const ledger = new SourceLedger()
+		ledger.record({ resourceId: 'nextcloud:files:1', revision: 'e1', sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } })
+		expect(() => ledger.assertCommunication(productDefault, 'shared')).not.toThrow()
+		ledger.record({ resourceId: 'nextcloud:files:2', revision: 'e2', sourceClass: 'protected', audience: 'private', scope: { kind: 'user-files' } })
+		expect(() => ledger.assertCommunication(productDefault, 'shared')).toThrow(new ScopeViolation('movement_forbidden', MOVEMENT_PROTECTED))
+	})
+})
+
+describe('the time note for the model', () => {
+	it('names the person\'s zone and local time', () => {
+		const note = timeNote('Europe/Berlin', new Date('2026-12-02T09:30:00Z'))
+		expect(note).toContain('Europe/Berlin')
+		expect(note).toMatch(/Wednesday,? 2 December 2026/)
+		expect(note).toContain('10:30')
+		expect(note).toContain('GMT+01:00')
+		expect(note).toContain('convert to UTC')
+	})
+	it('falls back to the browser\'s zone for an unknown one', () => {
+		const note = timeNote('Mars/Olympus', new Date('2026-12-02T09:30:00Z'))
+		expect(note).not.toContain('Mars')
+		expect(note).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone)
+	})
+})
+
+/** A chat that reads Mail, then posts in Talk (two apps), as a customer runs it: release, Mail and Talk turned on. */
+async function crossApp(scopePolicy: ScopePolicy) {
+	const identity: Identity = { userId: 'alice', binding: 'native-session', enabled: true, agent: 'communications', serverUrl: 'https://faden.test', development: false,
+		providerReadsEnabled: true, providerSections: ['mail', 'talk'], sendForMe: { available: true, on: true, mail: true, talk: true }, scopePolicy: { ...scopePolicy, developmentLoopback: true } }
+	const resources: Record<'mail' | 'talk', ProviderResource> = {
+		mail: { provider: 'mail', resourceId: 'nextcloud:mail:1', collectionId: '1', revision: rev, policyVersion: 'native-policy', sourceClass: 'standard', audience: 'unknown', filename: '{"accountId":"1"}' },
+		talk: { provider: 'talk', resourceId: 'nextcloud:talk:1', collectionId: 'abcd1234', revision: rev, policyVersion: 'native-policy', sourceClass: 'standard', audience: 'shared', filename: '{}' },
+	}
+	const native: NativeProvidersApi = {
+		capabilities: vi.fn(async () => (['mail', 'talk'] as const).map(provider => ({ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-5.13-api' : 'talk-25-v4-v1', policyVersion: 'native-policy',
+			tools: tools.filter(t => t.startsWith(`nc_${provider}_`)), conflict: 'native' as const, history: 'audit-only' as const, refresh: 'child-reload' as const, canRead: true, canWrite: true }))),
+		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), calendarPropose: vi.fn(), calendarApprove: vi.fn(), calendarCommit: vi.fn(),
+		communicationRead: vi.fn(async (provider: 'mail' | 'talk') => ({ resource: resources[provider], content: { revision: rev } })),
+		communicationPropose: vi.fn(async (toolName, input): Promise<CommunicationProposal> => ({ id: 'b'.repeat(48), digest: 'c'.repeat(64), provider: 'talk', toolName, target: 'Talk: Project Alpha', payload: { ...input },
+			before: null, resource: resources.talk, expires: Date.now() / 1000 + 600, history: 'audit-only', limitation: 'Native last-write-wins; audit only, no Undo.', display: [] })),
+		communicationApprove: vi.fn(async () => ({ approved: true })), communicationCancel: vi.fn(async () => ({})), communicationCommit: vi.fn(),
+	}
+	const files: FileApi = { identity: async () => identity, assertIdentity: async () => {}, select: vi.fn(), read: vi.fn(), list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native, scopeResource: vi.fn() }
+	let round = 0, followUp = ''
+	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: identity.agent, version: 1, contract: tools.map(name => ({ name, risk: name.endsWith('_read') ? 'read' : 'destructive' })) }],
+		users: [{ email: 'alice', password: 'test', agents: [identity.agent] }],
+		model: request => {
+			if (++round === 1) {
+				return { toolCalls: [{ id: 'read-mail', name: 'nc_mail_read', arguments: { accountId: '1' } }] }
+			}
+			if (round === 2) {
+				return { toolCalls: [{ id: 'post', name: 'nc_talk_send_message', arguments: { roomToken: 'abcd1234', message: 'The dates are 12 and 26 January.' } }] }
+			}
+			followUp = JSON.stringify(request.messages)
+			return { text: 'Done.' }
+		} })
+	const workspace = new WorkspaceCoordinator({ guard: { snapshot: () => ({ app: 'files', key: 'files/1', epoch: 1, editState: 'clean', reason: '' }), dispose: () => {} }, refresh: vi.fn(async () => 'refreshed') })
+	const agent = new NextcloudAgent(identity, files, gateway.fetch, workspace)
+	await agent.signIn('alice', 'test')
+	const send = agent.send('Tell the team in Talk what Jordan wrote.', false)
+	return { agent, native, send, followUp: () => followUp }
+}
+
+describe('a chat across Mail and Talk', () => {
+	it('on the product default, what the chat read in Mail goes to the Talk card', async () => {
+		const run = await crossApp(productDefault)
+		try {
+			await vi.waitFor(() => expect(run.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart && p.isPending)).toBe(true))
+			expect(run.native.communicationPropose).toHaveBeenCalledTimes(1)
+			expect(run.native.communicationCommit).not.toHaveBeenCalled()
+		} finally { run.agent.stop(); await run.send; await run.agent.dispose() }
+	})
+	it('under a configured policy, the post is declined with its reason and the turn goes on', async () => {
+		const run = await crossApp(configuredPrivate)
+		try {
+			await run.send
+			expect(run.agent.chat.turns[0].state).toBe('completed')
+			expect(run.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(false)
+			expect(run.followUp()).toContain("'nc_talk_send_message' was declined by the app (Cross-collection source movement needs a separately certified audience policy.")
+			expect(run.native.communicationCommit).not.toHaveBeenCalled()
+		} finally { await run.agent.dispose() }
+	})
+})

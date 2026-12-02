@@ -10,6 +10,7 @@ import type { JsonSchema } from '@fadenstack/client'
 import type { TurnBudget } from '../platform/limits.ts'
 import { ScopeViolation } from '../platform/limits.ts'
 import type { PublishedTool, ScopePolicy } from '../platform/scope.ts'
+import { MOVEMENT_PROTECTED } from '../platform/scope.ts'
 import { ProviderRegistry } from './registry.ts'
 import { ProviderTurnScope } from './scope.ts'
 import type { ProviderResource } from './scope.ts'
@@ -62,8 +63,26 @@ export class ProviderReadRuntime {
 
 	get offeredTools(): readonly string[] { return this.#scope?.tools.map((tool) => tool.name) ?? [] }
 	get hasSources(): boolean { return this.#sources.size > 0 }
+	/**
+	 * Whether a Files write may follow this chat's reads of other apps: on the product default, Normal content goes into
+	 * the person's own files (movement standard to private); a configured scope policy keeps Files writes apart, as before.
+	 */
+	get filesWritable(): boolean {
+		return !this.hasSources || (this.#policy?.defaultPolicy === true && [...this.#sources.values()].every((source) => source.sourceClass === 'standard'))
+	}
 
+	/**
+	 * Whether this chat's sources may go into a write of another app. Mail and Talk on the product default: every source
+	 * Normal, across apps and collections (rule of 2 Dec 2026); the audience is checked again by the server. Otherwise
+	 * only the same app and collection (development-only apps, and any configured scope policy, as before).
+	 */
 	assertStructuredWrite(provider: 'tables' | 'deck' | 'mail' | 'talk' | 'collectives' | 'forms' | 'notes' | 'bookmarks' | 'whiteboard' | 'flow' | 'windmill' | 'n8n', collectionId: string): void {
+		if ((provider === 'mail' || provider === 'talk') && this.#policy?.defaultPolicy) {
+			if ([...this.#sources.values()].some((source) => source.sourceClass !== 'standard')) {
+				throw new ScopeViolation('movement_forbidden', MOVEMENT_PROTECTED)
+			}
+			return
+		}
 		if ([...this.#sources.values()].some((source) => source.provider !== provider || (source.collectionId !== collectionId
 			&& !(['windmill', 'n8n'].includes(provider) && source.collectionId === 'connections' && source.filename === '{}')))) {
 			throw new ScopeViolation('movement_forbidden', 'Cross-collection source movement needs a separately certified audience policy. Start a new conversation for this native collection.')

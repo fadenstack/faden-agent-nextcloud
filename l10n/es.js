@@ -500,5 +500,10 @@ OC.L10N.register("fadenstack_agent", {
   "Read and propose": "Leer y proponer",
   "Read, propose and send": "Leer, proponer y enviar",
   "Protected": "Protegidos",
-  "Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.": "«Protegidos» es para categorías especiales de datos personales. Solo funciona con un servidor de Fadenstack configurado para ellos."
+  "Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.": "«Protegidos» es para categorías especiales de datos personales. Solo funciona con un servidor de Fadenstack configurado para ellos.",
+  "This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.": "Este chat ha usado contenido marcado como protegido, así que no puede ir en un correo ni en un mensaje de Talk. Inicie un chat nuevo para este mensaje.",
+  "This Talk conversation is public or listed, so the agent does not post there.": "Esta conversación de Talk es pública o está listada, así que el agente no publica en ella.",
+  "This app is set up for protected data, so the agent does not put content into it.": "Esta app está configurada para datos protegidos, así que el agente no pone contenido en ella.",
+  "This mail account or Talk conversation is outside the organisation's data movement policy.": "Esta cuenta de correo o conversación de Talk está fuera de la política de movimiento de datos de la organización.",
+  "This content cannot be used under your organisation's policy for the agent.": "Este contenido no se puede usar según la política de su organización para el agente."
 }, "nplurals=2; plural=(n != 1);");

@@ -88,7 +88,14 @@ class ScopePolicy {
 			$this->config->getAppValue(Application::APP_ID, 'installed_version', ''), $settings, $development,
 			$this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0')];
 		return ['version' => hash('sha256', json_encode($stamp, JSON_THROW_ON_ERROR)), 'gatewayOrigin' => $configured,
-			'developmentLoopback' => $development, 'boundedContentSearch' => $development && $this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0') === '1', ...$policy];
+			'developmentLoopback' => $development, 'boundedContentSearch' => $development && $this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0') === '1',
+			// No scope policy of the organisation's own: the product default, under which Mail and Talk open for Normal data.
+			'defaultPolicy' => $this->isDefault(), ...$policy];
+	}
+
+	/** Whether the organisation configured no scope policy of its own, so the product default applies. */
+	public function isDefault(): bool {
+		return $this->config->getAppValue(Application::APP_ID, self::CONFIG_KEY, '') === '';
 	}
 
 	public function configStamp(): string {

@@ -61,6 +61,15 @@ class Configuration {
 	 */
 	public const RELEASED_PROVIDERS = ['calendar', 'tasks', 'contacts', 'mail', 'talk'];
 
+	/**
+	 * The person's time zone as set in their Nextcloud (personal settings, Language and locale), or '' when unset. The
+	 * panel tells the model the zone and the local time with each request (rule of 2 Dec 2026, finding 5).
+	 */
+	public function userTimeZone(string $uid): string {
+		$zone = $this->config->getUserValue($uid, 'core', 'timezone', '');
+		return is_string($zone) && preg_match('#^[A-Za-z_]+(?:/[A-Za-z0-9_+\-]+){0,2}$|^UTC$#D', $zone) ? $zone : '';
+	}
+
 	/** Whether an app's tools may run at all: released, or any app while the development option is on. */
 	public function providerAvailable(string $section): bool {
 		return in_array($section, self::RELEASED_PROVIDERS, true) || $this->get()['development'];

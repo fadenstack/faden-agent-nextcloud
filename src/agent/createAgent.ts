@@ -1,7 +1,7 @@
 import { AgentPairing, AgentTokenProvider, FadenstackClient, loginWithPassword, MemoryTokenStore } from '@fadenstack/client'
 import type { ChatUpdate, FetchLike, PairingStart } from '@fadenstack/client'
 import { FadenstackAgent, MemoryApprovalStore, MemoryAuditLog, MemorySessionStore, StageOrder, toolHook } from '@fadenstack/agents'
-import type { MessageAttachment, ToolCallContext, ToolCallHookContext, ToolHookVerdict } from '@fadenstack/agents'
+import type { ApprovalRequest, MessageAttachment, ToolCallContext, ToolCallHookContext, ToolHookVerdict } from '@fadenstack/agents'
 import { t } from '@nextcloud/l10n'
 import { AgentChatViewModel, ApprovalBroker, AttachmentViewModel, MyDataSettingsViewModel, StopEverythingViewModel } from '@fadenstack/ui'
 import type { ApprovalPart, PreferenceStore, ToolCallPart } from '@fadenstack/ui'
@@ -102,6 +102,7 @@ import { SourceLedger } from '../platform/sourceLedger.ts'
 import { shallowReactive } from 'vue'
 import { commandChat } from './commands.ts'
 import { errorMessage, isAgentDisabled } from '../integrations/nextcloud/files.ts'
+import { timeNote } from './timeNote.ts'
 import { folderOutcome, folderProposal } from '../integrations/nextcloud/folderCreate.ts'
 import { nativeCalendarReadTools, nativeContactsTools, nativeTasksTools, ProviderReadRuntime } from '../providers/readRuntime.ts'
 import type { ProviderResource } from '../providers/scope.ts'
@@ -144,6 +145,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly #deckProposals = new Map<string, DeckProposal>()
 	readonly #davProposals = new Map<string, DavProposal>()
 	readonly #communicationProposals = new Map<string, CommunicationProposal>()
+	/** The previews 'nextcloud-prepare' made before their cards, by call: what the approval shows (cleared with the turn). */
+	readonly #preparedApprovals = new Map<string, Pick<ApprovalRequest, 'arguments' | 'canAllowAlways' | 'canAllowForSession'>>()
 	readonly #contentProposals = new Map<string, ContentProposal>()
 	#engineTurn: { surface: EngineSurface, target?: WorkflowTarget, key: string, epoch: number, generation: number } | undefined
 	#engineAttachment: AttachmentViewModel | undefined
@@ -268,6 +271,314 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		// Dates follow the Nextcloud user's regional format (Locale); the panel's texts and the marks follow the language.
 		const locale = config.locale ?? navigator.language
 		const language = config.language ?? config.locale ?? navigator.language
+		/**
+		 * A change's preview for its card, prepared once per call: before the card by the hook 'nextcloud-prepare' (so a
+		 * refusal or a wrong argument declines that one call with its reason and the turn goes on, rule of 2 Dec 2026), or by
+		 * the approval itself for a call the hook did not see (a read card). It throws the reason a change cannot be offered.
+		 */
+		const prepareApproval = async (request: ApprovalRequest, signal: AbortSignal): Promise<ApprovalRequest> => {
+			if (request.source === 'host' && this.files.fileOperations && this.config.filesMutationsEnabled && ['nc_files_copy', 'nc_files_move', 'nc_files_share_readonly'].includes(request.toolName)
+				&& !this.#scope?.offeredTools.some((name) => name === request.toolName)) { throw new Error('This native Files operation is not available under the current capability and tool contract.') }
+			// After reads of other apps, a Files write follows the rule of 2 Dec 2026 (readRuntime.filesWritable).
+			if (request.source === 'host' && this.#providerReads?.filesWritable === false && fileCapability(request.toolName)?.subsystem === 'files' && fileCapability(request.toolName)?.risk !== 'read') {
+				throw new Error('Writing from provider sources is not enabled in this development read slice.')
+			}
+			const nativeProviderMutation = (CALENDAR_MUTATIONS.has(request.toolName) && !!this.files.nativeProviders?.calendarPropose)
+				|| (TASKS_MUTATIONS.has(request.toolName) && !!this.files.nativeProviders?.tasksPropose)
+				|| (CONTACTS_MUTATIONS.has(request.toolName) && !!this.files.nativeProviders?.contactsPropose)
+			const expanded = !nativeProviderMutation && ([
+				TABLES_MUTATIONS,
+				DECK_MUTATIONS,
+				CALENDAR_MUTATIONS,
+				TASKS_MUTATIONS,
+				CONTACTS_MUTATIONS,
+				MAIL_MUTATIONS,
+				TALK_MUTATIONS,
+				COLLECTIVES_MUTATIONS,
+				FORMS_MUTATIONS,
+				WHITEBOARD_MUTATIONS,
+				FLOW_MUTATIONS,
+				WINDMILL_MUTATIONS,
+				N8N_MUTATIONS,
+				NOTES_MUTATIONS,
+				BOOKMARKS_MUTATIONS,
+			].some((names) => names.has(request.toolName))
+			|| (EXTENDED_FILES_MUTATIONS.has(request.toolName) && (!files.proposeFolderCreate || request.toolName !== 'nc_files_create_folder')))
+		&& request.source === 'host'
+			if (expanded) {
+				if (!experimentalAdaptersAllowed(this.config) && !(nativeContent && this.#providerReads?.offeredTools.includes(request.toolName) && CONTENT_MUTATIONS.has(request.toolName)) && !(files.nativeProviders?.communicationPropose && this.#providerReads?.offeredTools.includes(request.toolName) && (MAIL_MUTATIONS.has(request.toolName) || TALK_MUTATIONS.has(request.toolName))) && !(files.nativeProviders?.structuredPropose && this.#providerReads?.offeredTools.includes(request.toolName) && (TABLES_MUTATIONS.has(request.toolName) || DECK_MUTATIONS.has(request.toolName))) && !(files.fileOperations && this.config.filesMutationsEnabled && EXTENDED_FILES_MUTATIONS.has(request.toolName))) {
+					throw new Error('Expanded adapters require isolated development acceptance.')
+				}
+				this.#expandedInputs.set(request.callId, canonical(request.arguments))
+				request = { ...request, arguments: structuredClone(request.arguments) }
+			}
+			if (HISTORY_TOOLS.has(request.toolName) && request.source === 'host') {
+				if (this.#writeBlocked || !files.history || typeof request.arguments.action_id !== 'string' || !/^[a-f0-9]{32}$/.test(request.arguments.action_id)) {
+					throw new Error('A valid, available history action is required.')
+				}
+				const binding = await this.workspace?.prepareProvider('files', signal)
+				const direction = request.toolName === 'nc_actions_undo' ? 'undo' : request.toolName === 'nc_actions_redo' ? 'redo' : request.toolName === 'nc_actions_revalidate' ? 'revalidate' : 'reconcile'
+				const preview = await files.history.prepare(request.arguments.action_id, direction, signal)
+				this.history.target = preview.target
+				this.history.inspecting = direction === 'reconcile'
+				this.history.verifying = direction === 'revalidate'
+				this.#historyPreviews.set(request.callId, preview)
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, historyPreviewId: preview.id, digest: preview.digest, target: preview.target, before: preview.before, content: preview.content, ...(preview.resolution ? { resolution: preview.resolution } : {}), ...(preview.revalidation ? { revalidation: preview.revalidation } : {}) },
+				}
+			}
+			if (request.toolName === 'nc_files_create_folder' && request.source === 'host' && files.proposeFolderCreate) {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				this.#folderCreateInputs.set(request.callId, canonical(request.arguments))
+				const binding = await this.workspace?.prepareProvider('files', signal)
+				const plan = await this.planFolderCreateMutation(request.arguments, signal)
+				this.#folderCreateProposals.set(request.callId, plan)
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.id, target: plan.target, resourceId: plan.resourceId, parentEtag: plan.parentEtag, folderName: plan.name, executionReady: plan.executionReady !== false },
+				}
+				this.#folderCreatePreviews.set(request.callId, canonical(request.arguments))
+			} else if (EXTENDED_FILES_MUTATIONS.has(request.toolName) && request.source === 'host') {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const binding = this.files.fileOperations && this.config.filesMutationsEnabled ? await this.workspace?.prepareProvider('files', signal) : this.workspace?.prepare('files')
+				const plan = await this.planExtendedMutation(request.toolName, request.arguments, signal)
+				this.#extendedProposals.set(request.callId, structuredClone(plan))
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.native?.id ?? plan.revision, digest: plan.native?.digest, target: plan.target, before: plan.before, content: plan.after, limitation: plan.native?.limitation },
+				}
+			}
+			if (TABLES_MUTATIONS.has(request.toolName) && request.source === 'host') {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const binding = this.files.nativeProviders?.structuredPropose ? await this.workspace?.prepareProvider('tables', signal) : this.workspace?.prepare('tables')
+				const plan = await this.planTablesMutation(request.toolName, request.arguments, signal)
+				this.#tablesProposals.set(request.callId, structuredClone(plan))
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.native?.id ?? plan.revision, digest: plan.native?.digest, target: plan.target, before: plan.before, content: plan.after, limitation: plan.native?.limitation, nativeAudience: plan.native?.resource.audience, fields: plan.native?.display },
+				}
+			}
+			if (DECK_MUTATIONS.has(request.toolName) && request.source === 'host') {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const binding = this.files.nativeProviders?.structuredPropose ? await this.workspace?.prepareProvider('deck', signal) : this.workspace?.prepare('deck')
+				const plan = await this.planDeckMutation(request.toolName, request.arguments, signal)
+				this.#deckProposals.set(request.callId, structuredClone(plan))
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.native?.id ?? plan.revision, digest: plan.native?.digest, target: plan.target, before: plan.before, content: plan.after, limitation: plan.native?.limitation, nativeAudience: plan.native?.resource.audience, fields: plan.native?.display },
+				}
+			}
+			if ((CALENDAR_MUTATIONS.has(request.toolName) || TASKS_MUTATIONS.has(request.toolName) || CONTACTS_MUTATIONS.has(request.toolName)) && request.source === 'host') {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const appName = CALENDAR_MUTATIONS.has(request.toolName) ? 'calendar' : TASKS_MUTATIONS.has(request.toolName) ? 'tasks' : 'contacts'
+				const binding = await this.workspace?.prepareProvider(appName, signal)
+				let plan: DavProposal
+				if (CALENDAR_MUTATIONS.has(request.toolName)) {
+					plan = await this.planCalendarMutation(request.toolName, request.arguments, signal)
+				} else if (TASKS_MUTATIONS.has(request.toolName)) {
+					plan = await this.planTasksMutation(request.toolName, request.arguments, signal)
+				} else {
+					plan = await this.planContactsMutation(request.toolName, request.arguments, signal)
+				}
+				this.#davProposals.set(request.callId, structuredClone(plan))
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, before: plan.before, content: plan.after, nativeContent: plan.rawAfter ?? plan.rawBefore },
+				}
+			}
+			if ((MAIL_MUTATIONS.has(request.toolName) || TALK_MUTATIONS.has(request.toolName)) && request.source === 'host' && files.nativeProviders?.communicationPropose && this.#providerReads) {
+				if (this.#writeBlocked || !this.#providerReads.offeredTools.includes(request.toolName)) {
+					throw new Error('This native communications operation is unavailable.')
+				}
+				const binding = await this.workspace?.prepareProvider(MAIL_MUTATIONS.has(request.toolName) ? 'mail' : 'spreed', signal)
+				await this.#providerReads.assertProcessing(signal)
+				const plan = await files.nativeProviders.communicationPropose(request.toolName, request.arguments, signal, this.chat.turns.at(-1)?.userText)
+				this.#communicationProposals.set(request.callId, plan)
+				this.#providerReads.inspectLocalSource(plan.resource)
+				this.#providerReads.assertStructuredWrite(plan.provider, plan.resource.collectionId)
+				// The files this chat read may go into this mail or message only as the rule allows (sourceLedger).
+				if (this.#scope) {
+					this.#sources.assertCommunication(this.#scope.policy, plan.resource.audience)
+				}
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = { ...request, canAllowAlways: false, canAllowForSession: false, arguments: { ...request.arguments, proposalId: plan.id, digest: plan.digest, target: plan.target, before: plan.before, content: plan.payload, limitation: plan.limitation, nativeAudience: plan.resource.audience, fields: plan.display } }
+			}
+			if (MAIL_MUTATIONS.has(request.toolName) && request.source === 'host' && !files.nativeProviders?.communicationPropose) {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const target = request.toolName === 'nc_mail_send_draft' ? `Send draft #${request.arguments.draftId}` : `Draft: ${request.arguments.subject}`
+				const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `mail:${request.toolName}:${request.callId}` }
+				this.#mailProposals.set(request.callId, plan)
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
+				}
+			}
+			if (TALK_MUTATIONS.has(request.toolName) && request.source === 'host' && !files.nativeProviders?.communicationPropose) {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const target = `Send message to room ${request.arguments.roomToken}`
+				const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `talk:${request.toolName}:${request.callId}` }
+				this.#talkProposals.set(request.callId, plan)
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
+				}
+			}
+			if (CONTENT_MUTATIONS.has(request.toolName) && request.source === 'host' && nativeContent) {
+				if (this.#writeBlocked || !this.#providerReads!.offeredTools.includes(request.toolName)) {
+					throw new Error('This native content operation is unavailable.')
+				}
+				const provider = fileCapability(request.toolName)!.subsystem as ContentProviderId
+				if (['windmill', 'n8n'].includes(provider)) {
+					this.assertEngineTarget(provider, request.arguments, request.toolName)
+				}
+				const binding = await this.workspace?.prepareProvider(provider === 'whiteboard' ? 'files' : provider, signal)
+				await this.#providerReads!.assertProcessing(signal)
+				const plan = await files.nativeProviders!.contentPropose!(request.toolName, request.arguments, signal)
+				this.#contentProposals.set(request.callId, plan)
+				try {
+					if (['windmill', 'n8n'].includes(provider)) {
+						this.assertEngineProposal(plan, request.arguments)
+					}
+					this.#providerReads!.inspectLocalSource(plan.resource)
+					this.#providerReads!.assertStructuredWrite(plan.provider, plan.resource.collectionId)
+					await this.assertContentSources(plan, signal)
+				} catch (error) {
+					this.#contentProposals.delete(request.callId)
+					await files.nativeProviders!.contentCancel?.(plan).catch(() => {})
+					throw error
+				}
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = { ...request, canAllowAlways: false, canAllowForSession: false, arguments: { ...request.arguments, proposalId: plan.id, digest: plan.digest, target: plan.target, before: plan.before, content: plan.payload, limitation: plan.limitation, nativeAudience: plan.destinationAudience ?? plan.resource.audience, fields: plan.display } }
+			}
+			if (COLLECTIVES_MUTATIONS.has(request.toolName) && request.source === 'host' && !nativeContent) {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const target = request.toolName === 'nc_collectives_create_page' ? `Collective Page: ${request.arguments.title}` : `Delete Page #${request.arguments.pageId}`
+				const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `collectives:${request.toolName}:${request.callId}` }
+				this.#collectivesProposals.set(request.callId, plan)
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
+				}
+			}
+			if (FORMS_MUTATIONS.has(request.toolName) && request.source === 'host' && !nativeContent) {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const target = request.toolName === 'nc_forms_create_form' ? `Form: ${request.arguments.title}` : `Submit response for form #${request.arguments.formId}`
+				const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `forms:${request.toolName}:${request.callId}` }
+				this.#formsProposals.set(request.callId, plan)
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
+				}
+			}
+			if (!nativeContent && (WINDMILL_MUTATIONS.has(request.toolName) || N8N_MUTATIONS.has(request.toolName) || WHITEBOARD_MUTATIONS.has(request.toolName) || FLOW_MUTATIONS.has(request.toolName) || NOTES_MUTATIONS.has(request.toolName) || BOOKMARKS_MUTATIONS.has(request.toolName)) && request.source === 'host') {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const target = `${request.toolName}`
+				const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `workflow:${request.toolName}:${request.callId}` }
+				this.#workflowProposals.set(request.callId, plan)
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
+				}
+			}
+			if (WRITE_TOOLS.has(request.toolName) && request.source === 'host') {
+				if (this.#writeBlocked) {
+					throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
+				}
+				const binding = await this.workspace?.prepareProvider('files', signal)
+				const target = await this.writeContext(request.toolName, request.arguments.resource_id, signal)
+				if (this.#scope) {
+					const destination = await this.#scope.bindDestination(`nextcloud:files:${request.toolName === 'nc_create_text_file' ? target.parentId : target.file.id}`, signal)
+					const sources = await Promise.all(this.#sources.references.map((reference) => this.#scope!.authorize(reference, this.#sources.purpose(reference), signal)))
+					await this.#scope.assertMovement(sources, destination, signal)
+					this.#sources.assertMovement(this.#scope.policy, destination.audience)
+				}
+				const args = writeArguments(request.toolName, request.arguments)
+				const filename = args.filename ?? target.file.name
+				const readerHash = config.fileProvenanceEnabled ? await readerTextSha256(args.content, /\.md$/i.test(filename) ? 'text/markdown' : 'text/plain') : undefined
+				const proposal = await files.propose(target.id, { ...args, ...(readerHash ? { readerTextSha256: readerHash } : {}) }, signal)
+				this.#proposals.set(request.callId, proposal)
+				this.#proposalParents.set(request.callId, target.parentId)
+				this.#proposalResources.set(request.callId, request.arguments.resource_id)
+				if (binding) {
+					this.#proposalViews.set(request.callId, binding)
+				}
+				request = {
+					...request,
+					canAllowAlways: false,
+					canAllowForSession: false,
+					arguments: { ...request.arguments, proposalId: proposal.id, target: proposal.target, before: proposal.before, content: proposal.content },
+				}
+			}
+			if (expanded) {
+				this.#expandedPreviews.set(request.callId, canonical(request.arguments))
+			}
+			return request
+		}
 		this.agent = FadenstackAgent.createBuilder().useClient(client)
 			.requireHostToolPolicyChecks()
 			.useGrantHandler(this.approvals)
@@ -318,12 +629,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			.addChatStage(StageOrder.custom, (inner) => ({
 				stream: (messages, options = {}) => {
 					const available = this.#scope ? [...this.#scope.offeredTools.filter((name) => !this.#providerReads || !['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(name)?.subsystem ?? '')), ...(this.#providerReads?.offeredTools ?? [])] : undefined
-					return inner.stream(messages, available
+					// The person's time zone and local time, at the start of every request (timeNote.ts).
+					const timed = [{ role: 'system' as const, content: timeNote(this.config.timeZone) }, ...messages]
+					return inner.stream(timed, available
 						? {
 								...options,
 								// The SDK's read_result reads this chat's own transcript, so the narrowing keeps it (transcriptTools.ts).
 								tools: scopedModelTools(options.tools, (name) => available.some((offered) => offered === name)
-									&& (!this.#providerReads?.hasSources || fileCapability(name)?.subsystem !== 'files' || fileCapability(name)?.risk === 'read')),
+									&& (this.#providerReads?.filesWritable !== false || fileCapability(name)?.subsystem !== 'files' || fileCapability(name)?.risk === 'read')),
 							}
 						: options)
 				},
@@ -376,306 +689,33 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			.useBrowserLog()
 			// "Send for me (preview)": a send without both switches is declined by the app before any card (see #sendGate).
 			.addHooks({ name: 'nextcloud-send-for-me', beforeToolCall: (call, signal) => this.#sendGate(call, signal) })
+			// Every change's preview is prepared before its card. What cannot be offered (a refusal of where content may go, a
+			// wrong argument, a target that changed) declines that one call with its reason, in the person's language: the model
+			// gets it as the tool result and can say it or correct the call, and the person reads it in the tool row, instead of
+			// the turn ending in "Something went wrong" (rule of 2 Dec 2026, fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md).
+			.addHooks({ name: 'nextcloud-prepare', beforeToolCall: async (call, signal) => {
+				if (call.source !== 'host' || call.decision === 'refused' || call.toolClass === 'read') {
+					return undefined
+				}
+				try {
+					const prepared = await prepareApproval({ callId: call.callId, toolName: call.toolName, toolClass: call.toolClass, source: call.source, arguments: structuredClone(call.arguments) } as ApprovalRequest, signal)
+					this.#preparedApprovals.set(call.callId, { arguments: prepared.arguments, canAllowAlways: prepared.canAllowAlways, canAllowForSession: prepared.canAllowForSession })
+					return undefined
+				} catch (error) {
+					if (signal.aborted) {
+						throw error
+					}
+					return toolHook.deny(errorMessage(error))
+				}
+			} })
 			// The SDK's marking: what the person copies out of the chat carries the AI mark in its HTML, signed by the
 			// organisation's server, in the panel's language. Native writes keep their own marking below.
 			.use(provenanceModule({ strings: () => markStringsFor(this.chat.language === 'auto' ? language : this.chat.language) }))
 			.useApprovals({
 				request: async (request, signal) => {
-					if (request.source === 'host' && this.files.fileOperations && this.config.filesMutationsEnabled && ['nc_files_copy', 'nc_files_move', 'nc_files_share_readonly'].includes(request.toolName)
-						&& !this.#scope?.offeredTools.some((name) => name === request.toolName)) { throw new Error('This native Files operation is not available under the current capability and tool contract.') }
-					if (request.source === 'host' && this.#providerReads?.hasSources && fileCapability(request.toolName)?.subsystem === 'files' && fileCapability(request.toolName)?.risk !== 'read') {
-						throw new Error('Writing from provider sources is not enabled in this development read slice.')
-					}
-					const nativeProviderMutation = (CALENDAR_MUTATIONS.has(request.toolName) && !!this.files.nativeProviders?.calendarPropose)
-						|| (TASKS_MUTATIONS.has(request.toolName) && !!this.files.nativeProviders?.tasksPropose)
-						|| (CONTACTS_MUTATIONS.has(request.toolName) && !!this.files.nativeProviders?.contactsPropose)
-					const expanded = !nativeProviderMutation && ([
-						TABLES_MUTATIONS,
-						DECK_MUTATIONS,
-						CALENDAR_MUTATIONS,
-						TASKS_MUTATIONS,
-						CONTACTS_MUTATIONS,
-						MAIL_MUTATIONS,
-						TALK_MUTATIONS,
-						COLLECTIVES_MUTATIONS,
-						FORMS_MUTATIONS,
-						WHITEBOARD_MUTATIONS,
-						FLOW_MUTATIONS,
-						WINDMILL_MUTATIONS,
-						N8N_MUTATIONS,
-						NOTES_MUTATIONS,
-						BOOKMARKS_MUTATIONS,
-					].some((names) => names.has(request.toolName))
-					|| (EXTENDED_FILES_MUTATIONS.has(request.toolName) && (!files.proposeFolderCreate || request.toolName !== 'nc_files_create_folder')))
-				&& request.source === 'host'
-					if (expanded) {
-						if (!experimentalAdaptersAllowed(this.config) && !(nativeContent && this.#providerReads?.offeredTools.includes(request.toolName) && CONTENT_MUTATIONS.has(request.toolName)) && !(files.nativeProviders?.communicationPropose && this.#providerReads?.offeredTools.includes(request.toolName) && (MAIL_MUTATIONS.has(request.toolName) || TALK_MUTATIONS.has(request.toolName))) && !(files.nativeProviders?.structuredPropose && this.#providerReads?.offeredTools.includes(request.toolName) && (TABLES_MUTATIONS.has(request.toolName) || DECK_MUTATIONS.has(request.toolName))) && !(files.fileOperations && this.config.filesMutationsEnabled && EXTENDED_FILES_MUTATIONS.has(request.toolName))) {
-							throw new Error('Expanded adapters require isolated development acceptance.')
-						}
-						this.#expandedInputs.set(request.callId, canonical(request.arguments))
-						request = { ...request, arguments: structuredClone(request.arguments) }
-					}
-					if (HISTORY_TOOLS.has(request.toolName) && request.source === 'host') {
-						if (this.#writeBlocked || !files.history || typeof request.arguments.action_id !== 'string' || !/^[a-f0-9]{32}$/.test(request.arguments.action_id)) {
-							throw new Error('A valid, available history action is required.')
-						}
-						const binding = await this.workspace?.prepareProvider('files', signal)
-						const direction = request.toolName === 'nc_actions_undo' ? 'undo' : request.toolName === 'nc_actions_redo' ? 'redo' : request.toolName === 'nc_actions_revalidate' ? 'revalidate' : 'reconcile'
-						const preview = await files.history.prepare(request.arguments.action_id, direction, signal)
-						this.history.target = preview.target
-						this.history.inspecting = direction === 'reconcile'
-						this.history.verifying = direction === 'revalidate'
-						this.#historyPreviews.set(request.callId, preview)
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, historyPreviewId: preview.id, digest: preview.digest, target: preview.target, before: preview.before, content: preview.content, ...(preview.resolution ? { resolution: preview.resolution } : {}), ...(preview.revalidation ? { revalidation: preview.revalidation } : {}) },
-						}
-					}
-					if (request.toolName === 'nc_files_create_folder' && request.source === 'host' && files.proposeFolderCreate) {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						this.#folderCreateInputs.set(request.callId, canonical(request.arguments))
-						const binding = await this.workspace?.prepareProvider('files', signal)
-						const plan = await this.planFolderCreateMutation(request.arguments, signal)
-						this.#folderCreateProposals.set(request.callId, plan)
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.id, target: plan.target, resourceId: plan.resourceId, parentEtag: plan.parentEtag, folderName: plan.name, executionReady: plan.executionReady !== false },
-						}
-						this.#folderCreatePreviews.set(request.callId, canonical(request.arguments))
-					} else if (EXTENDED_FILES_MUTATIONS.has(request.toolName) && request.source === 'host') {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const binding = this.files.fileOperations && this.config.filesMutationsEnabled ? await this.workspace?.prepareProvider('files', signal) : this.workspace?.prepare('files')
-						const plan = await this.planExtendedMutation(request.toolName, request.arguments, signal)
-						this.#extendedProposals.set(request.callId, structuredClone(plan))
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.native?.id ?? plan.revision, digest: plan.native?.digest, target: plan.target, before: plan.before, content: plan.after, limitation: plan.native?.limitation },
-						}
-					}
-					if (TABLES_MUTATIONS.has(request.toolName) && request.source === 'host') {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const binding = this.files.nativeProviders?.structuredPropose ? await this.workspace?.prepareProvider('tables', signal) : this.workspace?.prepare('tables')
-						const plan = await this.planTablesMutation(request.toolName, request.arguments, signal)
-						this.#tablesProposals.set(request.callId, structuredClone(plan))
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.native?.id ?? plan.revision, digest: plan.native?.digest, target: plan.target, before: plan.before, content: plan.after, limitation: plan.native?.limitation, nativeAudience: plan.native?.resource.audience, fields: plan.native?.display },
-						}
-					}
-					if (DECK_MUTATIONS.has(request.toolName) && request.source === 'host') {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const binding = this.files.nativeProviders?.structuredPropose ? await this.workspace?.prepareProvider('deck', signal) : this.workspace?.prepare('deck')
-						const plan = await this.planDeckMutation(request.toolName, request.arguments, signal)
-						this.#deckProposals.set(request.callId, structuredClone(plan))
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.native?.id ?? plan.revision, digest: plan.native?.digest, target: plan.target, before: plan.before, content: plan.after, limitation: plan.native?.limitation, nativeAudience: plan.native?.resource.audience, fields: plan.native?.display },
-						}
-					}
-					if ((CALENDAR_MUTATIONS.has(request.toolName) || TASKS_MUTATIONS.has(request.toolName) || CONTACTS_MUTATIONS.has(request.toolName)) && request.source === 'host') {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const appName = CALENDAR_MUTATIONS.has(request.toolName) ? 'calendar' : TASKS_MUTATIONS.has(request.toolName) ? 'tasks' : 'contacts'
-						const binding = await this.workspace?.prepareProvider(appName, signal)
-						let plan: DavProposal
-						if (CALENDAR_MUTATIONS.has(request.toolName)) {
-							plan = await this.planCalendarMutation(request.toolName, request.arguments, signal)
-						} else if (TASKS_MUTATIONS.has(request.toolName)) {
-							plan = await this.planTasksMutation(request.toolName, request.arguments, signal)
-						} else {
-							plan = await this.planContactsMutation(request.toolName, request.arguments, signal)
-						}
-						this.#davProposals.set(request.callId, structuredClone(plan))
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, before: plan.before, content: plan.after, nativeContent: plan.rawAfter ?? plan.rawBefore },
-						}
-					}
-					if ((MAIL_MUTATIONS.has(request.toolName) || TALK_MUTATIONS.has(request.toolName)) && request.source === 'host' && files.nativeProviders?.communicationPropose && this.#providerReads) {
-						if (this.#writeBlocked || !this.#providerReads.offeredTools.includes(request.toolName)) {
-							throw new Error('This native communications operation is unavailable.')
-						}
-						const binding = await this.workspace?.prepareProvider(MAIL_MUTATIONS.has(request.toolName) ? 'mail' : 'spreed', signal)
-						await this.#providerReads.assertProcessing(signal)
-						const plan = await files.nativeProviders.communicationPropose(request.toolName, request.arguments, signal, this.chat.turns.at(-1)?.userText)
-						this.#communicationProposals.set(request.callId, plan)
-						this.#providerReads.inspectLocalSource(plan.resource)
-						this.#providerReads.assertStructuredWrite(plan.provider, plan.resource.collectionId)
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = { ...request, canAllowAlways: false, canAllowForSession: false, arguments: { ...request.arguments, proposalId: plan.id, digest: plan.digest, target: plan.target, before: plan.before, content: plan.payload, limitation: plan.limitation, nativeAudience: plan.resource.audience, fields: plan.display } }
-					}
-					if (MAIL_MUTATIONS.has(request.toolName) && request.source === 'host' && !files.nativeProviders?.communicationPropose) {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const target = request.toolName === 'nc_mail_send_draft' ? `Send draft #${request.arguments.draftId}` : `Draft: ${request.arguments.subject}`
-						const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `mail:${request.toolName}:${request.callId}` }
-						this.#mailProposals.set(request.callId, plan)
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
-						}
-					}
-					if (TALK_MUTATIONS.has(request.toolName) && request.source === 'host' && !files.nativeProviders?.communicationPropose) {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const target = `Send message to room ${request.arguments.roomToken}`
-						const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `talk:${request.toolName}:${request.callId}` }
-						this.#talkProposals.set(request.callId, plan)
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
-						}
-					}
-					if (CONTENT_MUTATIONS.has(request.toolName) && request.source === 'host' && nativeContent) {
-						if (this.#writeBlocked || !this.#providerReads!.offeredTools.includes(request.toolName)) {
-							throw new Error('This native content operation is unavailable.')
-						}
-						const provider = fileCapability(request.toolName)!.subsystem as ContentProviderId
-						if (['windmill', 'n8n'].includes(provider)) {
-							this.assertEngineTarget(provider, request.arguments, request.toolName)
-						}
-						const binding = await this.workspace?.prepareProvider(provider === 'whiteboard' ? 'files' : provider, signal)
-						await this.#providerReads!.assertProcessing(signal)
-						const plan = await files.nativeProviders!.contentPropose!(request.toolName, request.arguments, signal)
-						this.#contentProposals.set(request.callId, plan)
-						try {
-							if (['windmill', 'n8n'].includes(provider)) {
-								this.assertEngineProposal(plan, request.arguments)
-							}
-							this.#providerReads!.inspectLocalSource(plan.resource)
-							this.#providerReads!.assertStructuredWrite(plan.provider, plan.resource.collectionId)
-							await this.assertContentSources(plan, signal)
-						} catch (error) {
-							this.#contentProposals.delete(request.callId)
-							await files.nativeProviders!.contentCancel?.(plan).catch(() => {})
-							throw error
-						}
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = { ...request, canAllowAlways: false, canAllowForSession: false, arguments: { ...request.arguments, proposalId: plan.id, digest: plan.digest, target: plan.target, before: plan.before, content: plan.payload, limitation: plan.limitation, nativeAudience: plan.destinationAudience ?? plan.resource.audience, fields: plan.display } }
-					}
-					if (COLLECTIVES_MUTATIONS.has(request.toolName) && request.source === 'host' && !nativeContent) {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const target = request.toolName === 'nc_collectives_create_page' ? `Collective Page: ${request.arguments.title}` : `Delete Page #${request.arguments.pageId}`
-						const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `collectives:${request.toolName}:${request.callId}` }
-						this.#collectivesProposals.set(request.callId, plan)
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
-						}
-					}
-					if (FORMS_MUTATIONS.has(request.toolName) && request.source === 'host' && !nativeContent) {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const target = request.toolName === 'nc_forms_create_form' ? `Form: ${request.arguments.title}` : `Submit response for form #${request.arguments.formId}`
-						const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `forms:${request.toolName}:${request.callId}` }
-						this.#formsProposals.set(request.callId, plan)
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
-						}
-					}
-					if (!nativeContent && (WINDMILL_MUTATIONS.has(request.toolName) || N8N_MUTATIONS.has(request.toolName) || WHITEBOARD_MUTATIONS.has(request.toolName) || FLOW_MUTATIONS.has(request.toolName) || NOTES_MUTATIONS.has(request.toolName) || BOOKMARKS_MUTATIONS.has(request.toolName)) && request.source === 'host') {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const target = `${request.toolName}`
-						const plan = { name: request.toolName, args: { ...request.arguments }, target, revision: `workflow:${request.toolName}:${request.callId}` }
-						this.#workflowProposals.set(request.callId, plan)
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: plan.revision, target: plan.target, content: request.arguments },
-						}
-					}
-					if (WRITE_TOOLS.has(request.toolName) && request.source === 'host') {
-						if (this.#writeBlocked) {
-							throw new Error('A previous change did not complete. Start a new request after inspecting the resource.')
-						}
-						const binding = await this.workspace?.prepareProvider('files', signal)
-						const target = await this.writeContext(request.toolName, request.arguments.resource_id, signal)
-						if (this.#scope) {
-							const destination = await this.#scope.bindDestination(`nextcloud:files:${request.toolName === 'nc_create_text_file' ? target.parentId : target.file.id}`, signal)
-							const sources = await Promise.all(this.#sources.references.map((reference) => this.#scope!.authorize(reference, this.#sources.purpose(reference), signal)))
-							await this.#scope.assertMovement(sources, destination, signal)
-							this.#sources.assertMovement(this.#scope.policy, destination.audience)
-						}
-						const args = writeArguments(request.toolName, request.arguments)
-						const filename = args.filename ?? target.file.name
-						const readerHash = config.fileProvenanceEnabled ? await readerTextSha256(args.content, /\.md$/i.test(filename) ? 'text/markdown' : 'text/plain') : undefined
-						const proposal = await files.propose(target.id, { ...args, ...(readerHash ? { readerTextSha256: readerHash } : {}) }, signal)
-						this.#proposals.set(request.callId, proposal)
-						this.#proposalParents.set(request.callId, target.parentId)
-						this.#proposalResources.set(request.callId, request.arguments.resource_id)
-						if (binding) {
-							this.#proposalViews.set(request.callId, binding)
-						}
-						request = {
-							...request,
-							canAllowAlways: false,
-							canAllowForSession: false,
-							arguments: { ...request.arguments, proposalId: proposal.id, target: proposal.target, before: proposal.before, content: proposal.content },
-						}
-					}
-					if (expanded) {
-						this.#expandedPreviews.set(request.callId, canonical(request.arguments))
-					}
+					const prepared = this.#preparedApprovals.get(request.callId)
+					this.#preparedApprovals.delete(request.callId)
+					request = prepared ? { ...request, ...prepared } : await prepareApproval(request, signal)
 					const result = await this.approvals.request(request, signal)
 					if (!result.approved) {
 						const fileProposal = this.#proposals.get(request.callId)
@@ -3753,6 +3793,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.files.nativeProviders?.communicationCancel?.(p).catch(() => {})
 		}
 		this.#communicationProposals.clear()
+		this.#preparedApprovals.clear()
 		this.#expandedInputs.clear()
 		this.#expandedPreviews.clear()
 		this.#expandedApproved.clear()
@@ -3768,6 +3809,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 
 	/** Cancels every native proposal and operation this page holds in Nextcloud; the turn's end clears the rest. */
 	#cancelNative(): void {
+		this.#preparedApprovals.clear()
 		this.cancelFileProposals()
 		for (const p of this.#communicationProposals.values()) {
 			this.files.nativeProviders?.communicationCancel?.(p).catch(() => {})
@@ -3835,6 +3877,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.files.nativeProviders?.communicationCancel?.(p).catch(() => {})
 		}
 		this.#communicationProposals.clear()
+		this.#preparedApprovals.clear()
 		this.#expandedInputs.clear()
 		this.#expandedPreviews.clear()
 		this.#expandedApproved.clear()

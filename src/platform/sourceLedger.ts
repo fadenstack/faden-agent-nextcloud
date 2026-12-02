@@ -1,4 +1,5 @@
 import { ScopeViolation } from './limits.ts'
+import { communicationAllows, MOVEMENT_PROTECTED } from './scope.ts'
 import type { DestinationAudience, NativeResource, ScopePolicy, SourceClass } from './scope.ts'
 
 /** Content already in a conversation keeps its original classification after a file moves or changes. */
@@ -52,6 +53,17 @@ export class SourceLedger {
 			for (const source of classes) {
 				if (source === 'unknown' || !policy.movements.some((rule) => rule.source === source && rule.destination === audience)) {
 					throw new ScopeViolation('movement_forbidden', 'Earlier conversation content cannot be copied to this destination audience.')
+				}
+			}
+		}
+	}
+
+	/** Mail or Talk: every file this chat read must be allowed into that audience (communicationAllows). */
+	assertCommunication(policy: ScopePolicy, audience: DestinationAudience): void {
+		for (const classes of this.#classes.values()) {
+			for (const source of classes) {
+				if (!communicationAllows(policy, source, audience)) {
+					throw new ScopeViolation('movement_forbidden', MOVEMENT_PROTECTED)
 				}
 			}
 		}

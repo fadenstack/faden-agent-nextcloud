@@ -498,5 +498,10 @@ OC.L10N.register("fadenstack_agent", {
   "Read and propose": "读取和提议",
   "Read, propose and send": "读取、提议和发送",
   "Protected": "受保护",
-  "Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.": "“受保护”适用于特殊类别的个人数据。仅在已为其配置的 Fadenstack 服务器上有效。"
+  "Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.": "“受保护”适用于特殊类别的个人数据。仅在已为其配置的 Fadenstack 服务器上有效。",
+  "This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.": "此聊天使用了标记为受保护的内容，因此不能放入邮件或 Talk 消息。请为此消息开始新的聊天。",
+  "This Talk conversation is public or listed, so the agent does not post there.": "此 Talk 对话是公开的或可被列出，因此智能体不会在其中发帖。",
+  "This app is set up for protected data, so the agent does not put content into it.": "此应用已设置为处理受保护的数据，因此智能体不会向其中放入内容。",
+  "This mail account or Talk conversation is outside the organisation's data movement policy.": "此邮件账户或 Talk 对话不在组织的数据流转策略范围内。",
+  "This content cannot be used under your organisation's policy for the agent.": "根据您组织针对智能体的策略，此内容无法使用。"
 }, "nplurals=1; plural=0;");

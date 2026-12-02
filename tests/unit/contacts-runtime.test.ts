@@ -409,8 +409,12 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 			}),
 		})
 		let round = 0
-		const gw = gateway(() => {
+		let followUp = ''
+		const gw = gateway((request) => {
 			round++
+			if (round === 2) {
+				followUp = JSON.stringify(request.messages)
+			}
 			if (round === 1) {
 				return {
 					toolCalls: [{
@@ -433,8 +437,9 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 		await host.signIn('alice', 'test')
 
 		await host.send('Patch stale contact.', false)
-		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+		// Rule of 2 Dec 2026 (finding 4): the app declines this one call with its reason and the turn goes on, so the model can say it.
+		expect(host.chat.turns[0].state).toBe('completed')
+		expect(followUp).toContain('was declined by the app (Contact resource changed. Read it again before proposing a write.)')
 		expect(native.contactsCommit).not.toHaveBeenCalled()
 		await host.dispose()
 	})
@@ -446,8 +451,12 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 			}),
 		})
 		let round = 0
-		const gw = gateway(() => {
+		let followUp = ''
+		const gw = gateway((request) => {
 			round++
+			if (round === 2) {
+				followUp = JSON.stringify(request.messages)
+			}
 			if (round === 1) {
 				return {
 					toolCalls: [{
@@ -469,8 +478,9 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 		await host.signIn('alice', 'test')
 
 		await host.send('Create colliding contact.', false)
-		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+		// Rule of 2 Dec 2026 (finding 4): the app declines this one call with its reason and the turn goes on, so the model can say it.
+		expect(host.chat.turns[0].state).toBe('completed')
+		expect(followUp).toContain('was declined by the app (A contact with this name already exists.)')
 		expect(native.contactsCommit).not.toHaveBeenCalled()
 		await host.dispose()
 	})

@@ -191,12 +191,34 @@ final class CommunicationProvider {
 			return ['label' => $label, 'email' => $email];
 		}, $value);
 	}
-	private function movement(array $policy, string $audience): void {
+	/**
+	 * Where the agent may put content in Mail or Talk. With no scope policy of the organisation's own (the product default),
+	 * the person's own Mail (audience unknown: its recipients can be anyone) and the Talk conversations they are in
+	 * (audience shared) are open for Normal data; Protected data and public or listed conversations stay closed (rule:
+	 * fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md, 2 Dec 2026). A configured scope policy decides by its own
+	 * audiences and movements, as before. The browser shows these sentences to the person in their language.
+	 */
+	private function movement(array $policy, string $audience, string $provider): void {
+		if ($policy['processing']['defaultPolicy'] ?? false) {
+			if ($audience === 'public') {
+				throw new Problem(self::PUBLIC_ROOM, 403);
+			}
+			if ($policy['sourceClass'] !== 'standard') {
+				throw new Problem(self::PROTECTED_DESTINATION, 403);
+			}
+			if (($provider === 'mail' && $audience === 'unknown') || ($provider === 'talk' && $audience === 'shared')) {
+				return;
+			}
+		}
 		if (!in_array($audience, $policy['processing']['destinationAudiences'], true)
 			|| !in_array(['source' => $policy['sourceClass'], 'destination' => $audience], $policy['processing']['movements'], true)) {
-			throw new Problem('This native audience is outside the configured data movement policy.', 403);
+			throw new Problem(self::OUTSIDE_POLICY, 403);
 		}
 	}
+
+	public const PUBLIC_ROOM = 'This Talk conversation is public or listed, so the agent does not post there.';
+	public const PROTECTED_DESTINATION = 'This app is set up for protected data, so the agent does not put content into it.';
+	public const OUTSIDE_POLICY = "This mail account or Talk conversation is outside the organisation's data movement policy.";
 	private function attachment(int $accountId, string $reference): array {
 		if (!preg_match('/^mail-attachment:([1-9][0-9]{0,14}):([0-9]+(?:\.[0-9]+)*)$/D', $reference, $m)) {
 			throw new Problem('Use an attachment reference returned by Mail read.', 400);
@@ -240,7 +262,7 @@ final class CommunicationProvider {
 			if (!$value['canWrite']) {
 				throw new Problem('Current native Talk write permission is required.', 403);
 			}
-			$this->movement($policy, $value['audience'] === 'public-or-discoverable' ? 'public' : 'shared');
+			$this->movement($policy, $value['audience'] === 'public-or-discoverable' ? 'public' : 'shared', 'talk');
 			$parent = null;
 			if (isset($args['replyTo'])) {
 				$id = self::id($args['replyTo']);
@@ -266,7 +288,7 @@ final class CommunicationProvider {
 		$send = $toolName === 'nc_mail_send_draft';
 		// Mailbox delegation and external recipient access are not a complete ACL
 		// inventory. Never mislabel an SMTP audience or shared mailbox private.
-		$this->movement($policy, 'unknown');
+		$this->movement($policy, 'unknown', 'mail');
 		$allowed = $send ? ['draftId', 'expectedRevision', 'accountRef'] : ['accountRef', 'draftId', 'expectedRevision', 'subject', 'body', 'recipients', 'cc', 'bcc', 'attachments', 'editKind'];
 		if (array_diff(array_keys($args), $allowed)) {
 			throw new Problem('Unexpected native Mail arguments.', 400);

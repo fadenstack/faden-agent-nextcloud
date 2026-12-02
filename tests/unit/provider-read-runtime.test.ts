@@ -342,14 +342,18 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 				expect(request.tools.some(tool => tool.name === 'nc_create_text_file')).toBe(false)
 				return { toolCalls: [{ id: 'unexpected-write', name: 'nc_create_text_file', arguments: { filename: 'should-not-exist.md', content: 'From calendar' } }] }
 			}
+			declined = JSON.stringify(request.messages)
 			return { text: 'Provider-to-file writes are unavailable.' }
 		} })
+		let declined = ''
 		const host = new NextcloudAgent({ ...identity, scopePolicy: allowedFilesPolicy }, native, gw.fetch)
 		await host.signIn('alice', 'test')
 		await host.send('List calendars and write a file.', false)
-		expect(round).toBe(2)
-		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+		// A configured scope policy keeps Files writes apart after provider content. The invented write is declined with its
+		// reason before any proposal, and the turn goes on (rule of 2 Dec 2026, finding 4).
+		expect(round).toBe(3)
+		expect(host.chat.turns[0].state).toBe('completed')
+		expect(declined).toContain("'nc_create_text_file' was declined by the app (Writing from provider sources is not enabled in this development read slice.)")
 		expect(native.propose).not.toHaveBeenCalled()
 		expect(native.approve).not.toHaveBeenCalled()
 		expect(native.commit).not.toHaveBeenCalled()

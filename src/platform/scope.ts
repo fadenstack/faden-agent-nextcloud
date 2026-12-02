@@ -39,7 +39,27 @@ export interface ScopePolicy {
 	/** Fixed native backend that narrows before opening any file contents. */
 	readonly boundedContentSearch?: boolean
 	readonly limits?: Partial<TurnLimits>
+	/** No scope policy of the organisation's own: the product default (ScopePolicy::isDefault). */
+	readonly defaultPolicy?: boolean
 }
+
+/**
+ * Whether content of this class may go into a Mail draft (audience unknown) or a Talk message (audience shared) from
+ * this chat (rule of 2 Dec 2026, fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md). The product default opens
+ * Normal data only; a configured scope policy decides by its own movements, and Protected needs a configured downstream.
+ */
+export function communicationAllows(policy: ScopePolicy, source: SourceClass, audience: DestinationAudience): boolean {
+	if (policy.defaultPolicy) {
+		return source === 'standard' && (audience === 'unknown' || audience === 'shared')
+	}
+	if (source === 'unknown' || (source === 'protected' && policy.downstreamPolicy !== 'configured')) {
+		return false
+	}
+	return policy.destinationAudiences.includes(audience) && policy.movements.some((rule) => rule.source === source && rule.destination === audience)
+}
+
+/** The refusal a person and the model read when this chat used protected content (translated in files.ts serverMessage). */
+export const MOVEMENT_PROTECTED = 'This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.'
 
 export interface PublishedTool { readonly name: string, readonly risk: ToolRisk }
 export interface NativeResource {

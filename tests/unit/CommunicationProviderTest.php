@@ -64,15 +64,23 @@ final class CommunicationProviderTest extends TestCase {
 	private array $requests = [];
 	private array $sessionState = [];
 
-	/** `$send`: the administrator's "Allow sending" for this app; `$sendForMe`: the person's own setting. */
-	private function provider(string $provider, array $responses, string $language = 'en', bool $send = true, bool $sendForMe = true): CommunicationProvider {
+	/**
+	 * `$send`: the administrator's "Allow sending" for this app; `$sendForMe`: the person's own setting. `$scopePolicy`:
+	 * 'wide' (a configured policy with unknown and shared movements), 'none' (no scope policy: the product default) or
+	 * 'private' (a configured policy with only private movements). `$sourceClass`: the app's kind of data.
+	 */
+	private function provider(string $provider, array $responses, string $language = 'en', bool $send = true, bool $sendForMe = true, string $scopePolicy = 'wide', string $sourceClass = 'standard'): CommunicationProvider {
 		$tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message'];
 		$scope = ['revision' => 'communications', 'sources' => [['kind' => 'user-files']], 'destinations' => [], 'tools' => $tools, 'sourceClasses' => ['standard'],
 			'downstreamPolicy' => 'unverified', 'destinationAudiences' => ['unknown', 'shared'], 'movements' => [['source' => 'standard', 'destination' => 'unknown'], ['source' => 'standard', 'destination' => 'shared']],
 			'classificationDefault' => 'standard'];
-		$section = ['enabled' => true, 'writesEnabled' => true, 'collections' => [$provider === 'mail' ? '1' : 'abcd1234'], 'sourceClass' => 'standard', 'sendEnabled' => $send];
+		if ($scopePolicy === 'private') {
+			$scope = [...$scope, 'destinationAudiences' => ['private'], 'movements' => [['source' => 'standard', 'destination' => 'private']]];
+		}
+		$section = ['enabled' => true, 'writesEnabled' => true, 'collections' => [$provider === 'mail' ? '1' : 'abcd1234'], 'sourceClass' => $sourceClass, 'sendEnabled' => $send];
 		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'provider_writes_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
-			'provider_policy' => json_encode(['version' => 1, $provider => $section]), 'scope_policy' => json_encode($scope), 'organisation_domains' => '["partner.test"]'];
+			'provider_policy' => json_encode(['version' => 1, $provider => $section]), 'organisation_domains' => '["partner.test"]',
+			...($scopePolicy === 'none' ? [] : ['scope_policy' => json_encode($scope)])];
 		$this->preferences = $sendForMe ? [SendForMe::KEY => json_encode(['on' => true, 'at' => '2026-12-01T09:00:00Z', 'text' => SendForMe::TEXT])] : [];
 		$config = $this->createMock(IConfig::class);
 		$config->method('getAppValue')->willReturnCallback(static fn ($app, $key, $default = '') => $settings[$key] ?? $default);
@@ -287,6 +295,62 @@ final class CommunicationProviderTest extends TestCase {
 			'/ocs/v2.php/apps/spreed/api/v4/room/abcd1234?format=json' => $ocs($room),
 			'/ocs/v2.php/apps/spreed/api/v4/room/abcd1234/participants?format=json&includeStatus=false' => $ocs([['roomToken' => 'abcd1234', 'actorId' => 'alice', 'actorType' => 'users', 'displayName' => 'Alice', 'participantType' => 3, 'permissions' => 502]]),
 		];
+	}
+
+	// The rule of 2 Dec 2026 (fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md): with no scope policy of the
+	// organisation's own, the person's own Mail and the Talk conversations they are in open for Normal data.
+
+	public function testWithoutAScopePolicyTheAgentDraftsInThePersonsOwnMail(): void {
+		$provider = $this->provider('mail', $this->mailResponses(), scopePolicy: 'none');
+		$plan = $this->plan($provider, 'nc_mail_save_draft', ['accountRef' => '1', 'subject' => 'Plan', 'body' => 'The dates are 12 and 26 January.', 'recipients' => ['bob@partner.test']]);
+		self::assertSame('The dates are 12 and 26 January.', $plan['payload']['bodyPlain']);
+		self::assertSame("To: bob@partner.test\nCc: None\nBcc: None", self::display($plan)['To / Cc / Bcc']);
+	}
+
+	public function testWithoutAScopePolicyTheAgentPostsInAConversationOfItsMembers(): void {
+		$provider = $this->provider('talk', $this->talk(), scopePolicy: 'none');
+		$plan = $this->plan($provider, 'nc_talk_send_message', ['roomToken' => 'abcd1234', 'message' => 'The call is on Friday at 2 pm.']);
+		self::assertStringEndsWith('The call is on Friday at 2 pm.', $plan['payload']['message']);
+		self::assertStringContainsString('Alice (users:alice)', self::display($plan)['Room and audience']);
+	}
+
+	public function testWithoutAScopePolicyAPublicConversationIsRefusedWithItsReason(): void {
+		$ocs = static fn ($data) => ['ocs' => ['meta' => ['status' => 'ok', 'statuscode' => 200], 'data' => $data]];
+		$responses = $this->talk();
+		$responses['/ocs/v2.php/apps/spreed/api/v4/room/abcd1234?format=json'] = $ocs(['token' => 'abcd1234', 'actorType' => 'users', 'actorId' => 'alice', 'participantType' => 3, 'type' => 3,
+			'permissions' => 502, 'displayName' => 'Team', 'readOnly' => 0, 'lobbyState' => 0, 'isArchived' => false, 'listable' => 0]);
+		try {
+			$this->plan($this->provider('talk', $responses, scopePolicy: 'none'), 'nc_talk_send_message', ['roomToken' => 'abcd1234', 'message' => 'Hello.']);
+			self::fail('A public conversation stays closed on the default policy.');
+		} catch (Problem $error) {
+			self::assertSame([403, CommunicationProvider::PUBLIC_ROOM], [$error->status, $error->getMessage()]);
+		}
+		self::assertSame([], $this->signed, 'Nothing is signed for a refused post.');
+	}
+
+	public function testWithoutAScopePolicyAProtectedAppIsRefusedWithItsReason(): void {
+		try {
+			$this->plan($this->provider('mail', $this->mailResponses(), scopePolicy: 'none', sourceClass: 'protected'), 'nc_mail_save_draft',
+				['accountRef' => '1', 'subject' => 'Plan', 'body' => 'Text.', 'recipients' => ['bob@partner.test']]);
+			self::fail('Protected Mail stays closed on the default policy.');
+		} catch (Problem $error) {
+			self::assertSame(403, $error->status);
+			// The default policy processes Normal data only, so a Protected app is refused already at processing.
+			self::assertContains($error->getMessage(), [CommunicationProvider::PROTECTED_DESTINATION, 'This provider source cannot be processed under the configured policy.'], $error->getMessage());
+		}
+		self::assertSame([], $this->signed);
+	}
+
+	public function testAConfiguredScopePolicyKeepsItsOwnMovements(): void {
+		foreach (['nc_mail_save_draft' => ['mail', $this->mailResponses(), ['accountRef' => '1', 'subject' => 'Plan', 'body' => 'Text.', 'recipients' => ['bob@partner.test']]],
+			'nc_talk_send_message' => ['talk', $this->talk(), ['roomToken' => 'abcd1234', 'message' => 'Hello.']]] as $tool => [$app, $responses, $args]) {
+			try {
+				$this->plan($this->provider($app, $responses, scopePolicy: 'private'), $tool, $args);
+				self::fail($tool . ': a configured policy with only private movements keeps Mail and Talk closed.');
+			} catch (Problem $error) {
+				self::assertSame([403, CommunicationProvider::OUTSIDE_POLICY], [$error->status, $error->getMessage()]);
+			}
+		}
 	}
 
 	public static function switches(): array {

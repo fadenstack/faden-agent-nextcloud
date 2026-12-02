@@ -200,16 +200,17 @@ describe('NC08: Native Create Folder Prototype', () => {
 
 	it('rejects folder creation when active context is a file (no parent-root fallback)', async () => {
 		const files = createMockFilesApi()
+		let fileContextRound = 0
 		const gateway = new FakeGateway({
 			agents: [{ slug: 'nc-folder-agent', version: 1, contract: [{ name: 'nc_files_create_folder', risk: 'destructive' }] }],
 			users: [{ email: 'alice', password: 'test', agents: ['nc-folder-agent'] }],
-			model: () => ({
+			model: () => ++fileContextRound === 1 ? ({
 				toolCalls: [{
 					id: 'call-folder-file-ctx',
 					name: 'nc_files_create_folder',
 					arguments: { name: 'SubFolder' },
 				}],
-			}),
+			}) : ({ text: 'A folder cannot go inside a file.' }),
 		})
 
 		const agent = new NextcloudAgent(hostIdentity, files, gateway.fetch)
@@ -218,8 +219,9 @@ describe('NC08: Native Create Folder Prototype', () => {
 		agent.offerSelection(await agent.selection.select(fileContext.file.id))
 
 		await agent.send('Create a folder inside the selected file', true)
-		expect(agent.chat.turns[0].state).toBe('failed')
-		expect(agent.chat.turns[0].errorMessage).toBe(agent.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+		// Rule of 2 Dec 2026 (finding 4): a call that cannot be prepared is declined with its reason and the turn goes on; nothing is proposed.
+		expect(agent.chat.turns[0].state).toBe('completed')
+		expect(agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(false)
 		expect(files.proposeFolderCreate).not.toHaveBeenCalled()
 		await agent.dispose()
 	})
@@ -445,9 +447,10 @@ describe('Independent folder creation regressions', () => {
 	it('does not introduce a model-invented destination even with user-files destination policy', async () => {
 		const flow = await folderFlow({ name: 'NewFolder', resource_id: 'nextcloud:files:4321' }, {}, false)
 		try {
-			await vi.waitFor(() => expect(flow.agent.chat.turns[0].state === 'failed' || flow.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(true))
+			await vi.waitFor(() => expect(['completed', 'failed'].includes(flow.agent.chat.turns[0].state) || flow.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(true))
 			expect(flow.files.proposeFolderCreate).not.toHaveBeenCalled()
-			expect(flow.agent.chat.turns[0].errorMessage).toBe(flow.agent.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+			// Rule of 2 Dec 2026 (finding 4): a call that cannot be prepared is declined with its reason and the turn goes on; nothing is proposed.
+			expect(flow.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(false)
 		} finally { flow.agent.stop(); await flow.send; await flow.agent.dispose() }
 	})
 
@@ -574,7 +577,7 @@ describe('Independent folder creation regressions', () => {
 		const gateway = new FakeGateway({
 			agents: [{ slug: 'nc-folder-agent', version: 1, contract: [{ name: 'nc_files_create_folder', risk: 'destructive' }] }],
 			users: [{ email: 'alice', password: 'test', agents: ['nc-folder-agent'] }],
-			model: () => ++round === 1 ? ({ text: 'Included folder inspected.' }) : ({ toolCalls: [{ id: 'lineage-folder', name: 'nc_files_create_folder', arguments: { name: 'NewFolder' } }] }),
+			model: () => ++round === 1 ? ({ text: 'Included folder inspected.' }) : round === 2 ? ({ toolCalls: [{ id: 'lineage-folder', name: 'nc_files_create_folder', arguments: { name: 'NewFolder' } }] }) : ({ text: 'The folder cannot be created from that context.' }),
 		})
 		const agent = new NextcloudAgent({ ...hostIdentity, scopePolicy: policy }, files, gateway.fetch)
 		try {
@@ -584,7 +587,8 @@ describe('Independent folder creation regressions', () => {
 			classification = 'standard'
 			await agent.send('Create a folder using the prior context', true)
 			expect(files.proposeFolderCreate).not.toHaveBeenCalled()
-			expect(agent.chat.turns[1].errorMessage).toBe(agent.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+			// Rule of 2 Dec 2026 (finding 4): a call that cannot be prepared is declined with its reason and the turn goes on; nothing is proposed.
+			expect(agent.chat.turns[1].parts.some(p => p instanceof ApprovalPart)).toBe(false)
 		} finally { agent.stop(); await agent.dispose() }
 	})
 

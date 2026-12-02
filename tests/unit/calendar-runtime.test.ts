@@ -261,8 +261,12 @@ describe('Native Calendar mutation lifecycle and runtime', () => {
 			}),
 		})
 		let round = 0
-		const gw = gateway(() => {
+		let followUp = ''
+		const gw = gateway((request) => {
 			round++
+			if (round === 2) {
+				followUp = JSON.stringify(request.messages)
+			}
 			if (round === 1) {
 				return {
 					toolCalls: [{
@@ -285,8 +289,9 @@ describe('Native Calendar mutation lifecycle and runtime', () => {
 		await host.signIn('alice', 'test')
 
 		await host.send('Patch stale event.', false)
-		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+		// Rule of 2 Dec 2026 (finding 4): the app declines this one call with its reason and the turn goes on, so the model can say it.
+		expect(host.chat.turns[0].state).toBe('completed')
+		expect(followUp).toContain('was declined by the app (Calendar resource changed. Read it again before proposing a write.)')
 		expect(native.calendarCommit).not.toHaveBeenCalled()
 		await host.dispose()
 	})
@@ -298,8 +303,12 @@ describe('Native Calendar mutation lifecycle and runtime', () => {
 			}),
 		})
 		let round = 0
-		const gw = gateway(() => {
+		let followUp = ''
+		const gw = gateway((request) => {
 			round++
+			if (round === 2) {
+				followUp = JSON.stringify(request.messages)
+			}
 			if (round === 1) {
 				return {
 					toolCalls: [{
@@ -323,8 +332,9 @@ describe('Native Calendar mutation lifecycle and runtime', () => {
 		await host.signIn('alice', 'test')
 
 		await host.send('Create colliding event.', false)
-		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // SDK 0.3.1: an app's refusal in a turn reads as the SDK's sentence (failureText, ASVS 5.0 V16.5.1)
+		// Rule of 2 Dec 2026 (finding 4): the app declines this one call with its reason and the turn goes on, so the model can say it.
+		expect(host.chat.turns[0].state).toBe('completed')
+		expect(followUp).toContain('was declined by the app (A calendar object with this filename already exists in the collection.)')
 		expect(native.calendarCommit).not.toHaveBeenCalled()
 		await host.dispose()
 	})

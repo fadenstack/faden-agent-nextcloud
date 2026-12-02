@@ -955,9 +955,26 @@ export function errorMessage(error: unknown): string {
 		: error instanceof Error ? error.message : 'The operation failed.'
 	return serverMessage(message)
 }
-/** A message from the app's PHP, in the person's language where it is one the app translates. */
-function serverMessage(message: string): string {
-	return message === AGENT_DISABLED ? t('fadenstack_agent', 'Your organisation turned this agent off.') : message
+/**
+ * A message from the app's PHP, or a refusal of the app's own, in the person's language where it is one the app
+ * translates: the off-switch, and the refusals of where content may go (rule of 2 Dec 2026), which the person reads in
+ * the tool row and the model as the tool result.
+ */
+export function serverMessage(message: string): string {
+	switch (message) {
+		case AGENT_DISABLED: return t('fadenstack_agent', 'Your organisation turned this agent off.')
+		case 'This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.':
+			return t('fadenstack_agent', 'This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.')
+		case 'This Talk conversation is public or listed, so the agent does not post there.':
+			return t('fadenstack_agent', 'This Talk conversation is public or listed, so the agent does not post there.')
+		case 'This app is set up for protected data, so the agent does not put content into it.':
+			return t('fadenstack_agent', 'This app is set up for protected data, so the agent does not put content into it.')
+		case "This mail account or Talk conversation is outside the organisation's data movement policy.":
+			return t('fadenstack_agent', 'This mail account or Talk conversation is outside the organisation\'s data movement policy.')
+		case 'This provider source cannot be processed under the configured policy.':
+			return t('fadenstack_agent', 'This content cannot be used under your organisation\'s policy for the agent.')
+		default: return message
+	}
 }
 /** The error is Nextcloud's refusal because the organisation turned the agent off (PHP 403 `CloudApi::AGENT_DISABLED`). */
 export function isAgentDisabled(error: unknown): boolean {
