@@ -498,5 +498,5 @@ OC.L10N.register("fadenstack_agent", {
   "Read and propose": "读取和提议",
   "Read, propose and send": "读取、提议和发送",
   "Protected": "受保护",
-  "Protected is for special categories of personal data, and only with a Fadenstack server set up for them.": "受保护适用于特殊类别的个人数据，且仅限为其配置的 Fadenstack 服务器。"
+  "Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.": "“受保护”适用于特殊类别的个人数据。仅在已为其配置的 Fadenstack 服务器上有效。"
 }, "nplurals=1; plural=0;");

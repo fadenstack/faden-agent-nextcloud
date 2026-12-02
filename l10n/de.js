@@ -500,5 +500,5 @@ OC.L10N.register("fadenstack_agent", {
   "Read and propose": "Lesen und vorschlagen",
   "Read, propose and send": "Lesen, vorschlagen und senden",
   "Protected": "Geschützt",
-  "Protected is for special categories of personal data, and only with a Fadenstack server set up for them.": "Geschützt gilt für besondere Kategorien personenbezogener Daten und nur mit einem dafür eingerichteten Fadenstack-Server."
+  "Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.": "„Geschützt“ ist für besondere Kategorien personenbezogener Daten. Es funktioniert nur mit einem dafür eingerichteten Fadenstack-Server."
 }, "nplurals=2; plural=(n != 1);");

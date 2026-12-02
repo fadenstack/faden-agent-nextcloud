@@ -501,7 +501,7 @@
     "Read and propose": "Lire et proposer",
     "Read, propose and send": "Lire, proposer et envoyer",
     "Protected": "Protégées",
-    "Protected is for special categories of personal data, and only with a Fadenstack server set up for them.": "Protégées concerne les catégories particulières de données personnelles, et uniquement avec un serveur Fadenstack configuré pour elles."
+    "Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.": "« Protégées » concerne les catégories particulières de données personnelles. Cela ne fonctionne qu’avec un serveur Fadenstack configuré pour elles."
   },
   "pluralForm": "nplurals=2; plural=(n > 1);"
 }

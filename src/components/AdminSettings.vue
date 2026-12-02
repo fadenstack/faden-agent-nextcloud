@@ -199,7 +199,7 @@ async function saveProviders() {
 					:text="t('fadenstack_agent', 'The saved app settings cannot be read. Saving here replaces the settings of the apps listed below.')" />
 				<!-- Once for every card's Kind of data, which points to it. -->
 				<p v-if="Object.values(apps).some((app) => app.enabled)" id="fadenstack-kind-help" class="fadenstack-settings__hint">
-					{{ t('fadenstack_agent', 'Protected is for special categories of personal data, and only with a Fadenstack server set up for them.') }}
+					{{ t('fadenstack_agent', 'Protected is for special categories of personal data. It works only with a Fadenstack server set up for them.') }}
 				</p>
 				<section v-for="(app, name) in apps"
 					:key="name"
