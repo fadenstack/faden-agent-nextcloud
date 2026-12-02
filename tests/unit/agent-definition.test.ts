@@ -56,8 +56,10 @@ describe('contracts/nextcloud-agent.json', () => {
 		expect(Object.keys(targets).filter((name) => /^nc_(mail|talk)_/.test(name))).toEqual([])
 	})
 
-	it('names no model, turns the device\'s own tools off, and greets as the app does', () => {
+	it('names no model, offers no server tools, turns the device\'s own tools off, and greets as the app does', () => {
 		expect(definition.version).not.toHaveProperty('model_alias')
+		// Left out (null), the server would offer the model all its own tools besides the app's (release run, 2 Dec).
+		expect(definition.version.server_tools).toEqual([])
 		expect(definition.version.local_mcp_mode).toBe('disable')
 		expect(definition.version.local_skills_mode).toBe('disable')
 		expect(definition.version.ui).toEqual(APP_UI)

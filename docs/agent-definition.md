@@ -13,6 +13,7 @@ it is used.
 | `max_level` | `auto` | Auto may run reads without a card; never Bypass in a shipped file. |
 | `grant_classes` | `read, write` | A grant never covers a destructive tool. |
 | `standing`, `max_grant_minutes` | not set | The SDK's and the organisation's defaults. |
+| `server_tools` | `[]` (none) | The app works only through its own Nextcloud tools. Left out, the server offers the model every tool it has (MCP servers, knowledge, attachments): a longer request and tools the app does not govern. |
 | `local_mcp_mode`, `local_skills_mode` | `disable` | The app uses no local MCP servers and no skills. |
 | `local_mcp_plain_http` | `deny` | Deny by default. |
 
