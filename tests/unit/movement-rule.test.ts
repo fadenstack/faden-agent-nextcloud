@@ -6,12 +6,13 @@ import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
 import { communicationAllows, MOVEMENT_PROTECTED, type ScopePolicy } from '../../src/platform/scope.ts'
 import { SourceLedger } from '../../src/platform/sourceLedger.ts'
 import { ScopeViolation } from '../../src/platform/limits.ts'
-import { timeNote } from '../../src/agent/timeNote.ts'
+import { timeNote, withTimeNote } from '../../src/agent/timeNote.ts'
+import type { ChatMessage } from '@fadenstack/client'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { CommunicationProposal, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
 
-// The rule of 2 Dec 2026 (fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md): on the product default (no scope
+// The Mail and Talk rule of 2 Dec 2026: on the product default (no scope
 // policy of the organisation's own), what a chat read of Normal data may go into the person's own Mail and the Talk
 // conversations they are in, across apps; a configured scope policy keeps its own rules. A refusal declines the one call
 // with its reason, and the turn goes on.
@@ -55,6 +56,23 @@ describe('the time note for the model', () => {
 		expect(note).toContain('10:30')
 		expect(note).toContain('GMT+01:00')
 		expect(note).toContain('convert to UTC')
+	})
+	it('goes first into the last user message only, so the prompt\'s start stays the same', () => {
+		const history: ChatMessage[] = [
+			{ role: 'user', content: 'Earlier question' },
+			{ role: 'assistant', content: 'Earlier answer' },
+			{ role: 'user', content: [{ type: 'text', text: 'Book it for tomorrow at 10.' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }] },
+			{ role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'nc_calendar_read', arguments: '{}' } }] },
+			{ role: 'tool', content: '[]', tool_call_id: 'c1' },
+		]
+		const timed = withTimeNote(history, 'NOTE')
+		expect(timed.some(m => m.role === 'system')).toBe(false)
+		expect(timed.slice(0, 2)).toEqual(history.slice(0, 2))
+		expect(timed[2]).toEqual({ role: 'user', content: [{ type: 'text', text: 'NOTE' }, ...(history[2].content as unknown[])] })
+		expect(timed.slice(3)).toEqual(history.slice(3))
+		expect(history[2].content).toHaveLength(2)
+		expect(withTimeNote([{ role: 'user', content: 'Hello' }], 'NOTE')).toEqual([{ role: 'user', content: [{ type: 'text', text: 'NOTE' }, { type: 'text', text: 'Hello' }] }])
+		expect(withTimeNote([{ role: 'system', content: 'S' }], 'NOTE')).toEqual([{ role: 'system', content: 'S' }])
 	})
 	it('falls back to the browser\'s zone for an unknown one', () => {
 		const note = timeNote('Mars/Olympus', new Date('2026-12-02T09:30:00Z'))

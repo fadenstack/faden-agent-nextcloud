@@ -102,7 +102,7 @@ import { SourceLedger } from '../platform/sourceLedger.ts'
 import { shallowReactive } from 'vue'
 import { commandChat } from './commands.ts'
 import { errorMessage, isAgentDisabled } from '../integrations/nextcloud/files.ts'
-import { timeNote } from './timeNote.ts'
+import { timeNote, withTimeNote } from './timeNote.ts'
 import { folderOutcome, folderProposal } from '../integrations/nextcloud/folderCreate.ts'
 import { nativeCalendarReadTools, nativeContactsTools, nativeTasksTools, ProviderReadRuntime } from '../providers/readRuntime.ts'
 import type { ProviderResource } from '../providers/scope.ts'
@@ -147,6 +147,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly #communicationProposals = new Map<string, CommunicationProposal>()
 	/** The previews 'nextcloud-prepare' made before their cards, by call: what the approval shows (cleared with the turn). */
 	readonly #preparedApprovals = new Map<string, Pick<ApprovalRequest, 'arguments' | 'canAllowAlways' | 'canAllowForSession'>>()
+	/** The turn's time note (timeNote.ts): made at its first request, the same text for all its rounds. */
+	#timeNote: { turn: string | undefined, text: string } | undefined
 	readonly #contentProposals = new Map<string, ContentProposal>()
 	#engineTurn: { surface: EngineSurface, target?: WorkflowTarget, key: string, epoch: number, generation: number } | undefined
 	#engineAttachment: AttachmentViewModel | undefined
@@ -629,8 +631,13 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			.addChatStage(StageOrder.custom, (inner) => ({
 				stream: (messages, options = {}) => {
 					const available = this.#scope ? [...this.#scope.offeredTools.filter((name) => !this.#providerReads || !['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(name)?.subsystem ?? '')), ...(this.#providerReads?.offeredTools ?? [])] : undefined
-					// The person's time zone and local time, at the start of every request (timeNote.ts).
-					const timed = [{ role: 'system' as const, content: timeNote(this.config.timeZone) }, ...messages]
+					// The person's time zone and local time, once per turn, in the turn's last user message (timeNote.ts): the
+					// rounds of a turn and the turns before keep the prompt's start, so vLLM reuses what it computed.
+					const turn = this.chat.turns.at(-1)?.id
+					if (!this.#timeNote || this.#timeNote.turn !== turn) {
+						this.#timeNote = { turn, text: timeNote(this.config.timeZone) }
+					}
+					const timed = withTimeNote(messages, this.#timeNote.text)
 					return inner.stream(timed, available
 						? {
 								...options,
@@ -692,9 +699,11 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// Every change's preview is prepared before its card. What cannot be offered (a refusal of where content may go, a
 			// wrong argument, a target that changed) declines that one call with its reason, in the person's language: the model
 			// gets it as the tool result and can say it or correct the call, and the person reads it in the tool row, instead of
-			// the turn ending in "Something went wrong" (rule of 2 Dec 2026, fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md).
+			// the turn ending in "Something went wrong" (the Mail and Talk rule of 2 Dec 2026).
 			.addHooks({ name: 'nextcloud-prepare', beforeToolCall: async (call, signal) => {
-				if (call.source !== 'host' || call.decision === 'refused' || call.toolClass === 'read') {
+				// Only for a call the person will be asked about: a native proposal must never exist without its card. A call
+				// the policy runs without asking (or refuses) is prepared nowhere, so writing it finds no approved proposal.
+				if (call.source !== 'host' || call.decision !== 'asks' || call.toolClass === 'read') {
 					return undefined
 				}
 				try {

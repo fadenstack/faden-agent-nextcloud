@@ -297,7 +297,7 @@ final class CommunicationProviderTest extends TestCase {
 		];
 	}
 
-	// The rule of 2 Dec 2026 (fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md): with no scope policy of the
+	// The Mail and Talk rule of 2 Dec 2026: with no scope policy of the
 	// organisation's own, the person's own Mail and the Talk conversations they are in open for Normal data.
 
 	public function testWithoutAScopePolicyTheAgentDraftsInThePersonsOwnMail(): void {

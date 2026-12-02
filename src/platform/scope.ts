@@ -45,7 +45,7 @@ export interface ScopePolicy {
 
 /**
  * Whether content of this class may go into a Mail draft (audience unknown) or a Talk message (audience shared) from
- * this chat (rule of 2 Dec 2026, fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md). The product default opens
+ * this chat (the Mail and Talk rule of 2 Dec 2026). The product default opens
  * Normal data only; a configured scope policy decides by its own movements, and Protected needs a configured downstream.
  */
 export function communicationAllows(policy: ScopePolicy, source: SourceClass, audience: DestinationAudience): boolean {

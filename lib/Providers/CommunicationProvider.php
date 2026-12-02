@@ -194,8 +194,8 @@ final class CommunicationProvider {
 	/**
 	 * Where the agent may put content in Mail or Talk. With no scope policy of the organisation's own (the product default),
 	 * the person's own Mail (audience unknown: its recipients can be anyone) and the Talk conversations they are in
-	 * (audience shared) are open for Normal data; Protected data and public or listed conversations stay closed (rule:
-	 * fadenstack-dev nextcloud/docs/mail-talk-movement-rule.md, 2 Dec 2026). A configured scope policy decides by its own
+	 * (audience shared) are open for Normal data; Protected data and public or listed conversations stay closed (the
+	 * Mail and Talk rule of 2 Dec 2026). A configured scope policy decides by its own
 	 * audiences and movements, as before. The browser shows these sentences to the person in their language.
 	 */
 	private function movement(array $policy, string $audience, string $provider): void {
