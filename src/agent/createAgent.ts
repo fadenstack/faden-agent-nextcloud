@@ -832,7 +832,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		return this.#active
 	}
 
-	get historyAvailable(): boolean { return (this.config.historyEnabled === true && !!this.files.history) || (this.config.development === true && (!!this.files.nativeProviders?.actions || !!this.files.fileOperations?.actions)) }
+	/** The released apps' actions (the server's providerSections: Calendar, Tasks, Contacts, Mail, Talk) are listed without the development option. */
+	get #nativeActionsListed(): boolean { return this.config.development === true || (this.config.providerSections ?? []).length > 0 }
+
+	get historyAvailable(): boolean { return (this.config.historyEnabled === true && !!this.files.history) || (this.#nativeActionsListed && !!this.files.nativeProviders?.actions) || (this.config.development === true && !!this.files.fileOperations?.actions) }
 	get historyCommandsAvailable(): boolean {
 		if (!this.config.historyEnabled || !this.files.history || !this.chat.isReady || !commandChat(this.chat)) {
 			return false
@@ -851,7 +854,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		try {
 			const [fileResult, nativeResult, filesAudit] = await Promise.allSettled([
 				this.config.historyEnabled && this.files.history ? Promise.all([this.files.history.list(signal), this.files.history.availability?.(signal)]) : Promise.resolve([[], undefined] as const),
-				this.config.development && this.files.nativeProviders?.actions ? this.files.nativeProviders.actions(signal) : Promise.resolve([]),
+				this.#nativeActionsListed && this.files.nativeProviders?.actions ? this.files.nativeProviders.actions(signal) : Promise.resolve([]),
 				this.config.development && this.files.fileOperations?.actions ? this.files.fileOperations.actions(signal) : Promise.resolve([]),
 			])
 			signal.throwIfAborted()
@@ -887,7 +890,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 
 	async inspectProviderAction(item: HistoryItem, signal: AbortSignal): Promise<void> {
 		const inspect = item.provider === 'files' ? this.files.fileOperations?.inspect : this.files.nativeProviders?.inspectAction
-		if (!item.auditOnly || !item.provider || !this.config.development || !inspect) {
+		const listed = this.config.development === true || (item.provider !== 'files' && (this.config.providerSections ?? []).includes(item.provider ?? ''))
+		if (!item.auditOnly || !item.provider || !listed || !inspect) {
 			throw new Error('This native action cannot be inspected.')
 		}
 		this.history.inspection = undefined
@@ -1646,7 +1650,11 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		this.#expandedPreviews.delete(callId)
 		const nativeFiles = this.config.development && this.config.filesMutationsEnabled && !!this.files.fileOperations && !!this.#extendedProposals.get(callId)?.native
 		const nativeStructured = this.config.development && !!this.#providerReads && !!(this.#tablesProposals.get(callId)?.native ?? this.#deckProposals.get(callId)?.native)
-		const nativeCommunication = this.config.development && !!this.#providerReads && !!this.#communicationProposals.get(callId)
+		// Mail and Talk are released (the server's providerSections): their native change needs no development option, only
+		// a tool the server offers this turn. Any other app's native change still needs it.
+		const communication = this.#communicationProposals.get(callId)
+		const nativeCommunication = !!this.#providerReads && !!communication
+			&& (this.config.development || (this.#providerReads.offeredTools.includes(communication.toolName) && (this.config.providerSections ?? []).includes(communication.provider)))
 		const nativeContent = this.config.development && !!this.#providerReads && !!this.#contentProposals.get(callId)
 		if ((!experimentalAdaptersAllowed(this.config) && !nativeFiles && !nativeStructured && !nativeCommunication && !nativeContent) || !approved || expected === undefined || expected !== canonical(args)) {
 			this.#writeBlocked = true

@@ -12,11 +12,13 @@ import type { ProviderResource } from '../../src/providers/scope.ts'
 const rev = 'a'.repeat(64)
 const tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message']
 // Sending allowed in Mail and Talk, and the person's "Send for me" on (send-for-me.test.ts covers it off).
-const identity: Identity = { userId: 'alice', binding: 'native-session', enabled: true, agent: 'communications', serverUrl: 'https://faden.test', development: true, providerReadsEnabled: true,
+const releaseBase: Identity = { userId: 'alice', binding: 'native-session', enabled: true, agent: 'communications', serverUrl: 'https://faden.test', development: true, providerReadsEnabled: true,
 	sendForMe: { available: true, on: true, mail: true, talk: true },
 	scopePolicy: { version: 'test', gatewayOrigin: 'https://faden.test', sources: [{ kind: 'user-files' }], destinations: [], tools, sourceClasses: ['standard'], downstreamPolicy: 'unverified',
 		destinationAudiences: ['unknown', 'shared'], movements: [{ source: 'standard', destination: 'unknown' }, { source: 'standard', destination: 'shared' }], developmentLoopback: true } }
-async function flow(name: string, options: { unavailable?: boolean; unknown?: boolean; stopAfterFirst?: boolean; refused?: boolean; display?: { label: string, after: string }[] } = {}) {
+async function flow(name: string, options: { unavailable?: boolean; unknown?: boolean; stopAfterFirst?: boolean; refused?: boolean; display?: { label: string, after: string }[]; release?: boolean } = {}) {
+	// release: as a customer runs it, without the development option; the server names Mail and Talk as active apps.
+	const identity: Identity = options.release ? { ...releaseBase, development: false, providerSections: ['mail', 'talk'] } : releaseBase
 	const provider = name.startsWith('nc_mail') ? 'mail' as const : 'talk' as const
 	const resource: ProviderResource = { provider, resourceId: `nextcloud:${provider}:1`, collectionId: provider === 'mail' ? '1' : 'abcd1234', revision: rev, policyVersion: 'native-policy', sourceClass: 'standard', audience: provider === 'mail' ? 'unknown' : 'shared', filename: provider === 'mail' ? '{"accountId":"1"}' : '{}' }
 	const args = name === 'nc_mail_save_draft' ? { accountRef: '1', subject: 'Synthetic draft', body: 'Exact body', recipients: ['bob@example.invalid'] }
@@ -113,6 +115,17 @@ describe('Native Mail/Talk through published SDK governance', () => {
 			expect(run.native.communicationApprove).toHaveBeenCalledTimes(1)
 			expect(run.native.communicationCommit).toHaveBeenCalledTimes(name === 'nc_mail_save_draft' ? 2 : name === 'nc_mail_send_draft' ? 3 : 1)
 			expect(vi.mocked(run.native.communicationCommit!).mock.calls.map(call => call[2])).toEqual(name === 'nc_mail_save_draft' ? [0, 1] : name === 'nc_mail_send_draft' ? [0, 1, 2] : [0])
+			expect(run.workspace.state.latest).toMatchObject({ outcome: 'committed', view: 'refreshed' })
+		} finally { run.agent.stop(); await run.agent.dispose() }
+	})
+	it.each(tools.filter(t => !t.endsWith('_read')))('commits %s without the development option when the server names Mail and Talk (released apps)', async name => {
+		const run = await flow(name, { release: true })
+		try {
+			const part = await pending(run.agent)
+			expect(run.native.communicationCommit).not.toHaveBeenCalled()
+			await run.agent.approve(part); await run.send
+			expect(run.native.communicationApprove).toHaveBeenCalledTimes(1)
+			expect(run.native.communicationCommit).toHaveBeenCalledTimes(name === 'nc_mail_save_draft' ? 2 : name === 'nc_mail_send_draft' ? 3 : 1)
 			expect(run.workspace.state.latest).toMatchObject({ outcome: 'committed', view: 'refreshed' })
 		} finally { run.agent.stop(); await run.agent.dispose() }
 	})

@@ -51,6 +51,23 @@ describe('governed history integration', () => {
 			expect(development.history.items).toEqual([])
 		} finally { await development.dispose() }
 	})
+	it.each([
+		['the development option', { development: true }, true],
+		['released apps on (the server names them)', { providerSections: ['calendar', 'mail'] }, true],
+		['no other app on', { providerSections: [] }, false],
+	])("lists the other apps' recorded actions with %s", async (_name, extra, listed) => {
+		const { host, files, gateway } = fixture(false)
+		const actions = vi.fn(async () => [{ id: 'f'.repeat(32), name: 'nc_calendar_create', target: 'Event', state: 'committed', eligible: 'none', version: 1, createdAt: 1, provider: 'calendar', auditOnly: true }])
+		const agent = new NextcloudAgent({ ...host.config, ...extra }, { ...files, nativeProviders: { actions } as unknown as FileApi['nativeProviders'] }, gateway.fetch)
+		await host.dispose()
+		try {
+			await agent.signIn('alice', 'test')
+			expect(agent.historyAvailable).toBe(listed)
+			await agent.refreshHistory(new AbortController().signal)
+			expect(agent.history.items.map(item => item.provider)).toEqual(listed ? ['calendar'] : [])
+			expect(actions).toHaveBeenCalledTimes(listed ? 1 : 0)
+		} finally { await agent.dispose() }
+	})
 	it('loads only coarse availability notices alongside the active history', async () => {
 		const { host, files } = fixture()
 		await host.signIn('alice', 'test')
