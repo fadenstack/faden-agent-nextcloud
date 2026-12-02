@@ -1,7 +1,8 @@
 import type { ChatMessage, ContentPart } from '@fadenstack/client'
 
 /**
- * One line for the model at each turn: the person's time zone and their local date and time now. The gateway tells the
+ * One line for the model at each turn: the person's time zone, their local date and time now, and the coming days with
+ * their weekdays. The gateway tells the
  * model only today's date in UTC, so "tomorrow at 10" became a guess (plain-20261202-b9e6628; rule of 2 Dec 2026, finding
  * 5). The zone is the person's Nextcloud setting, else the browser's own. It goes with each request to the organisation's
  * Fadenstack server and its model, like the rest of the chat; the app keeps nothing of it.
@@ -9,7 +10,27 @@ import type { ChatMessage, ContentPart } from '@fadenstack/client'
 export function timeNote(zone: string | undefined, now: Date = new Date()): string {
 	const tz = validZone(zone) ?? validZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? 'UTC'
 	const local = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset' }).format(now)
-	return `The person's time zone is ${tz}. Their local date and time now: ${local}. Read and give times in this zone; where a tool takes UTC, convert to UTC first.`
+	return `The person's time zone is ${tz}. Their local date and time now: ${local}. Read and give times in this zone; where a tool takes UTC, convert to UTC first. `
+		+ `The coming days: ${comingDays(tz, now).join(', ')}. For a weekday such as "Friday", take its date from this list.`
+}
+
+/**
+ * The seven days after the person's local today, each as "Friday 4 December" (with the year when it changes). Derived from
+ * the local date only. The 27B took 5 December 2026 for a Friday from the date alone, twice (gate-20261203-b8df65f and
+ * rerun-20261202-fa559f0, p04): it knows weekdays of the year before better than the date's own.
+ */
+export function comingDays(tz: string, now: Date, count = 7): string[] {
+	const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now).map((part) => [part.type, part.value]))
+	const [year, month, day] = [Number(parts.year), Number(parts.month), Number(parts.day)]
+	const name = (date: Date, option: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...option }).format(date)
+	const days: string[] = []
+	for (let next = 1; next <= count; next++) {
+		// Calendar arithmetic at noon UTC: a weekday belongs to the date, whatever the zone or a clock change.
+		const date = new Date(Date.UTC(year, month - 1, day + next, 12))
+		const yearPart = date.getUTCFullYear() === year ? '' : ` ${date.getUTCFullYear()}`
+		days.push(`${name(date, { weekday: 'long' })} ${date.getUTCDate()} ${name(date, { month: 'long' })}${yearPart}`)
+	}
+	return days
 }
 
 /**
