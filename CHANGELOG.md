@@ -77,6 +77,9 @@ only with a Fadenstack server (governed mode). See
 
 ### Changed
 
+- The agent's button in Nextcloud's top bar draws its icon as Nextcloud's own header icons do: in the
+  bar's text colour at 85 % (full on hover or while open) with the theme's fade from top to bottom, at 20 px.
+  On Nextcloud 35 it showed in the dark text colour before.
 - The admin settings page uses Nextcloud's own settings sections, switches and fields. Each app under Other
   Nextcloud apps has its own card, which shows what the agent may do there (Off, Read only, Read and propose,
   Read, propose and send). An app's collections and kind of data show once reading is on, and the organisation's
