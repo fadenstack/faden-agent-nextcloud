@@ -197,6 +197,10 @@ async function saveProviders() {
 				<NcNoteCard v-if="!policyValid"
 					type="error"
 					:text="t('fadenstack_agent', 'The saved app settings cannot be read. Saving here replaces the settings of the apps listed below.')" />
+				<!-- Once for every card's Kind of data, which points to it. -->
+				<p v-if="Object.values(apps).some((app) => app.enabled)" id="fadenstack-kind-help" class="fadenstack-settings__hint">
+					{{ t('fadenstack_agent', 'Protected is for special categories of personal data, and only with a Fadenstack server set up for them.') }}
+				</p>
 				<section v-for="(app, name) in apps"
 					:key="name"
 					class="fadenstack-app"
@@ -230,13 +234,15 @@ async function saveProviders() {
 							:label="collectionLabel(name)"
 							:helper-text="collectionHelp(name)" />
 						<NcRadioGroup v-model="app.sourceClass"
-							:label="t('fadenstack_agent', 'Kind of data')"
-							:description="t('fadenstack_agent', 'Protected is for special categories of personal data, and only with a Fadenstack server set up for them.')">
+							class="fadenstack-app__kind"
+							aria-describedby="fadenstack-kind-help"
+							:label="t('fadenstack_agent', 'Kind of data')">
 							<NcRadioGroupButton value="standard" :label="t('fadenstack_agent', 'Normal')" />
 							<NcRadioGroupButton value="protected" :label="t('fadenstack_agent', 'Protected')" />
 						</NcRadioGroup>
 						<NcTextField v-if="name === 'mail'"
 							v-model="domains"
+							class="fadenstack-app__wide"
 							placeholder="example.org, example.com"
 							:label="t('fadenstack_agent', 'Your organisation\'s mail domains, separated by commas')"
 							:helper-text="t('fadenstack_agent', 'Mail the agent writes to anyone outside these domains starts with a line saying it was drafted with AI. The sender\'s own domain always counts as inside.')" />
@@ -256,9 +262,11 @@ async function saveProviders() {
 </template>
 
 <style>
-.fadenstack-settings { display: flex; flex-direction: column; gap: 16px; max-width: 680px; }
+.fadenstack-settings { display: flex; flex-direction: column; gap: 12px; max-width: 680px; }
 
-.fadenstack-settings__experimental { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.fadenstack-settings__hint { margin: 0; color: var(--color-text-maxcontrast); }
+
+.fadenstack-settings__experimental { display: flex; flex-direction: column; gap: 8px; }
 
 .fadenstack-settings__experimental .notecard { margin: 0; }
 
@@ -268,7 +276,7 @@ async function saveProviders() {
 
 .fadenstack-settings__status--error { color: var(--color-text-error, var(--color-error-text)); }
 
-.fadenstack-app { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-main-background); }
+.fadenstack-app { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-main-background); container-type: inline-size; }
 
 .fadenstack-app--on { border-color: var(--color-border-dark); }
 
@@ -286,5 +294,12 @@ async function saveProviders() {
 
 .fadenstack-app--on .fadenstack-app__state { background: var(--color-primary-element-light); color: var(--color-primary-element-light-text); }
 
-.fadenstack-app__details { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
+/* The collections and the kind of data side by side; the mail domains below them; one column in a narrow card. */
+.fadenstack-app__details { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: start; }
+
+.fadenstack-app__details > .fadenstack-app__wide { grid-column: 1 / -1; }
+
+@container (max-width: 520px) {
+	.fadenstack-app__details { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
