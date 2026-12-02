@@ -660,7 +660,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						this.#scope?.beginTool(invocation.tool.name)
 					}
 					await files.assertIdentity(invocation.context.signal)
-					if (this.#providerReads?.hasSources && fileCapability(invocation.tool.name)?.subsystem === 'files' && fileCapability(invocation.tool.name)?.risk !== 'read') {
+					// The same rule as before the card (readRuntime.filesWritable): on the product default, Normal content of
+					// other apps may go into the person's own files; a configured scope policy keeps Files writes apart.
+					if (this.#providerReads?.filesWritable === false && fileCapability(invocation.tool.name)?.subsystem === 'files' && fileCapability(invocation.tool.name)?.risk !== 'read') {
 						throw new Error('Writing from provider sources is not enabled in this development read slice.')
 					}
 					const result = fileCapability(invocation.tool.name)?.risk === 'read'

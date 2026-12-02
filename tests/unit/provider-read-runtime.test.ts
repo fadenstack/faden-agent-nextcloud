@@ -360,4 +360,41 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		expect(host.chat.turns.flatMap(turn => [...turn.parts]).some(part => part instanceof ApprovalPart)).toBe(false)
 		await host.dispose()
 	})
+
+	it('on the product default, writes into the person\'s own files after Normal provider content, through card and dispatch', async () => {
+		// gate-20261203-b8df65f p08: the card came and was allowed, then dispatch refused with the configured policy's rule.
+		const contract: PublishedTool[] = [...published, { name: 'nc_create_text_file', risk: 'destructive' }]
+		const productDefault: ScopePolicy = { ...policy, tools: [...policy.tools, 'nc_create_text_file'], destinations: [{ kind: 'user-files' }], destinationAudiences: ['private'], movements: [{ source: 'standard', destination: 'private' }], defaultPolicy: true }
+		const folder = { id: 'folder-context', parentId: 1, expires: 9999999999, file: { id: 9, name: 'Projects', path: '/Projects', etag: 'folder-r1', mime: 'httpd/unix-directory', size: 0, folder: true, permissions: 31, url: 'https://cloud.test/f/9' } }
+		const native = files()
+		vi.mocked(native.select).mockResolvedValue(folder)
+		vi.mocked(native.scopeResource).mockImplementation(async reference => ({ resourceId: reference, revision: 'r1', sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } }))
+		vi.mocked(native.propose).mockImplementation(async (contextId, args) => ({ id: 'proposal', contextId, ...args, target: '/Projects/notes.md', before: null }))
+		vi.mocked(native.commit).mockResolvedValue({ operation: 'create', file: { ...folder.file, id: 10, name: 'notes.md', path: '/Projects/notes.md', mime: 'text/markdown', folder: false } })
+		let round = 0
+		const gw = new FakeGateway({ agents: [{ slug: 'calendar-agent', version: 1, contract }], users: [{ email: 'alice', password: 'test' }], model: request => {
+			if (++round === 1) {
+				return { toolCalls: [{ id: 'list', name: 'nc_calendar_list', arguments: {} }] }
+			}
+			if (round === 2) {
+				expect(request.tools.some(tool => tool.name === 'nc_create_text_file')).toBe(true)
+				return { toolCalls: [{ id: 'write', name: 'nc_create_text_file', arguments: { filename: 'notes.md', content: 'From calendar', resource_id: 'nextcloud:files:9' } }] }
+			}
+			return { text: 'Saved.' }
+		} })
+		const host = new NextcloudAgent({ ...identity, scopePolicy: productDefault }, native, gw.fetch)
+		await host.signIn('alice', 'test')
+		host.offerSelection(await host.selection.select(9))
+		const sending = host.send('List calendars and write a note in this folder.')
+		let part: ApprovalPart | undefined
+		await vi.waitFor(() => {
+			part = host.chat.turns.flatMap(turn => [...turn.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
+			expect(part?.isPending).toBe(true)
+		})
+		await host.approve(part!)
+		await sending
+		expect(host.chat.turns[0].state).toBe('completed')
+		expect(native.commit).toHaveBeenCalledTimes(1)
+		await host.dispose()
+	})
 })
