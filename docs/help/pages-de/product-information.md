@@ -91,7 +91,7 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   senden Sie den Entwurf selbst in Mail. Eine gesendete E-Mail lässt sich nicht rückgängig machen, und der
   Agent erfährt nur, dass Ihr Mailserver sie angenommen hat, nicht, ob sie angekommen ist. Bearbeiten Sie den Entwurf selbst in Mail, kann Mail die verborgene Kennung des Nachweises entfernen; die Kopfzeile `X-AI-Generated` bleibt, außer Sie nehmen in Mail die Markierung als KI-generiert heraus.
 - **Talk:** Er liest die Mitglieder einer Unterhaltung (bis zu 100) und ihre letzten 50 Nachrichten,
-  ohne sie als gelesen zu markieren. Eine Nachricht, die er schreibt, hat höchstens 4.000 Zeichen, und er schreibt nur dort, wo Sie schreiben dürfen, und nur, wenn Ihr Administrator das Senden erlaubt und Sie **Für
+  ohne sie als gelesen zu markieren. Eine Nachricht, die er schreibt, hat höchstens 4.000 Zeichen, und er schreibt nur dort, wo Sie schreiben dürfen, nicht in öffentlichen oder auffindbaren Unterhaltungen, außer eine `scope_policy` erlaubt es, und nur, wenn Ihr Administrator das Senden erlaubt und Sie **Für
   mich senden (Vorschau)** eingeschaltet haben; sonst liest er in Talk nur.
 
 ## Bekannte Risiken {#known-risks}
@@ -107,12 +107,12 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   Änderung, die der Agent dort vorgenommen hat, kann er nicht rückgängig machen.
 - Ein Termin, den der Agent anlegt, wird wie Ihre eigenen gezeigt: Menschen, mit denen Ihr Kalender geteilt ist, sehen ihn vollständig.
 - Eine E-Mail, die der Agent sendet, geht in Ihrem Namen hinaus und lässt sich nicht zurückholen. Prüfen
-  Sie die Empfänger und den Text auf der Karte. Eine E-Mail mit einem Empfänger außerhalb der E-Mail-Domains Ihrer Organisation, oder noch ohne Empfänger, beginnt mit der Zeile „Diese Nachricht wurde im Auftrag von `<Ihr Name>` mit KI verfasst.“; innerhalb der Organisation trägt eine E-Mail nur die verborgene
+  Sie die Empfänger und den Text auf der Karte: Er kann enthalten, was der Agent im Chat gelesen hat, auch Dateiinhalte. Eine E-Mail mit einem Empfänger außerhalb der E-Mail-Domains Ihrer Organisation, oder noch ohne Empfänger, beginnt mit der Zeile „Diese Nachricht wurde im Auftrag von `<Ihr Name>` mit KI verfasst.“; innerhalb der Organisation trägt eine E-Mail nur die verborgene
   Kennzeichnung. Senden Sie einen gespeicherten Entwurf
   selbst, ist es Ihre E-Mail: Nehmen Sie die Zeile erst heraus, wenn Sie den Text gelesen haben und ihn als Ihren eigenen
   senden.
 - Eine Talk-Nachricht geht in Ihrem Namen an alle in der Unterhaltung, mit einer Benachrichtigung, und
-  beginnt mit der Zeile „Diese Nachricht wurde im Auftrag von `<Ihr Name>` mit KI verfasst.“ Der Agent kann sie nicht zurücknehmen.
+  beginnt mit der Zeile „Diese Nachricht wurde im Auftrag von `<Ihr Name>` mit KI verfasst.“ Der Agent kann sie nicht zurücknehmen. Wie eine E-Mail kann sie enthalten, was der Agent im Chat gelesen hat, auch Dateiinhalte.
 - Die experimentelle Einstellung (**Experimentell: Entwicklungsmodus**) ist nur zum Testen da, nie für den
   Produktivbetrieb. Sie entsperrt Tools für andere Nextcloud-Apps (etwa Deck und Tables) und für externe Workflow-Dienste (n8n, Windmill). Manche senden Mails und Nachrichten an andere Menschen oder
   rufen externe Systeme auf, und sie sind ungetestet. Ihr eigenes Cookie wird an die eigene Adresse von Nextcloud
@@ -176,6 +176,7 @@ laden.
 | `history_enabled` | Verlauf: Tools, um ein früheres Update einer Textdatei rückgängig zu machen, zu wiederholen oder zu prüfen, jeweils mit eigener Freigabe | aus |
 | `files_reads_enabled` | Ordnerübersicht und Freigaben: listet den Baum eines Ordners und mit wem eine Datei geteilt ist | aus |
 | `scope_policy` | Was der Agent erreichen darf und wie viel er in einem Durchgang tun darf | nur Ihre eigenen Dateien, private Ausgaben, 30 Aufrufe, 10 Änderungen und 256 KiB je Durchgang |
+| Mail und Talk, solange `scope_policy` nicht gesetzt ist | Ein Entwurf oder eine Talk-Nachricht darf enthalten, was der Agent im Chat gelesen hat, auch Dateiinhalte, wenn alles davon normale Daten sind; geschützte Daten und öffentliche oder auffindbare Talk-Unterhaltungen bleiben ausgeschlossen. Eine `scope_policy` ersetzt das durch ihre eigenen Regeln | gilt |
 | **Kalender**, unter **Weitere Nextcloud-Apps**: darf lesen; darf Änderungen vorschlagen (nur mit Lesen) | Lesen: Der Agent liest die Kalender, die der Administrator eingerichtet hat. Schreiben: Er legt dort Termine an, ändert und löscht sie, jeweils nach Freigabe durch die Person, nie mit Gästen | aus |
 | **Aufgaben**, unter **Weitere Nextcloud-Apps**: darf lesen; darf Änderungen vorschlagen (nur mit Lesen) | Lesen: die Aufgabenlisten, die der Administrator eingerichtet hat. Schreiben: Aufgaben anlegen, ändern und löschen, jeweils nach Freigabe durch die Person | aus |
 | **Kontakte**, unter **Weitere Nextcloud-Apps**: darf lesen; darf Änderungen vorschlagen (nur mit Lesen) | Lesen: die Adressbücher, die der Administrator eingerichtet hat. Schreiben: Kontakte anlegen, ändern und löschen, jeweils nach Freigabe durch die Person | aus |

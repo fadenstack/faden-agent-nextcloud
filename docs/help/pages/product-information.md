@@ -80,7 +80,7 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   attachments. A mail it writes has at most 64 KiB of text and 50 recipients. It sends only a saved draft, after you allow that one mail, and only if your administrator allows sending and you
   turned on **Send for me (preview)** in the panel's settings; otherwise you send the draft in Mail yourself. A sent mail cannot be undone, and the agent learns only that your mail server accepted it, not whether it arrived. If you edit the draft in Mail yourself, Mail may drop the hidden record id; the header `X-AI-Generated` stays unless you untick **Mark as AI generated** in Mail.
 - **Talk:** it reads a conversation's members (up to 100) and its last 50 messages, without marking them
-  as read. A message it posts has at most 4,000 characters, and it posts only where you may write, and only if your administrator allows sending and you turned on **Send for me
+  as read. A message it posts has at most 4,000 characters, and it posts only where you may write, not in public or listed conversations unless a `scope_policy` allows it, and only if your administrator allows sending and you turned on **Send for me
   (preview)**; otherwise it only reads in Talk.
 
 ## Known risks
@@ -95,9 +95,9 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   there.
 - An event the agent creates is shown like your own: people your calendar is shared with see it in full.
 - A mail the agent sends goes out in your name and cannot be called back. Check the recipients and the
-  text on the card. A mail with any recipient outside your organisation's mail domains, or with none yet, starts with the line "This message was drafted with AI on behalf of `<your name>`."; inside the organisation a mail carries only the hidden mark. If you send a saved draft yourself, it is your mail: take the
+  text on the card: it can carry what the agent read in the chat, file content included. A mail with any recipient outside your organisation's mail domains, or with none yet, starts with the line "This message was drafted with AI on behalf of `<your name>`."; inside the organisation a mail carries only the hidden mark. If you send a saved draft yourself, it is your mail: take the
   line out only once you have read the text and send it as your own.
-- A Talk message goes to everyone in the conversation in your name, with a notification, and starts with the line "This message was drafted with AI on behalf of `<your name>`." The agent cannot take it back.
+- A Talk message goes to everyone in the conversation in your name, with a notification, and starts with the line "This message was drafted with AI on behalf of `<your name>`." The agent cannot take it back. Like a mail, it can carry what the agent read in the chat, file content included.
 - The experimental setting (**Experimental: development mode**) is for testing only, never for production. It unlocks
   tools for other Nextcloud apps (such as Deck and Tables) and for outside workflow
   services (n8n, Windmill). Some of them send mail and messages to other people or call outside systems, and they are
@@ -155,6 +155,7 @@ Your Nextcloud administrator sets these in the Nextcloud administration, under "
 | `history_enabled` | History: tools to undo, redo or inspect an earlier update of a text file, each with its own approval | off |
 | `files_reads_enabled` | Folder overview and shares: lists a folder's tree and with whom a file is shared | off |
 | `scope_policy` | What the agent may reach and how much it may do in one turn | only your own Files, private outputs, 30 calls, 10 changes and 256 KiB per turn |
+| Mail and Talk while `scope_policy` is not set | A draft or a Talk message may carry what the agent read in the chat, file content included, if all of it is Normal data; protected data and public or listed Talk conversations stay refused. A `scope_policy` replaces this with its own rules | applies |
 | **Calendar**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the agent reads the calendars the administrator set up. Writing: it creates, changes and deletes events there, each after the person's approval, never with guests | off |
 | **Tasks**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the task lists the administrator set up. Writing: creating, changing and deleting tasks, each after the person's approval | off |
 | **Contacts**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the address books the administrator set up. Writing: creating, changing and deleting contacts, each after the person's approval | off |
