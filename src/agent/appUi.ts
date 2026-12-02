@@ -4,6 +4,19 @@
  * suggestion per thing the tools do (the panel shows six); the agent's own version decides what is shown, and
  * `contracts/nextcloud-agent.json` (the agent definition an administrator imports) carries the same words.
  */
+/**
+ * The app's name in the panel's texts ("Your data in this browser", "Remove my data"), per language: whose data a row is.
+ * Our product's name, untranslated except German's "für" (Compliance, 2 Dec 2026: clear and plain, GDPR Art. 12(1)). The
+ * app's own `name` stays "Nextcloud Files", the key its records in the browser are kept under (describeApp in createAgent).
+ */
+export const APP_DISPLAY_NAMES = {
+	en: 'Fadenstack Agent for Nextcloud',
+	de: 'Fadenstack Agent für Nextcloud',
+	fr: 'Fadenstack Agent for Nextcloud',
+	es: 'Fadenstack Agent for Nextcloud',
+	'zh-Hans': 'Fadenstack Agent for Nextcloud',
+} as const
+
 export const APP_UI = {
 	greeting: 'I work with your Nextcloud files. Ask me to find a document, check what it says, or write a note.',
 	suggestions: [

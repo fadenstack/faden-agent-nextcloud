@@ -825,7 +825,8 @@ describe('The SDK panel in Nextcloud', () => {
 		const { host } = fixture()
 		try {
 			await host.signIn('alice', 'test')
-			expect(host.chat.about.environment[0]).toBe(`Runs in the app "Nextcloud Files" ${APP_VERSION}`)
+			// The app as the panel names it (describeApp displayNames; the key stays "Nextcloud Files").
+			expect(host.chat.about.environment[0]).toBe(`Runs in the app "Fadenstack Agent for Nextcloud" ${APP_VERSION}`)
 		} finally { await host.dispose() }
 	})
 

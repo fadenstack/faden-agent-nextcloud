@@ -172,7 +172,8 @@ only with a Fadenstack server (governed mode). See
   for which the lock file names no licence (29 Nov 2026).
 - Our product's name no longer carries Nextcloud's mark, as Nextcloud's trademark
   guidelines ask: the recommended agent definition is named "Fadenstack Agent", the
-  Help names the app "Fadenstack Agent for Nextcloud", and the events, tasks and
+  Help, the panel's About and the lists in "Your data in this browser" name the app
+  "Fadenstack Agent for Nextcloud", and the events, tasks and
   contacts the agent creates carry `PRODID:-//Fadenstack//Fadenstack Agent//EN`
   (was `-//Fadenstack//Nextcloud Agent//EN`).
 

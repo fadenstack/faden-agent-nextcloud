@@ -11,7 +11,7 @@ import { nativeProvenanceSummary } from '../integrations/nextcloud/provenance.ts
 import type { ProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import { markStringsFor, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
 import { nextcloudLanguages } from './strings.ts'
-import { APP_UI } from './appUi.ts'
+import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS, filesFolderCreateTool, filesMutationTools, filesReadTools, validateCopyMoveArgs, validateFolderName, validateShareReadonlyArgs } from '../integrations/nextcloud/filesExtended.ts'
@@ -797,7 +797,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			})
 			// What the app brings, for the agent's Apps tab: its tools, the context it offers, and the greeting and
 			// suggestions an administrator can take in, so the empty chat starts with ready questions.
-			.describeApp({ name: 'Nextcloud Files', version: APP_VERSION, context: [{ id: 'nextcloud:selected', title: 'User-included file or folder', kind: 'document' }], ui: { greeting: APP_UI.greeting, suggestions: [...APP_UI.suggestions] } })
+			.describeApp({ name: 'Nextcloud Files', displayNames: { ...APP_DISPLAY_NAMES }, version: APP_VERSION, context: [{ id: 'nextcloud:selected', title: 'User-included file or folder', kind: 'document' }], ui: { greeting: APP_UI.greeting, suggestions: [...APP_UI.suggestions] } })
 			.build()
 		this.chat = new AgentChatViewModel(this.agent, this.approvals, {
 			// The browser's clipboard, link opener and file saving (SDK 0.3.0 asks the host for them); the
