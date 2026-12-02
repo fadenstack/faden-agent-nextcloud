@@ -37,7 +37,7 @@ Each release line gets security fixes, free of charge, for five years from its r
 
 | Version | Security fixes |
 | --- | --- |
-| 0.2 (preview, released December 2026) | Yes, until 8 December 2031 |
+| 0.2 (preview, released December 2026) | Yes, until at least 8 December 2027, which we may extend |
 | 0.1 (pilot builds, never released) | No |
 
 Fixes ship as new releases of the app. Keep the app current through Nextcloud's **Apps** page.

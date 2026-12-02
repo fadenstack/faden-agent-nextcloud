@@ -207,7 +207,7 @@ diese Person gespeichert.
 
 ## Sicherheitsupdates und Support {#security-updates-and-support}
 
-Der Nextcloud-Agent bekommt Sicherheitsupdates mindestens bis zum **8. Dezember 2031**. Wir gehen jeder gemeldeten
+Der Nextcloud-Agent bekommt Sicherheitsupdates mindestens bis zum **8. Dezember 2027**. Wir gehen jeder gemeldeten
 Sicherheitslücke nach, beheben sie ohne unangemessene Verzögerung und sagen Ihnen Bescheid, wenn eine Lücke aktiv
 ausgenutzt wird. Wir beheben Lücken nur in der neuesten Version; Ihr Nextcloud-Administrator aktualisiert die App. Halten
 Sie auch Nextcloud aktuell.
