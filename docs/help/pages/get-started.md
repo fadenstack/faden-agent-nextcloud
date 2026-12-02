@@ -45,7 +45,7 @@ The Nextcloud administrator does this once for everyone.
 5. In **Published agent identifier**, enter the agent that the Fadenstack administrator published for Nextcloud.
 6. Select **Save**. People reload Files to use the new settings.
 
-![The Fadenstack Agent form in Additional settings: Enable integration, Fadenstack server origin, Published agent identifier, Experimental: development mode (off) and Save](images/start/admin-settings.png)
+![The Fadenstack Agent section in Additional settings: the switch Enable integration, Fadenstack server origin, Published agent identifier, the switch Experimental: development mode (off) with its warning, and Save](images/start/admin-settings.png)
 
 ### Set up the agent on your server {#agent}
 
@@ -61,7 +61,7 @@ the browser.
 The agent works in Files. Under **Other Nextcloud apps** on the same settings page, the Nextcloud administrator can
 also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there is off until it is turned on.
 
-![Other Nextcloud apps in the administration settings: for Calendar, Tasks and Contacts the switches to read and to propose changes, the calendars or address books, and the kind of data](images/start/other-apps.png)
+![Other Nextcloud apps in the administration settings: a card each for Calendar, Tasks and Contacts with the switches to read and to propose changes, the calendars, task lists or address books, and Normal or Protected data](images/start/other-apps.png)
 
 - For each app: **The agent may read in …**, and separately **The agent may propose changes in …**. Each change still
   waits for the person's approval.
@@ -77,7 +77,7 @@ also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there i
   `config.php`. It must be an HTTPS address that the Nextcloud server itself can reach. Otherwise the agent cannot
   open these apps, and says so.
 
-![Other Nextcloud apps, second part: Mail and Talk, each with Allow sending and personal, and the organisation's mail domains](images/start/other-apps-sending.png)
+![Other Nextcloud apps, second part: the cards for Mail and Talk, each with Allow sending and personal, and in the Mail card the organisation's mail domains](images/start/other-apps-sending.png)
 
 ??? info "More about the administrator's settings"
     - Each person's access to Nextcloud always comes from their own Nextcloud session. The app stores no

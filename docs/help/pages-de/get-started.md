@@ -49,7 +49,7 @@ Der Nextcloud-Administrator tut das einmal für alle.
    Nextcloud veröffentlicht hat.
 6. Wählen Sie **Speichern**. Die Benutzer laden Dateien neu, um die neuen Einstellungen zu verwenden.
 
-![Das Formular Fadenstack Agent unter Zusätzliche Einstellungen: Integration aktivieren, Fadenstack-Serveradresse, Kennung des veröffentlichten Agenten, Experimentell: Entwicklungsmodus (aus) und Speichern](images/start/admin-settings.png)
+![Der Bereich Fadenstack Agent unter Zusätzliche Einstellungen: der Schalter Integration aktivieren, Fadenstack-Serveradresse, Kennung des veröffentlichten Agenten, der Schalter Experimentell: Entwicklungsmodus (aus) mit seiner Warnung, und Speichern](images/start/admin-settings.png)
 
 ### Den Agenten auf Ihrem Server einrichten {#agent}
 
@@ -66,7 +66,7 @@ Der Agent arbeitet in Dateien. Unter **Weitere Nextcloud-Apps** auf derselben Ei
 Nextcloud-Administrator ihn auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk arbeiten lassen. Alles dort ist aus,
 bis es eingeschaltet wird.
 
-![Weitere Nextcloud-Apps in den Verwaltungseinstellungen: für Kalender, Aufgaben und Kontakte die Schalter zum Lesen und zum Vorschlagen von Änderungen, die Kalender oder Adressbücher und die Art der Daten](images/start/other-apps.png)
+![Weitere Nextcloud-Apps in den Verwaltungseinstellungen: je eine Karte für Kalender, Aufgaben und Kontakte mit den Schaltern zum Lesen und zum Vorschlagen von Änderungen, den Kalendern, Aufgabenlisten oder Adressbüchern und normalen oder geschützten Daten](images/start/other-apps.png)
 
 - Für jede App: **Der Agent darf in … lesen** und getrennt davon **Der Agent darf Änderungen in … vorschlagen**. Jede
   Änderung wartet weiter auf die Zustimmung der Person.
@@ -83,7 +83,7 @@ bis es eingeschaltet wird.
   `overwrite.cli.url` in `config.php`. Sie muss eine HTTPS-Adresse sein, die der Nextcloud-Server selbst erreicht.
   Sonst kann der Agent diese Apps nicht öffnen und sagt das.
 
-![Weitere Nextcloud-Apps, zweiter Teil: E-Mail und Talk, jeweils mit Senden erlauben und personal, und die E-Mail-Domains der Organisation](images/start/other-apps-sending.png)
+![Weitere Nextcloud-Apps, zweiter Teil: die Karten für E-Mail und Talk, jeweils mit Senden erlauben und personal, und in der E-Mail-Karte die E-Mail-Domains der Organisation](images/start/other-apps-sending.png)
 
 ??? info "Mehr zu den Einstellungen des Administrators"
     - Der Zugriff jedes Benutzers auf Nextcloud kommt immer aus seiner eigenen Nextcloud-Sitzung. Die App speichert
