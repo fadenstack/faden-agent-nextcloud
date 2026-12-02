@@ -42,4 +42,4 @@ erklären die Teile, die er mit dem Server gemeinsam hat:
   [github.com/fadenstack/faden-agent-nextcloud](https://github.com/fadenstack/faden-agent-nextcloud).
 - **Ein Sicherheitsproblem**: Melden Sie es, wie die Support-Seite es beschreibt, nicht in einem öffentlichen Issue.
 
-Diese Version erhält Sicherheitsupdates bis zum 8. Dezember 2027.
+Diese Version erhält Sicherheitsupdates mindestens bis zum 8. Dezember 2027.

@@ -42,7 +42,7 @@ only with a Fadenstack server (governed mode). See
   every person's stored workflow-engine keys; the organisation's settings stay, so
   the app comes back paired. `occ app:remove --keep-data` keeps everything.
 - `SECURITY.md`: how to report a vulnerability. Version 0.2 gets security fixes
-  until 8 December 2027.
+  until at least 8 December 2027.
 - The release package carries `SECURITY.md` and `CHANGELOG.md`, and its
   third-party inventory names a licence for every component.
 - A release workflow: a tag builds the package and a GitHub release, and core's

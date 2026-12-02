@@ -40,4 +40,4 @@ parts it shares with the server:
   [github.com/fadenstack/faden-agent-nextcloud](https://github.com/fadenstack/faden-agent-nextcloud).
 - **A security problem**: report it as the support page says, not in a public issue.
 
-This version receives security fixes until 8 December 2027.
+This version receives security fixes until at least 8 December 2027.
