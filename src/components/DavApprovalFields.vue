@@ -28,7 +28,9 @@ function text(key: string, value: unknown): string {
 		const date = displayDavDate(result)
 		return date.text + (date.allDay ? ' · ' + t('fadenstack_agent', 'All day') : '')
 	}
-	return result
+	// The values are the entry's own content lines, escaped as RFC 5545 3.3.11 and RFC 6350 3.4 write text: shown as
+	// the text the person reads (a comma, not "\,").
+	return result.replace(/\\([\\,;nN])/g, (_, c: string) => c === 'n' || c === 'N' ? '\n' : c)
 }
 const fields = computed(() => {
 	const before = record(props.before); const after = props.deleted ? before : record(props.after)

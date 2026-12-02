@@ -535,6 +535,11 @@ export function patchVcard(raw: string, changes: Record<string, string | null>, 
 	return serializeDav(root)
 }
 
+/** DTSTAMP is a UTC time (RFC 5545 3.8.7.2): ICAL.Time.now() is a floating local time, written without the Z. */
+function utcNow(): ICAL.Time {
+	return ICAL.Time.fromJSDate(new Date(), true)
+}
+
 export function buildEventIcs(params: {
 	uid: string
 	summary: string
@@ -556,7 +561,7 @@ export function buildEventIcs(params: {
 
 	const vevent = new ICAL.Component('vevent')
 	vevent.addPropertyWithValue('uid', params.uid)
-	vevent.addPropertyWithValue('dtstamp', ICAL.Time.now())
+	vevent.addPropertyWithValue('dtstamp', utcNow())
 	vevent.addPropertyWithValue('summary', componentText(params.summary, 120))
 
 	const startTime = ICAL.Time.fromDateTimeString(params.startUtc)
@@ -599,7 +604,7 @@ export function buildTaskIcs(params: {
 
 	const vtodo = new ICAL.Component('vtodo')
 	vtodo.addPropertyWithValue('uid', params.uid)
-	vtodo.addPropertyWithValue('dtstamp', ICAL.Time.now())
+	vtodo.addPropertyWithValue('dtstamp', utcNow())
 	vtodo.addPropertyWithValue('summary', componentText(params.summary, 120))
 
 	const dueTime = ICAL.Time.fromData({
