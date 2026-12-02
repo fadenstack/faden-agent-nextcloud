@@ -176,6 +176,11 @@ async function saveProviders() {
 
 .fadenstack-settings label { display: block; margin: 14px 0; }
 
+/* A switch and its words on one line (Nextcloud's own styles put the checkbox on a line of its own). */
+.fadenstack-settings label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 8px; }
+
+.fadenstack-settings label > input[type=checkbox] { flex: none; margin: 0; }
+
 .fadenstack-settings input:not([type=checkbox]),
 .fadenstack-settings select { display: block; width: 100%; }
 
