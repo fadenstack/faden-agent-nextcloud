@@ -5,7 +5,13 @@ import { t } from '@nextcloud/l10n'
 import axios from '@nextcloud/axios'
 import { generateUrl } from '@nextcloud/router'
 import NcButton from '@nextcloud/vue/components/NcButton'
+import NcFormBox from '@nextcloud/vue/components/NcFormBox'
+import NcFormBoxSwitch from '@nextcloud/vue/components/NcFormBoxSwitch'
 import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcRadioGroup from '@nextcloud/vue/components/NcRadioGroup'
+import NcRadioGroupButton from '@nextcloud/vue/components/NcRadioGroupButton'
+import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
 import type { AppConfig } from '../integrations/nextcloud/types.ts'
 import { errorMessage } from '../integrations/nextcloud/files.ts'
 
@@ -23,17 +29,19 @@ interface ProviderSettings {
 	policyValid: boolean
 	organisationDomains: string[]
 }
+/** What a save answered: the text, and whether it worked (a refusal shows as an error). */
+interface Outcome { text: string, ok: boolean }
 
 const config = reactive(loadState<AppConfig>('fadenstack_agent', 'admin-config'))
-const message = ref('')
+const outcome = ref<Outcome>({ text: '', ok: true })
 const saving = ref(false)
 async function save() {
 	saving.value = true
 	try {
 		await axios.put(generateUrl('/apps/fadenstack_agent/config'), config)
-		message.value = t('fadenstack_agent', 'Saved. Reload Files to use the new configuration.')
+		outcome.value = { text: t('fadenstack_agent', 'Saved. Reload Files to use the new configuration.'), ok: true }
 	} catch (error) {
-		message.value = errorMessage(error)
+		outcome.value = { text: errorMessage(error), ok: false }
 	} finally {
 		saving.value = false
 	}
@@ -49,12 +57,21 @@ const apps = reactive(Object.fromEntries(Object.entries(initial.apps).map(([name
 }])))
 const policyValid = ref(initial.policyValid)
 const domains = ref(initial.organisationDomains.join(', '))
-const providerMessage = ref('')
+const providerOutcome = ref<Outcome>({ text: '', ok: true })
 const providerSaving = ref(false)
 
 const list = (value: string) => value.split(/[,\s]+/).map((item) => item.trim()).filter(Boolean)
 // The apps in which the agent can send for a person: "Allow sending" (needs "propose changes"), and the person's own setting.
 const SENDING = ['mail', 'talk']
+
+// Outlined 24 px Material icons (Apache-2.0), drawn in the text colour so they follow the theme.
+const ICONS: Record<string, string> = {
+	calendar: 'M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13z',
+	tasks: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-8.5-3L6 11.5l1.41-1.41 3.09 3.08 6.09-6.08L18 8.5z',
+	contacts: 'M12 5.9c1.16 0 2.1.94 2.1 2.1s-.94 2.1-2.1 2.1S9.9 9.16 9.9 8s.94-2.1 2.1-2.1m0 9c2.97 0 6.1 1.46 6.1 2.1v1.1H5.9V17c0-.64 3.13-2.1 6.1-2.1M12 4C9.79 4 8 5.79 8 8s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 9c-2.67 0-8 1.34-8 4v3h16v-3c0-2.66-5.33-4-8-4z',
+	mail: 'M22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6zm-2 0-8 5-8-5h16zm0 12H4V8l8 5 8-5v10z',
+	talk: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z',
+}
 
 function appName(name: string): string {
 	return ({
@@ -68,12 +85,36 @@ function appName(name: string): string {
 
 function collectionLabel(name: string): string {
 	return ({
-		calendar: t('fadenstack_agent', 'Calendars, by their name in each person\'s account (for example: personal)'),
-		tasks: t('fadenstack_agent', 'Task lists, by their name in each person\'s account (for example: personal, tasks)'),
-		contacts: t('fadenstack_agent', 'Address books, by their name in each person\'s account (for example: contacts)'),
-		mail: t('fadenstack_agent', 'Mail accounts: personal for each person\'s own accounts'),
-		talk: t('fadenstack_agent', 'Conversations: personal for the conversations each person takes part in'),
+		calendar: t('fadenstack_agent', 'Calendars'),
+		tasks: t('fadenstack_agent', 'Task lists'),
+		contacts: t('fadenstack_agent', 'Address books'),
+		mail: t('fadenstack_agent', 'Mail accounts'),
+		talk: t('fadenstack_agent', 'Conversations'),
 	} as Record<string, string>)[name] ?? ''
+}
+
+function collectionHelp(name: string): string {
+	if (name === 'mail') {
+		return t('fadenstack_agent', 'Enter personal for each person\'s own accounts.')
+	}
+	if (name === 'talk') {
+		return t('fadenstack_agent', 'Enter personal for the conversations each person takes part in.')
+	}
+	const example = ({ calendar: 'personal', tasks: 'personal, tasks', contacts: 'contacts' } as Record<string, string>)[name] ?? ''
+	return t('fadenstack_agent', 'Their names in each person\'s account, separated by commas, for example: {example}', { example })
+}
+
+/** What the agent may do in an app, as the card's header shows it. */
+function appState(name: string, app: { enabled: boolean, writesEnabled: boolean, sendEnabled: boolean }): string {
+	if (!app.enabled) {
+		return t('fadenstack_agent', 'Off')
+	}
+	if (!app.writesEnabled) {
+		return t('fadenstack_agent', 'Read only')
+	}
+	return SENDING.includes(name) && app.sendEnabled
+		? t('fadenstack_agent', 'Read, propose and send')
+		: t('fadenstack_agent', 'Read and propose')
 }
 
 async function saveProviders() {
@@ -98,9 +139,9 @@ async function saveProviders() {
 		}
 		domains.value = saved.organisationDomains.join(', ')
 		policyValid.value = saved.policyValid
-		providerMessage.value = t('fadenstack_agent', 'Saved. People see the change after they reload Files.')
+		providerOutcome.value = { text: t('fadenstack_agent', 'Saved. People see the change after they reload Files.'), ok: true }
 	} catch (error) {
-		providerMessage.value = errorMessage(error)
+		providerOutcome.value = { text: errorMessage(error), ok: false }
 	} finally {
 		providerSaving.value = false
 	}
@@ -108,83 +149,142 @@ async function saveProviders() {
 </script>
 
 <template>
-	<div>
-		<form class="fadenstack-settings" @submit.prevent="save">
-			<h2>Fadenstack Agent</h2>
-			<label>{{ t('fadenstack_agent', 'Enable integration') }}<input v-model="config.enabled" type="checkbox"></label>
-			<label>{{ t('fadenstack_agent', 'Fadenstack server origin') }}<input v-model="config.serverUrl"
-				type="url"
-				required
-				placeholder="https://ai.example.org"></label>
-			<label>{{ t('fadenstack_agent', 'Published agent identifier') }}<input v-model="config.agent" required pattern="[a-zA-Z0-9_-]{1,100}"></label>
-			<label><input v-model="config.development" type="checkbox" aria-describedby="fadenstack-development-warning">{{ t('fadenstack_agent', 'Experimental: development mode') }}</label>
-			<NcNoteCard id="fadenstack-development-warning"
-				type="warning"
-				:text="t('fadenstack_agent', 'Turns on the tools for the Nextcloud apps not listed under Other Nextcloud apps, and for workflow engines. They are untested, and some send content to other people. It also allows HTTP on localhost. Use it for testing only, never in production.')" />
-			<p>{{ t('fadenstack_agent', 'Configure the Nextcloud origin in Fadenstack CORS. Only the configured server origin is allowed by this app.') }}</p>
-			<NcButton type="submit" variant="primary" :disabled="saving">
-				{{ t('fadenstack_agent', 'Save') }}
-			</NcButton>
-			<p role="status">
-				{{ message }}
-			</p>
-		</form>
-
-		<form class="fadenstack-settings" @submit.prevent="saveProviders">
-			<h3>{{ t('fadenstack_agent', 'Other Nextcloud apps') }}</h3>
-			<p>{{ t('fadenstack_agent', 'The agent works in Files. Here you can also let it work in these apps. Everything is off until you turn it on. Every change the agent proposes waits for the person\'s approval.') }}</p>
-			<NcNoteCard v-if="!policyValid"
-				type="error"
-				:text="t('fadenstack_agent', 'The saved app settings cannot be read. Saving here replaces the settings of the apps listed below.')" />
-			<fieldset v-for="(app, name) in apps" :key="name" class="fadenstack-settings-app">
-				<legend>{{ appName(name) }}</legend>
-				<label><input v-model="app.enabled" type="checkbox">{{ t('fadenstack_agent', 'The agent may read in {app}', { app: appName(name) }) }}</label>
-				<label><input v-model="app.writesEnabled" type="checkbox" :disabled="!app.enabled">{{ t('fadenstack_agent', 'The agent may propose changes in {app}', { app: appName(name) }) }}</label>
-				<template v-if="SENDING.includes(name)">
-					<label><input v-model="app.sendEnabled"
-						type="checkbox"
-						:disabled="!app.enabled || !app.writesEnabled"
-						:aria-describedby="`fadenstack-sending-help-${name}`">{{ t('fadenstack_agent', 'Allow sending') }}</label>
-					<p :id="`fadenstack-sending-help-${name}`">
-						{{ t('fadenstack_agent', 'The agent may send a mail or post a Talk message for people who turn on Send for me in their panel. Each message still waits for their Allow.') }}
+	<div class="fadenstack-admin">
+		<NcSettingsSection name="Fadenstack Agent"
+			:description="t('fadenstack_agent', 'Connects Nextcloud to an agent published on your Fadenstack server.')">
+			<form class="fadenstack-settings" @submit.prevent="save">
+				<NcFormBox>
+					<NcFormBoxSwitch v-model="config.enabled" :label="t('fadenstack_agent', 'Enable integration')" />
+				</NcFormBox>
+				<NcTextField v-model="config.serverUrl"
+					type="url"
+					required
+					placeholder="https://ai.example.org"
+					:label="t('fadenstack_agent', 'Fadenstack server origin')"
+					:helper-text="t('fadenstack_agent', 'Configure the Nextcloud origin in Fadenstack CORS. Only the configured server origin is allowed by this app.')" />
+				<NcTextField v-model="config.agent"
+					required
+					pattern="[a-zA-Z0-9_\-]{1,100}"
+					:label="t('fadenstack_agent', 'Published agent identifier')"
+					:helper-text="t('fadenstack_agent', 'As published on your Fadenstack server, for example nextcloud-agent.')" />
+				<div class="fadenstack-settings__experimental">
+					<NcFormBox>
+						<NcFormBoxSwitch v-model="config.development" :label="t('fadenstack_agent', 'Experimental: development mode')">
+							<template #description>
+								<!-- The warning below, for screen readers on the switch itself. -->
+								<span class="hidden-visually">{{ t('fadenstack_agent', 'Turns on the tools for the Nextcloud apps not listed under Other Nextcloud apps, and for workflow engines. They are untested, and some send content to other people. It also allows HTTP on localhost. Use it for testing only, never in production.') }}</span>
+							</template>
+						</NcFormBoxSwitch>
+					</NcFormBox>
+					<NcNoteCard type="warning"
+						aria-hidden="true"
+						:text="t('fadenstack_agent', 'Turns on the tools for the Nextcloud apps not listed under Other Nextcloud apps, and for workflow engines. They are untested, and some send content to other people. It also allows HTTP on localhost. Use it for testing only, never in production.')" />
+				</div>
+				<div class="fadenstack-settings__actions">
+					<NcButton type="submit" variant="primary" :disabled="saving">
+						{{ t('fadenstack_agent', 'Save') }}
+					</NcButton>
+					<p role="status" class="fadenstack-settings__status" :class="{ 'fadenstack-settings__status--error': !outcome.ok }">
+						{{ outcome.text }}
 					</p>
-				</template>
-				<label>{{ collectionLabel(name) }}<input v-model="app.collections" :required="app.enabled" :disabled="!app.enabled"></label>
-				<label>{{ t('fadenstack_agent', 'Kind of data') }}
-					<select v-model="app.sourceClass" :disabled="!app.enabled">
-						<option value="standard">{{ t('fadenstack_agent', 'Normal') }}</option>
-						<option value="protected">{{ t('fadenstack_agent', 'Protected (special categories; only with a Fadenstack server set up for them)') }}</option>
-					</select>
-				</label>
-			</fieldset>
-			<label>{{ t('fadenstack_agent', 'Your organisation\'s mail domains, separated by commas') }}<input v-model="domains" placeholder="example.org, example.com" aria-describedby="fadenstack-domains-help"></label>
-			<p id="fadenstack-domains-help">
-				{{ t('fadenstack_agent', 'Mail the agent writes to anyone outside these domains starts with a line saying it was drafted with AI. The sender\'s own domain always counts as inside.') }}
-			</p>
-			<NcButton type="submit" variant="primary" :disabled="providerSaving">
-				{{ t('fadenstack_agent', 'Save') }}
-			</NcButton>
-			<p role="status">
-				{{ providerMessage }}
-			</p>
-		</form>
+				</div>
+			</form>
+		</NcSettingsSection>
+
+		<NcSettingsSection :name="t('fadenstack_agent', 'Other Nextcloud apps')"
+			:description="t('fadenstack_agent', 'The agent works in Files. Here you can also let it work in these apps. Everything is off until you turn it on. Every change the agent proposes waits for the person\'s approval.')">
+			<form class="fadenstack-settings fadenstack-settings--apps" @submit.prevent="saveProviders">
+				<NcNoteCard v-if="!policyValid"
+					type="error"
+					:text="t('fadenstack_agent', 'The saved app settings cannot be read. Saving here replaces the settings of the apps listed below.')" />
+				<section v-for="(app, name) in apps"
+					:key="name"
+					class="fadenstack-app"
+					:class="{ 'fadenstack-app--on': app.enabled }"
+					:aria-labelledby="`fadenstack-app-${name}`">
+					<header class="fadenstack-app__header">
+						<span class="fadenstack-app__icon" aria-hidden="true">
+							<svg viewBox="0 0 24 24" width="20" height="20"><path :d="ICONS[name]" /></svg>
+						</span>
+						<h3 :id="`fadenstack-app-${name}`" class="fadenstack-app__name">
+							{{ appName(name) }}
+						</h3>
+						<span class="fadenstack-app__state">{{ appState(name, app) }}</span>
+					</header>
+					<NcFormBox>
+						<NcFormBoxSwitch v-model="app.enabled" :label="t('fadenstack_agent', 'The agent may read in {app}', { app: appName(name) })" />
+						<NcFormBoxSwitch :model-value="app.enabled && app.writesEnabled"
+							:disabled="!app.enabled"
+							:label="t('fadenstack_agent', 'The agent may propose changes in {app}', { app: appName(name) })"
+							@update:model-value="app.writesEnabled = $event" />
+						<NcFormBoxSwitch v-if="SENDING.includes(name)"
+							:model-value="app.enabled && app.writesEnabled && app.sendEnabled"
+							:disabled="!app.enabled || !app.writesEnabled"
+							:label="t('fadenstack_agent', 'Allow sending')"
+							:description="t('fadenstack_agent', 'The agent may send a mail or post a Talk message for people who turn on Send for me in their panel. Each message still waits for their Allow.')"
+							@update:model-value="app.sendEnabled = $event" />
+					</NcFormBox>
+					<div v-if="app.enabled" class="fadenstack-app__details">
+						<NcTextField v-model="app.collections"
+							required
+							:label="collectionLabel(name)"
+							:helper-text="collectionHelp(name)" />
+						<NcRadioGroup v-model="app.sourceClass"
+							:label="t('fadenstack_agent', 'Kind of data')"
+							:description="t('fadenstack_agent', 'Protected is for special categories of personal data, and only with a Fadenstack server set up for them.')">
+							<NcRadioGroupButton value="standard" :label="t('fadenstack_agent', 'Normal')" />
+							<NcRadioGroupButton value="protected" :label="t('fadenstack_agent', 'Protected')" />
+						</NcRadioGroup>
+						<NcTextField v-if="name === 'mail'"
+							v-model="domains"
+							placeholder="example.org, example.com"
+							:label="t('fadenstack_agent', 'Your organisation\'s mail domains, separated by commas')"
+							:helper-text="t('fadenstack_agent', 'Mail the agent writes to anyone outside these domains starts with a line saying it was drafted with AI. The sender\'s own domain always counts as inside.')" />
+					</div>
+				</section>
+				<div class="fadenstack-settings__actions">
+					<NcButton type="submit" variant="primary" :disabled="providerSaving">
+						{{ t('fadenstack_agent', 'Save') }}
+					</NcButton>
+					<p role="status" class="fadenstack-settings__status" :class="{ 'fadenstack-settings__status--error': !providerOutcome.ok }">
+						{{ providerOutcome.text }}
+					</p>
+				</div>
+			</form>
+		</NcSettingsSection>
 	</div>
 </template>
 
 <style>
-.fadenstack-settings { margin: 30px; max-width: 650px; }
+.fadenstack-settings { display: flex; flex-direction: column; gap: 16px; max-width: 680px; }
 
-.fadenstack-settings label { display: block; margin: 14px 0; }
+.fadenstack-settings__experimental { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 
-/* A switch and its words on one line (Nextcloud's own styles put the checkbox on a line of its own). */
-.fadenstack-settings label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 8px; }
+.fadenstack-settings__experimental .notecard { margin: 0; }
 
-.fadenstack-settings label > input[type=checkbox] { flex: none; margin: 0; }
+.fadenstack-settings__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 4px; }
 
-.fadenstack-settings input:not([type=checkbox]),
-.fadenstack-settings select { display: block; width: 100%; }
+.fadenstack-settings__status { margin: 0; color: var(--color-text-maxcontrast); }
 
-.fadenstack-settings-app { margin: 18px 0; padding: 4px 16px; border: 1px solid var(--color-border); border-radius: 12px; }
+.fadenstack-settings__status--error { color: var(--color-text-error, var(--color-error-text)); }
 
-.fadenstack-settings-app legend { padding: 0 6px; font-weight: bold; }
+.fadenstack-app { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-main-background); }
+
+.fadenstack-app--on { border-color: var(--color-border-dark); }
+
+.fadenstack-app__header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+
+.fadenstack-app__icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 12px; background: var(--color-background-dark); color: var(--color-text-maxcontrast); }
+
+.fadenstack-app--on .fadenstack-app__icon { background: var(--color-primary-element-light); color: var(--color-primary-element-light-text); }
+
+.fadenstack-app__icon svg { fill: currentcolor; }
+
+.fadenstack-app__name { flex: 1; margin: 0; font-size: 1.1em; font-weight: 600; }
+
+.fadenstack-app__state { padding: 2px 10px; border-radius: var(--border-radius-pill, 100px); background: var(--color-background-dark); color: var(--color-text-maxcontrast); font-size: 0.9em; }
+
+.fadenstack-app--on .fadenstack-app__state { background: var(--color-primary-element-light); color: var(--color-primary-element-light-text); }
+
+.fadenstack-app__details { display: flex; flex-direction: column; gap: 16px; padding-top: 4px; }
 </style>

@@ -77,6 +77,10 @@ only with a Fadenstack server (governed mode). See
 
 ### Changed
 
+- The admin settings page uses Nextcloud's own settings sections, switches and fields. Each app under Other
+  Nextcloud apps has its own card, which shows what the agent may do there (Off, Read only, Read and propose,
+  Read, propose and send). An app's collections and kind of data show once reading is on, and the organisation's
+  mail domains sit in the Mail card. The settings and what they save are unchanged.
 - Dates in the panel (the record of tool calls, "Your data in this browser", the file cards) follow the
   Nextcloud user's Locale setting, the regional format. The panel's texts and the AI marks still follow the
   language.
