@@ -99,7 +99,7 @@ needs **Allow**.
 It also lists the agent's changes in Calendar, Tasks, Contacts, Mail and Talk. Those have no Undo: change them back
 in the app itself.
 
-![Agent actions: an event the agent created in Calendar, recorded as audit only, with Inspect outcome](images/apps/agent-actions.png)
+![Agent actions: an event in Calendar, a message in Talk and a draft in Mail, each recorded as audit only, with Inspect outcome](images/apps/agent-actions.png)
 
 ??? info "More about Undo"
     - Undo works for up to 7 days after the change, and only while nobody has edited the file since.

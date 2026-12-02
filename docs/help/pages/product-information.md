@@ -13,6 +13,19 @@ person at a time. This version is a preview. It works with your organisation's F
 administrator connects; it has no "own AI" mode, and Fadenstack runs no server for you. The app is free software under
 the AGPL.
 
+If your Nextcloud administrator turns them on, it also works in these apps, each with reading and writing
+set separately:
+- **Calendar:** it reads your events and, after you allow each change, creates, changes or deletes
+  one. It invites no one.
+- **Tasks:** it reads your task lists and, after you allow each change, creates, changes or deletes a
+  task.
+- **Contacts:** it finds and reads contacts and, after you allow each change, creates, changes or
+  deletes one.
+- **Mail:** it reads your mail and, after you allow it, saves a draft; where your administrator allows sending and
+  you turn on "Send for me", it can also send a draft in your name.
+- **Talk:** it reads a conversation; where your administrator allows sending and you turn on "Send for me", it can
+  also post a message there in your name, after you allow it.
+
 **You stay in charge.** The agent works on your instruction and asks before it changes things. AI makes mistakes: it can
 misread a document, follow misleading content or write something wrong. Check what it writes and does before you rely on
 it, above all before anything is sent, published, deleted or paid. Do not let it make important legal, medical,
@@ -40,10 +53,9 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 ## Limits
 
 - It works on your files and files shared with you, with your Nextcloud permissions: it cannot open what you
-  cannot. In the standard setup it
-  writes only into your own files and shares nothing with anyone. What it can read and how large: see
+  cannot. In Files, in the standard setup, it writes only into your own files and shares nothing with anyone. What it can read and how large: see
   [What it can do](what-it-can-do.md).
-- It writes only text files (`.txt` and `.md`). Every change asks first, with the whole text on the card, whatever the
+- In Files it writes only text files (`.txt` and `.md`). Every change asks first, with the whole text on the card, whatever the
   tool mode (**Tool mode**) says: see [Ask and approve](ask-and-approve.md).
 - A new file goes into a folder you included, or into the folder of the file you included, beside the files there and
   never over one; the card shows its full path. Any other folder is refused.
@@ -58,6 +70,18 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   that needs no mark (a translation, a correction, a short label) is saved without one; the chat says so only if you
   switched on **Tell me when an answer carries no AI mark**, with the line **No new AI mark was required by the agent's
   marking policy.** Whether a mark survives a paste depends on the program: see [AI marks](ai-marks.md).
+- In the other apps it reaches only what your administrator set up for each app, with your Nextcloud permissions.
+- **Calendar:** it reads events from 7 days back to 60 days ahead, or a range of up to 400 days on request, at most 50 at a time. Events that are not public are left out (the agent learns only how many) unless your administrator set the agent up for protected data. It creates only one-off events without guests, changes only an event's title, description and place, and changes or deletes no event with guests or repeats. A description it wrote carries an AI mark; a title, a date or a small correction does not.
+- **Tasks:** it reads the open tasks of a list (completed ones on request), at most 50 at a time. It creates only one-off tasks with a due day, and changes a task's title, description, due day, priority and whether it is done. A description it wrote carries an AI mark; a title or a date does not.
+- **Contacts:** it finds up to 20 contacts for a search of up to 80 characters, or reads up to 50
+  contacts of an address book. It writes a contact's name, e-mail address, phone number, note and categories, and takes no photo from a web address. A note it wrote carries an AI mark; names, numbers and addresses do not.
+- A calendar or contacts program that syncs with Nextcloud, such as one on a phone, may drop the AI mark of an entry it changes, for example when you edit the entry there.
+- **Mail:** it reads the latest 20 mails of a mailbox, or one whole mail, never the content of
+  attachments. A mail it writes has at most 64 KiB of text and 50 recipients. It sends only a saved draft, after you allow that one mail, and only if your administrator allows sending and you
+  turned on **Send for me (preview)** in the panel's settings; otherwise you send the draft in Mail yourself. A sent mail cannot be undone, and the agent learns only that your mail server accepted it, not whether it arrived. If you edit the draft in Mail yourself, Mail may drop the hidden record id; the header `X-AI-Generated` stays unless you untick **Mark as AI generated** in Mail.
+- **Talk:** it reads a conversation's members (up to 100) and its last 50 messages, without marking them
+  as read. A message it posts has at most 4,000 characters, and it posts only where you may write, and only if your administrator allows sending and you turned on **Send for me
+  (preview)**; otherwise it only reads in Talk.
 
 ## Known risks
 
@@ -66,8 +90,16 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 - What the agent reads goes to your organisation's server and on to the model. See [Your data](your-data.md).
 - For undo and as evidence, Nextcloud keeps the text of each file before and after every change you approve, encrypted,
   for up to 7 days.
+- In the other apps, what the agent reads often holds other people's data, for example the people named in
+  an entry or a message. It goes to your organisation's server and the model. The agent cannot undo a change it made
+  there.
+- An event the agent creates is shown like your own: people your calendar is shared with see it in full.
+- A mail the agent sends goes out in your name and cannot be called back. Check the recipients and the
+  text on the card. A mail with any recipient outside your organisation's mail domains, or with none yet, starts with the line "This message was drafted with AI on behalf of `<your name>`."; inside the organisation a mail carries only the hidden mark. If you send a saved draft yourself, it is your mail: take the
+  line out only once you have read the text and send it as your own.
+- A Talk message goes to everyone in the conversation in your name, with a notification, and starts with the line "This message was drafted with AI on behalf of `<your name>`." The agent cannot take it back.
 - The experimental setting (**Experimental: development mode**) is for testing only, never for production. It unlocks
-  tools for other Nextcloud apps (Mail, Talk, Calendar, Contacts, Deck, Tables and others) and for outside workflow
+  tools for other Nextcloud apps (such as Deck and Tables) and for outside workflow
   services (n8n, Windmill). Some of them send mail and messages to other people or call outside systems, and they are
   untested. Your own cookie is passed on to Nextcloud's own address, and your key for an outside service goes to that
   service. An administrator can also switch the AI marks on files off then: the agent writes files without a mark, and
@@ -89,6 +121,8 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   cannot be switched off either.
 - A hash of each file the agent writes, and of each answer you copy, goes to the server so that it can sign the AI mark.
   Never the text.
+- A hash of each entry or message the agent marks in another app goes to the server so that it can sign
+  the record. Never the text.
 - **In Nextcloud,** for each change you approve, a journal keeps the file's text before and after, encrypted, for
   7 days, and the record of the change without the text for 30 more days. A change whose result is unclear is kept until
   it is inspected. This happens whether or not History is on. Nextcloud's own log holds no content.
@@ -97,6 +131,10 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   given. It keeps at most 500 entries; entries older than 7 days are deleted the next time the agent writes to it.
   **Your data in this browser** in the panel's settings exports and removes them. **Report a problem** copies the
   log's last 50 entries, with tool names replaced, only when you select **Copy details**; the app sends nothing.
+- **In Nextcloud,** for each change you approve in another app, the journal keeps the content concerned,
+  with any recipients, encrypted, for 7 days, and the record without it for 30 more days. It is a record only, kept as evidence and to check a change whose result is unclear: the agent cannot undo these changes.
+- **In Nextcloud,** if you turn on **Send for me (preview)**, your user settings keep that it is on, when you
+  turned it on and which version of its text you saw. Turning it off, or deleting your account, deletes that.
 - **What erases the journal:** deleting your Nextcloud account erases your rows at once (if that fails, they expire as
   above); disabling or removing the app erases the whole journal, all open approvals and the keys people stored for
   outside workflow services, unless the administrator removes the app with `occ app:remove --keep-data`. Files the agent
@@ -117,7 +155,15 @@ Your Nextcloud administrator sets these in the Nextcloud administration, under "
 | `history_enabled` | History: tools to undo, redo or inspect an earlier update of a text file, each with its own approval | off |
 | `files_reads_enabled` | Folder overview and shares: lists a folder's tree and with whom a file is shared | off |
 | `scope_policy` | What the agent may reach and how much it may do in one turn | only your own Files, private outputs, 30 calls, 10 changes and 256 KiB per turn |
-| **Experimental: development mode** | Testing only. Unlocks tools for other apps and outside workflow services, each with its own app value, and lets an administrator switch the AI marks off (`file_provenance_enabled` set to `0`); also allows HTTP on localhost | off |
+| **Calendar**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the agent reads the calendars the administrator set up. Writing: it creates, changes and deletes events there, each after the person's approval, never with guests | off |
+| **Tasks**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the task lists the administrator set up. Writing: creating, changing and deleting tasks, each after the person's approval | off |
+| **Contacts**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the address books the administrator set up. Writing: creating, changing and deleting contacts, each after the person's approval | off |
+| **Mail**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the mail accounts the administrator set up. Writing: saving drafts, each after the person's approval; sending only with **Allow sending**; a visible line for recipients outside the organisation's mail domains, or when there are none yet | off |
+| **Talk**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the conversations the administrator set up. Writing: posting a message in the person's name, only with **Allow sending**, each after their approval, always with the line that it was drafted with AI on the person's behalf | off |
+| **Your organisation's mail domains** | Mail the agent writes to anyone outside these domains, or to no one yet, starts with a line saying it was drafted with AI. The sender's own domain always counts as inside | none |
+| **Allow sending** (Mail, Talk) | The agent may send a mail or post a Talk message for people who turn on **Send for me (preview)** in their panel. Each message still waits for their Allow | off |
+| **Kind of data**, for each app | **Protected** is for special categories of personal data, such as health data; the agent then works only with a Fadenstack server set up for them. Whether processing them is lawful (Art. 9 GDPR) is for your organisation to check | Normal |
+| **Experimental: development mode** | Testing only. Turns on the tools for the Nextcloud apps not listed under **Other Nextcloud apps** and for outside workflow services, each with its own app value, and lets an administrator switch the AI marks off (`file_provenance_enabled` set to `0`); also allows HTTP on localhost | off |
 
 The administrator cannot switch off the reports to the server, the server's check before each tool runs, or, in
 production, the AI marks. How long the journal is kept is fixed. There is no policy file as in the other agents.
@@ -128,6 +174,11 @@ The reports on tool runs and approvals that the server receives per person, and 
 what a person had the agent do and when. Because they can be used to monitor behaviour or performance, introducing
 the agent can need the works council's agreement (§ 87(1) no. 6 BetrVG), and using them needs a legal basis (§ 26
 BDSG). The reports cannot be switched off, and how long the journal is kept is fixed.
+
+In the other apps the journal also holds, for 7 days, what the agent wrote or sent for the person, with its
+recipients.
+
+Whether, and since when, a person turned on **Send for me (preview)** is also kept for that person.
 
 ## Security updates and support
 

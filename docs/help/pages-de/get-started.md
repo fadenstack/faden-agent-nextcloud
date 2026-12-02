@@ -66,7 +66,7 @@ Der Agent arbeitet in Dateien. Unter **Weitere Nextcloud-Apps** auf derselben Ei
 Nextcloud-Administrator ihn auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk arbeiten lassen. Alles dort ist aus,
 bis es eingeschaltet wird.
 
-![Weitere Nextcloud-Apps: für Kalender, Aufgaben, Kontakte, E-Mail und Talk die Schalter zum Lesen und zum Vorschlagen von Änderungen, Senden erlauben für E-Mail und Talk, die Sammlungen, die Art der Daten und die E-Mail-Domains der Organisation](images/start/other-apps.png)
+![Weitere Nextcloud-Apps in den Verwaltungseinstellungen: für Kalender, Aufgaben und Kontakte die Schalter zum Lesen und zum Vorschlagen von Änderungen, die Kalender oder Adressbücher und die Art der Daten](images/start/other-apps.png)
 
 - Für jede App: **Der Agent darf in … lesen** und getrennt davon **Der Agent darf Änderungen in … vorschlagen**. Jede
   Änderung wartet weiter auf die Zustimmung der Person.
@@ -82,6 +82,8 @@ bis es eingeschaltet wird.
 - **Voraussetzung:** Diese Apps arbeiten über die eigenen Schnittstellen von Nextcloud unter seiner eigenen Adresse,
   `overwrite.cli.url` in `config.php`. Sie muss eine HTTPS-Adresse sein, die der Nextcloud-Server selbst erreicht.
   Sonst kann der Agent diese Apps nicht öffnen und sagt das.
+
+![Weitere Nextcloud-Apps, zweiter Teil: E-Mail und Talk, jeweils mit Senden erlauben und personal, und die E-Mail-Domains der Organisation](images/start/other-apps-sending.png)
 
 ??? info "Mehr zu den Einstellungen des Administrators"
     - Der Zugriff jedes Benutzers auf Nextcloud kommt immer aus seiner eigenen Nextcloud-Sitzung. Die App speichert

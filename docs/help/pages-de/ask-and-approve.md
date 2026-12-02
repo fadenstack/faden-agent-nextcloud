@@ -111,7 +111,7 @@ Kopfzeile auf, was der Agent geändert hat, und bietet bei der Aktualisierung ei
 Sie listet auch die Änderungen des Agenten in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Diese lassen sich nicht
 rückgängig machen: Ändern Sie sie in der App selbst zurück.
 
-![Aktionen des Agenten: ein Termin, den der Agent im Kalender angelegt hat, nur protokolliert, mit Ergebnis prüfen](images/apps/agent-actions.png)
+![Aktionen des Agenten: ein Termin im Kalender, eine Nachricht in Talk und ein Entwurf in E-Mail, jeweils nur protokolliert, mit Ergebnis prüfen](images/apps/agent-actions.png)
 
 ??? info "Mehr zum Rückgängigmachen"
     - Rückgängigmachen klappt bis zu 7 Tage nach der Änderung und nur, solange niemand die Datei seither bearbeitet

@@ -41,20 +41,22 @@ nur in Ihren eigenen.
 | Eine Aufgabe anlegen, ändern, erledigen oder löschen | **Ja, jedes Mal** |
 | Ihre Adressbücher auflisten und Kontakte lesen oder finden | Nein |
 | Einen Kontakt anlegen, ändern oder löschen | **Ja, jedes Mal** |
-| E-Mails in Ihren eigenen Konten lesen, ohne sie als gelesen zu markieren | Nein |
+| E-Mails in Ihren eigenen Konten lesen | Nein |
 | Einen Entwurf speichern | **Ja, jedes Mal** |
 | Einen Entwurf senden | **Ja, jedes Mal**, und nur, solange **Für mich senden** an ist |
-| Eine Talk-Unterhaltung lesen, an der Sie teilnehmen | Nein |
+| Eine Talk-Unterhaltung lesen, an der Sie teilnehmen, ohne sie als gelesen zu markieren | Nein |
 | Eine Nachricht in einer Talk-Unterhaltung posten | **Ja, jedes Mal**, und nur, solange **Für mich senden** an ist |
 
 ![Die Karte für einen neuen Termin: Titel Supplier call, Beginn und Ende in UTC, die Beschreibung, die der Agent geschrieben hat, Zulassen und Ablehnen](images/apps/calendar-card.png)
 
 ### Für mich senden (Vorschau) {#send-for-me}
 
-Der Agent sendet eine E-Mail oder postet eine Talk-Nachricht für Sie nur, wenn Ihr Administrator das Senden erlaubt und
-Sie in den Einstellungen des Bereichs **Für mich senden (Vorschau)** einschalten. Jede Nachricht zeigt trotzdem ihre
-eigene Karte mit den Empfängern und wartet auf **Zulassen**. Eine gesendete Nachricht lässt sich nicht zurückholen.
-Ohne Für mich senden speichert der Agent eine E-Mail als Entwurf, den Sie selbst senden, und postet nicht in Talk.
+Der Agent sendet eine E-Mail oder postet eine Talk-Nachricht in Ihrem Namen nur, wenn Ihr Administrator das Senden
+erlaubt und Sie in den Einstellungen des Bereichs **Für mich senden (Vorschau)** einschalten. Jede Nachricht zeigt
+trotzdem ihre eigene Karte mit den Empfängern und wartet auf **Zulassen**. Dies ist eine Vorschau und kann Fehler
+machen: Lesen Sie jede Nachricht, bevor Sie sie zulassen. Eine gesendete Nachricht lässt sich nicht zurückholen. Sie
+können Für mich senden jederzeit ausschalten. Ohne Für mich senden speichert der Agent eine E-Mail als Entwurf, den Sie
+selbst senden, und postet nicht in Talk.
 
 ![Das Fenster Für mich senden (Vorschau): der Schalter und was er bedeutet](images/apps/send-for-me.png)
 
@@ -76,7 +78,10 @@ Ohne Für mich senden speichert der Agent eine E-Mail als Entwurf, den Sie selbs
 ### Grenzen in weiteren Apps {#other-apps-limits}
 
 - **Höchstens 50 Einträge je Antwort.** Gibt es mehr, sagt die Antwort das; fragen Sie nach einem kürzeren Zeitraum.
-- **Private und vertrauliche Einträge** werden nicht gezeigt. Die Antwort zählt sie.
+- **Private und vertrauliche Einträge** werden nicht gezeigt, außer Ihr Administrator hat den Agenten für geschützte
+  Daten eingerichtet. Die Antwort zählt die ausgelassenen.
+- **Kalender- und Kontaktprogramme**, die mit Nextcloud synchronisieren, etwa auf einem Telefon, können die
+  KI-Kennzeichnung eines Eintrags entfernen, den sie ändern, zum Beispiel wenn Sie ihn dort bearbeiten.
 - **Aktionen des Agenten** listet die Änderungen des Agenten in diesen Apps. Sie lassen sich dort nicht rückgängig
   machen: Ändern Sie sie in der App selbst zurück.
 

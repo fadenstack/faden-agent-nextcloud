@@ -39,20 +39,21 @@ in the calendars, address books, mail accounts and conversations your administra
 | Create, change or complete a task, or delete one | **Yes, every time** |
 | List your address books, and read or find contacts | No |
 | Create, change or delete a contact | **Yes, every time** |
-| Read mail in your own accounts, without marking it as read | No |
+| Read mail in your own accounts | No |
 | Save a draft | **Yes, every time** |
 | Send a draft | **Yes, every time**, and only while **Send for me** is on |
-| Read a Talk conversation you take part in | No |
+| Read a Talk conversation you take part in, without marking it as read | No |
 | Post a message in a Talk conversation | **Yes, every time**, and only while **Send for me** is on |
 
 ![The card for a new event: title Supplier call, start and end in UTC, the description the agent wrote, Allow and Deny](images/apps/calendar-card.png)
 
 ### Send for me (preview) {#send-for-me}
 
-The agent sends a mail or posts a Talk message for you only when your administrator allows sending and you turn on
-**Send for me (preview)** in the panel's settings. Each message still shows its own card with its recipients, and waits
-for **Allow**. Once sent, a message cannot be called back. Without Send for me, the agent saves a mail as a draft for
-you to send yourself, and does not post in Talk.
+The agent sends a mail or posts a Talk message in your name only when your administrator allows sending and you turn
+on **Send for me (preview)** in the panel's settings. Each message still shows its own card with its recipients, and
+waits for **Allow**. This is a preview and can make mistakes: read each message before you allow it. Once sent, a
+message cannot be called back. You can turn Send for me off at any time. Without it, the agent saves a mail as a draft
+for you to send yourself, and does not post in Talk.
 
 ![The Send for me (preview) window: the switch Let the agent send mail and Talk messages for me, and what it means](images/apps/send-for-me.png)
 
@@ -72,7 +73,10 @@ you to send yourself, and does not post in Talk.
 ### Limits in other apps {#other-apps-limits}
 
 - **At most 50 entries per answer.** When there are more, the answer says so; ask for a shorter date range.
-- **Private and confidential entries** are not shown. The answer counts them.
+- **Private and confidential entries** are not shown, unless your administrator set the agent up for protected data. The
+  answer counts the ones it leaves out.
+- **Calendar and contacts programs** that sync with Nextcloud, such as one on a phone, may drop the AI mark of an entry
+  they change, for example when you edit it there.
 - **Agent actions** lists the changes the agent made in these apps. They have no Undo: use the app itself to change
   them back.
 
