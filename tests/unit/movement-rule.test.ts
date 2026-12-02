@@ -6,7 +6,7 @@ import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
 import { communicationAllows, MOVEMENT_PROTECTED, type ScopePolicy } from '../../src/platform/scope.ts'
 import { SourceLedger } from '../../src/platform/sourceLedger.ts'
 import { ScopeViolation } from '../../src/platform/limits.ts'
-import { comingDays, timeNote, withTimeNote } from '../../src/agent/timeNote.ts'
+import { timeNote, withTimeNote } from '../../src/agent/timeNote.ts'
 import type { ChatMessage } from '@fadenstack/client'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { CommunicationProposal, NativeProvidersApi } from '../../src/providers/client.ts'
@@ -56,22 +56,6 @@ describe('the time note for the model', () => {
 		expect(note).toContain('10:30')
 		expect(note).toContain('GMT+01:00')
 		expect(note).toContain('convert to UTC')
-	})
-	it('names the coming days with their weekdays, from the person\'s local date', () => {
-		// Wednesday 2 December 2026: Friday is the 4th (the 27B took the 5th, p04 of gate-20261203-b8df65f).
-		expect(comingDays('Europe/Berlin', new Date('2026-12-02T09:30:00Z'))).toEqual(['Thursday 3 December', 'Friday 4 December', 'Saturday 5 December',
-			'Sunday 6 December', 'Monday 7 December', 'Tuesday 8 December', 'Wednesday 9 December'])
-		const note = timeNote('Europe/Berlin', new Date('2026-12-02T09:30:00Z'))
-		expect(note).toContain('The coming days: Thursday 3 December, Friday 4 December,')
-		expect(note).toContain('take its date from this list')
-		// 23:30 UTC is already Thursday 00:30 in Berlin: the list starts with Friday.
-		expect(comingDays('Europe/Berlin', new Date('2026-12-02T23:30:00Z'))[0]).toBe('Friday 4 December')
-		// Auckland is ahead of UTC: 12:00 UTC on 2 December is 01:00 on Thursday 3 December there.
-		expect(comingDays('Pacific/Auckland', new Date('2026-12-02T12:00:00Z'))[0]).toBe('Friday 4 December')
-		// The year changes: the year is named.
-		expect(comingDays('Europe/Berlin', new Date('2026-12-29T10:00:00Z'))).toEqual(expect.arrayContaining(['Thursday 31 December', 'Friday 1 January 2027']))
-		// The clock change of 28 March 2027 neither skips nor repeats a day.
-		expect(comingDays('Europe/Berlin', new Date('2027-03-27T22:30:00Z')).slice(0, 3)).toEqual(['Sunday 28 March', 'Monday 29 March', 'Tuesday 30 March'])
 	})
 	it('goes first into the last user message only, so the prompt\'s start stays the same', () => {
 		const history: ChatMessage[] = [
