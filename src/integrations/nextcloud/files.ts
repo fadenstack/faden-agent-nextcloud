@@ -969,8 +969,8 @@ export function serverMessage(message: string): string {
 			return t('fadenstack_agent', 'This Talk conversation is public or listed, so the agent does not post there.')
 		case 'This app is set up for protected data, so the agent does not put content into it.':
 			return t('fadenstack_agent', 'This app is set up for protected data, so the agent does not put content into it.')
-		case "This mail account or Talk conversation is outside the organisation's data movement policy.":
-			return t('fadenstack_agent', 'This mail account or Talk conversation is outside the organisation\'s data movement policy.')
+		case "This mail account or Talk conversation is outside your organisation's data movement policy.":
+			return t('fadenstack_agent', 'This mail account or Talk conversation is outside your organisation\'s data movement policy.')
 		case 'This provider source cannot be processed under the configured policy.':
 			return t('fadenstack_agent', 'This content cannot be used under your organisation\'s policy for the agent.')
 		default: return message

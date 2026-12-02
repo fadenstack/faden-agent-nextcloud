@@ -218,7 +218,7 @@ final class CommunicationProvider {
 
 	public const PUBLIC_ROOM = 'This Talk conversation is public or listed, so the agent does not post there.';
 	public const PROTECTED_DESTINATION = 'This app is set up for protected data, so the agent does not put content into it.';
-	public const OUTSIDE_POLICY = "This mail account or Talk conversation is outside the organisation's data movement policy.";
+	public const OUTSIDE_POLICY = "This mail account or Talk conversation is outside your organisation's data movement policy.";
 	private function attachment(int $accountId, string $reference): array {
 		if (!preg_match('/^mail-attachment:([1-9][0-9]{0,14}):([0-9]+(?:\.[0-9]+)*)$/D', $reference, $m)) {
 			throw new Problem('Use an attachment reference returned by Mail read.', 400);

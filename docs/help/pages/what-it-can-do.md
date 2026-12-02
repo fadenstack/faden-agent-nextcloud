@@ -86,8 +86,8 @@ for you to send yourself, and does not post in Talk.
   permissions apply to every step; the agent cannot open what you cannot.
 - In Files it writes only into your own files and shares nothing with anyone. In Mail and Talk it can put what it read
   in this chat, file content included, into a draft or a message. The card shows the full text and every recipient, and
-  it saves or sends nothing before you select **Allow**. It does not post in public Talk conversations, and it does not
-  put content marked as protected into a mail or a Talk message.
+  it saves or sends nothing before you select **Allow**. It does not post in public or listed Talk conversations, and it
+  does not put content marked as protected into a mail or a Talk message.
 - It reads text, Markdown, CSV and JSON files and PDFs with text in them.
 
 ## Limits

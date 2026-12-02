@@ -92,9 +92,9 @@ selbst senden, und postet nicht in Talk.
   nicht öffnen können.
 - In Dateien schreibt er nur in Ihre eigenen Dateien und teilt nichts mit anderen. In E-Mail und Talk kann er, was er in
   diesem Chat gelesen hat, auch Dateiinhalte, in einen Entwurf oder eine Nachricht übernehmen. Die Karte zeigt den ganzen
-  Text und alle Empfänger, und er speichert oder sendet nichts, bevor Sie **Zulassen** wählen. In öffentlichen
-  Talk-Unterhaltungen postet er nicht, und als geschützt gekennzeichnete Inhalte übernimmt er nicht in eine E-Mail oder
-  Talk-Nachricht.
+  Text und alle Empfänger, und er speichert oder sendet nichts, bevor Sie **Zulassen** wählen. In öffentlichen oder
+  auffindbaren Talk-Unterhaltungen postet er nicht, und als geschützt gekennzeichnete Inhalte übernimmt er nicht in eine
+  E-Mail oder Talk-Nachricht.
 - Er liest Text-, Markdown-, CSV- und JSON-Dateien und PDFs, die Text enthalten.
 
 ## Grenzen {#limits}

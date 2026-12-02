@@ -504,6 +504,6 @@ OC.L10N.register("fadenstack_agent", {
   "This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.": "Ce chat a utilisé du contenu marqué comme protégé ; il ne peut donc pas aller dans un e-mail ni dans un message Talk. Démarrez un nouveau chat pour ce message.",
   "This Talk conversation is public or listed, so the agent does not post there.": "Cette conversation Talk est publique ou listée ; l’agent n’y publie donc pas.",
   "This app is set up for protected data, so the agent does not put content into it.": "Cette app est configurée pour des données protégées ; l’agent n’y place donc pas de contenu.",
-  "This mail account or Talk conversation is outside the organisation's data movement policy.": "Ce compte de messagerie ou cette conversation Talk est en dehors de la politique de circulation des données de l’organisation.",
+  "This mail account or Talk conversation is outside your organisation's data movement policy.": "Ce compte de messagerie ou cette conversation Talk est en dehors de la politique de circulation des données de l’organisation.",
   "This content cannot be used under your organisation's policy for the agent.": "Ce contenu ne peut pas être utilisé selon la politique de votre organisation pour l’agent."
 }, "nplurals=2; plural=(n > 1);");
