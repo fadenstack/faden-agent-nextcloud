@@ -1,8 +1,9 @@
 # Was er kann {#what-it-can-do}
 
 Der Agent arbeitet in Ihren Nextcloud-Dateien. Er findet und liest Dateien, beantwortet Fragen dazu und erstellt
-oder aktualisiert Textdateien, nachdem Sie jede Änderung erlaubt haben. Diese Seite listet seine Tools und seine
-Grenzen auf.
+oder aktualisiert Textdateien, nachdem Sie jede Änderung erlaubt haben. Hat Ihr Administrator sie eingeschaltet,
+arbeitet er auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Diese Seite listet seine Tools und seine Grenzen
+auf.
 
 ## Seine Tools {#its-tools}
 
@@ -25,6 +26,59 @@ Ihr Nextcloud-Administrator kann außerdem mit dem Nextcloud-Befehl `occ` einsch
 - Verlauf (`history_enabled`): Aktualisierungen einer Textdatei durch den Agenten rückgängig machen und wiederholen, jeweils mit
   eigener Freigabe (siehe [Eine Änderung rückgängig machen](ask-and-approve.md#undo)).
 - Ordnerübersicht und Freigaben (`files_reads_enabled`): den Baum eines Ordners auflisten und zeigen, mit wem eine Datei geteilt ist.
+
+## In weiteren Nextcloud-Apps {#other-apps}
+
+Hat Ihr Administrator sie eingeschaltet, arbeitet der Agent auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Er
+arbeitet nur in den Kalendern, Adressbüchern, E-Mail-Konten und Unterhaltungen, die Ihr Administrator benannt hat, und
+nur in Ihren eigenen.
+
+| Der Agent kann | Fragt vorher nach |
+|---|---|
+| Ihre Kalender auflisten und die Termine eines Zeitraums lesen (ohne Angabe von einer Woche zurück bis zwei Monate voraus) | Nein |
+| Einen Termin ohne Teilnehmende anlegen, ändern oder löschen | **Ja, jedes Mal** |
+| Ihre offenen Aufgaben lesen (auf Wunsch auch erledigte) | Nein |
+| Eine Aufgabe anlegen, ändern, erledigen oder löschen | **Ja, jedes Mal** |
+| Ihre Adressbücher auflisten und Kontakte lesen oder finden | Nein |
+| Einen Kontakt anlegen, ändern oder löschen | **Ja, jedes Mal** |
+| E-Mails in Ihren eigenen Konten lesen, ohne sie als gelesen zu markieren | Nein |
+| Einen Entwurf speichern | **Ja, jedes Mal** |
+| Einen Entwurf senden | **Ja, jedes Mal**, und nur, solange **Für mich senden** an ist |
+| Eine Talk-Unterhaltung lesen, an der Sie teilnehmen | Nein |
+| Eine Nachricht in einer Talk-Unterhaltung posten | **Ja, jedes Mal**, und nur, solange **Für mich senden** an ist |
+
+![Die Karte für einen neuen Termin: Titel Supplier call, Beginn und Ende in UTC, die Beschreibung, die der Agent geschrieben hat, Zulassen und Ablehnen](images/apps/calendar-card.png)
+
+### Für mich senden (Vorschau) {#send-for-me}
+
+Der Agent sendet eine E-Mail oder postet eine Talk-Nachricht für Sie nur, wenn Ihr Administrator das Senden erlaubt und
+Sie in den Einstellungen des Bereichs **Für mich senden (Vorschau)** einschalten. Jede Nachricht zeigt trotzdem ihre
+eigene Karte mit den Empfängern und wartet auf **Zulassen**. Eine gesendete Nachricht lässt sich nicht zurückholen.
+Ohne Für mich senden speichert der Agent eine E-Mail als Entwurf, den Sie selbst senden, und postet nicht in Talk.
+
+![Das Fenster Für mich senden (Vorschau): der Schalter und was er bedeutet](images/apps/send-for-me.png)
+
+![Die Karte für eine Talk-Nachricht: die KI-Zeile zuerst, keine KI-Kennzeichnung für die eigenen Worte der Person und die Zeile zu Für mich senden (Vorschau)](images/apps/talk-card.png)
+
+### KI-Kennzeichnung in weiteren Apps {#other-apps-marks}
+
+- **Kalender, Aufgaben, Kontakte:** Eine Beschreibung oder Notiz, die der Agent geschrieben hat, trägt eine
+  KI-Kennzeichnung mit einer Nachweis-ID. Titel, Zeiten, Orte und Telefonnummern tragen keine, ebenso wenig Text, den
+  Sie wörtlich diktiert haben.
+- **E-Mail:** Eine E-Mail, die der Agent geschrieben hat, trägt die KI-Markierung von E-Mail und eine Nachweis-ID. Ist jemand
+  unter den Empfängern außerhalb Ihrer Organisation, beginnt sie mit der Zeile „Diese Nachricht wurde im Auftrag von …
+  mit KI verfasst.“ Eine Übersetzung oder Korrektur Ihrer eigenen Worte erhält beides nicht.
+- **Talk:** Jede Nachricht, die der Agent postet, beginnt mit dieser Zeile; eine Nachricht, die er geschrieben hat,
+  trägt zusätzlich eine Nachweis-ID.
+
+![Die Karte für einen E-Mail-Entwurf an jemanden außerhalb der Organisation: die KI-Zeile als erste Zeile, die KI-Markierung von E-Mail und der signierte KI-Nachweis](images/apps/mail-card.png)
+
+### Grenzen in weiteren Apps {#other-apps-limits}
+
+- **Höchstens 50 Einträge je Antwort.** Gibt es mehr, sagt die Antwort das; fragen Sie nach einem kürzeren Zeitraum.
+- **Private und vertrauliche Einträge** werden nicht gezeigt. Die Antwort zählt sie.
+- **Aktionen des Agenten** listet die Änderungen des Agenten in diesen Apps. Sie lassen sich dort nicht rückgängig
+  machen: Ändern Sie sie in der App selbst zurück.
 
 ## Woran er arbeitet {#what-it-works-on}
 
@@ -52,7 +106,7 @@ Ihr Nextcloud-Administrator kann außerdem mit dem Nextcloud-Befehl `occ` einsch
 
 ??? info "Mehr zur experimentellen Einstellung"
     Ihr Administrator kann **Experimentell: Entwicklungsmodus** zum Testen einschalten. Mit weiteren Einstellungen
-    lässt er den Agenten andere Nextcloud-Apps nutzen (etwa Kalender, Kontakte, Deck, Tables, Mail und Talk),
+    lässt er den Agenten weitere Nextcloud-Apps nutzen (etwa Deck, Tables, Notes und Forms),
     Ordner erstellen, Dateien kopieren, verschieben und teilen und externe Workflow-Dienste aufrufen. Diese Tools
     sind ungetestet, können sich ändern, und manche senden Inhalte an andere Personen. Er kann auch die
     KI-Kennzeichnung von Dateien ausschalten. Er ist nicht für die

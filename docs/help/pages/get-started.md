@@ -61,6 +61,8 @@ the browser.
 The agent works in Files. Under **Other Nextcloud apps** on the same settings page, the Nextcloud administrator can
 also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there is off until it is turned on.
 
+![Other Nextcloud apps: for Calendar, Tasks, Contacts, Mail and Talk the switches to read and to propose changes, Allow sending for Mail and Talk, the collections, the kind of data, and the organisation's mail domains](images/start/other-apps.png)
+
 - For each app: **The agent may read in …**, and separately **The agent may propose changes in …**. Each change still
   waits for the person's approval.
 - The collections: calendars, task lists and address books by their name in each person's account (for example
@@ -71,6 +73,9 @@ also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there i
   **Send for me** in their panel. Each message still waits for their Allow.
 - **Your organisation's mail domains**: a mail the agent writes to anyone outside them starts with a line saying that
   it was drafted with AI.
+- **Requirement:** these apps work through Nextcloud's own interfaces at its own address, `overwrite.cli.url` in
+  `config.php`. It must be an HTTPS address that the Nextcloud server itself can reach. Otherwise the agent cannot
+  open these apps, and says so.
 
 ??? info "More about the administrator's settings"
     - Each person's access to Nextcloud always comes from their own Nextcloud session. The app stores no

@@ -1,7 +1,8 @@
 # What it can do
 
 The agent works in your Nextcloud Files. It finds and reads files, answers questions about them, and creates or
-updates text files after you allow each change. This page lists its tools and its limits.
+updates text files after you allow each change. If your administrator turned them on, it also works in Calendar,
+Tasks, Contacts, Mail and Talk. This page lists its tools and its limits.
 
 ## Its tools
 
@@ -24,6 +25,56 @@ Your Nextcloud administrator can also turn on, with Nextcloud's `occ` command:
 - History (`history_enabled`): undo and redo the agent's updates of a text file, each with its own approval (see
   [Undo a change](ask-and-approve.md#undo)).
 - Folder overview and shares (`files_reads_enabled`): list a folder's tree, and with whom a file is shared.
+
+## In other Nextcloud apps {#other-apps}
+
+If your administrator turned them on, the agent also works in Calendar, Tasks, Contacts, Mail and Talk. It works only
+in the calendars, address books, mail accounts and conversations your administrator named, and only in your own.
+
+| The agent can | Asks you first |
+|---|---|
+| List your calendars, and read the events in a date range (by default from a week ago to two months ahead) | No |
+| Create an event without attendees, change one, or delete one | **Yes, every time** |
+| Read your open tasks (completed ones too, if you ask) | No |
+| Create, change or complete a task, or delete one | **Yes, every time** |
+| List your address books, and read or find contacts | No |
+| Create, change or delete a contact | **Yes, every time** |
+| Read mail in your own accounts, without marking it as read | No |
+| Save a draft | **Yes, every time** |
+| Send a draft | **Yes, every time**, and only while **Send for me** is on |
+| Read a Talk conversation you take part in | No |
+| Post a message in a Talk conversation | **Yes, every time**, and only while **Send for me** is on |
+
+![The card for a new event: title Supplier call, start and end in UTC, the description the agent wrote, Allow and Deny](images/apps/calendar-card.png)
+
+### Send for me (preview) {#send-for-me}
+
+The agent sends a mail or posts a Talk message for you only when your administrator allows sending and you turn on
+**Send for me (preview)** in the panel's settings. Each message still shows its own card with its recipients, and waits
+for **Allow**. Once sent, a message cannot be called back. Without Send for me, the agent saves a mail as a draft for
+you to send yourself, and does not post in Talk.
+
+![The Send for me (preview) window: the switch Let the agent send mail and Talk messages for me, and what it means](images/apps/send-for-me.png)
+
+![The card for a Talk message: the AI line first, no AI marks for the person's own words, and the line Send for me (preview). Once sent, the message cannot be called back.](images/apps/talk-card.png)
+
+### AI marks in other apps {#other-apps-marks}
+
+- **Calendar, Tasks, Contacts:** a description or note the agent wrote carries an AI mark with a record id. Titles,
+  dates, places and phone numbers carry none, and neither does text you dictated word for word.
+- **Mail:** a mail the agent wrote carries Mail's AI flag and a record id. When anyone receiving it is outside your
+  organisation, it starts with the line "This message was drafted with AI on behalf of …". A translation or correction
+  of your own words gets neither.
+- **Talk:** every message the agent posts starts with that line; a message it wrote also carries a record id.
+
+![The card for a Mail draft to someone outside the organisation: the AI line as the body's first line, Mail's AI flag and the signed AI record](images/apps/mail-card.png)
+
+### Limits in other apps {#other-apps-limits}
+
+- **At most 50 entries per answer.** When there are more, the answer says so; ask for a shorter date range.
+- **Private and confidential entries** are not shown. The answer counts them.
+- **Agent actions** lists the changes the agent made in these apps. They have no Undo: use the app itself to change
+  them back.
 
 ## What it works on
 
@@ -49,7 +100,7 @@ Your Nextcloud administrator can also turn on, with Nextcloud's `occ` command:
 
 ??? info "More about the experimental setting"
     Your administrator can switch on **Experimental: development mode** for testing. With further settings it lets the
-    agent use other Nextcloud apps (such as Calendar, Contacts, Deck, Tables, Mail and Talk), create folders, copy,
+    agent use further Nextcloud apps (such as Deck, Tables, Notes and Forms), create folders, copy,
     move and share files, and call outside workflow services. These tools are untested, may change, and some send
     content to other people. It can also switch off the AI marks on files. It is not meant for everyday work. The
     [Product information](product-information.md) page describes it.

@@ -108,6 +108,10 @@ Hat Ihr Administrator den Verlauf des Agenten eingeschaltet, listet die Schaltfl
 Kopfzeile auf, was der Agent geändert hat, und bietet bei der Aktualisierung einer Textdatei **Dateiänderung rückgängig machen** und
 **Dateiänderung wiederholen** an. Jedes Rückgängigmachen oder Wiederholen zeigt eine eigene Karte und braucht
 **Zulassen**.
+Sie listet auch die Änderungen des Agenten in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Diese lassen sich nicht
+rückgängig machen: Ändern Sie sie in der App selbst zurück.
+
+![Aktionen des Agenten: ein Termin, den der Agent im Kalender angelegt hat, nur protokolliert, mit Ergebnis prüfen](images/apps/agent-actions.png)
 
 ??? info "Mehr zum Rückgängigmachen"
     - Rückgängigmachen klappt bis zu 7 Tage nach der Änderung und nur, solange niemand die Datei seither bearbeitet
