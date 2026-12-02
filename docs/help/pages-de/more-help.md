@@ -1,6 +1,6 @@
 # Weitere Hilfe {#more-help}
 
-Wo Sie mehr über den Nextcloud-Agenten lesen können und wo Sie fragen können.
+Wo Sie mehr über den Fadenstack Agent für Nextcloud lesen können und wo Sie fragen können.
 
 ## Produktinformationen {#instructions-for-use}
 
@@ -10,15 +10,15 @@ kann, und die Sicherheitsupdates und den Support.
 
 ## Datenschutz und Bedingungen {#privacy-and-terms}
 
-- [Datenschutzerklärung für den Nextcloud-Agenten](https://fadenstack.com/de/legal/nextcloud/privacy/)
-- [Bedingungen für den Nextcloud-Agenten](https://fadenstack.com/de/legal/nextcloud/terms/)
+- [Datenschutzerklärung zum Fadenstack Agent für Nextcloud](https://fadenstack.com/de/legal/nextcloud/privacy/)
+- [Bedingungen zum Fadenstack Agent für Nextcloud](https://fadenstack.com/de/legal/nextcloud/terms/)
 
 Die eigene Datenschutzerklärung Ihrer Organisation für ihren Fadenstack-Server gilt zusätzlich. Fragen Sie Ihren
 Administrator danach.
 
 ## Die Hilfe von Fadenstack {#fadenstacks-help}
 
-Der Nextcloud-Agent arbeitet mit dem Fadenstack-Server Ihrer Organisation. Diese Seiten der Hilfe von Fadenstack
+Der Fadenstack Agent für Nextcloud arbeitet mit dem Fadenstack-Server Ihrer Organisation. Diese Seiten der Hilfe von Fadenstack
 erklären die Teile, die er mit dem Server gemeinsam hat:
 
 - [Eine Desktop-App anmelden](../../use/sign-in-an-app.md): einen Anmeldecode genehmigen und eine Anmeldung beenden

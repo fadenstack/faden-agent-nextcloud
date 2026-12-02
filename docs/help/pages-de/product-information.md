@@ -1,12 +1,12 @@
 # Produktinformationen {#product-information}
 
-Wofür der Nextcloud-Agent da ist und wofür nicht, seine Grenzen und bekannten Risiken, was protokolliert wird, welche
+Wofür der Fadenstack Agent für Nextcloud da ist und wofür nicht, seine Grenzen und bekannten Risiken, was protokolliert wird, welche
 Einstellungen Ihr Nextcloud-Administrator festlegen kann, wie lange er Sicherheitsupdates bekommt und wo Sie ein
 Sicherheitsproblem melden. Wie Sie ihn nutzen, steht auf den anderen Seiten dieser Hilfe.
 
 ## Wofür er da ist {#what-it-is-for}
 
-Der Nextcloud-Agent ist ein Assistent in Nextcloud Dateien. Er findet und liest Ihre Dateien und Dateien, die
+Der Fadenstack Agent für Nextcloud ist ein Assistent in Nextcloud Dateien. Er findet und liest Ihre Dateien und Dateien, die
 mit Ihnen geteilt sind, beantwortet Fragen
 dazu und legt, wenn Sie jede Änderung freigeben, Textdateien an oder ersetzt sie. Er ist für Erwachsene, für Büroarbeit,
 genutzt von einer Person zur Zeit. Diese Version ist eine Vorschau. Er arbeitet mit dem Fadenstack-Server Ihrer
@@ -207,7 +207,7 @@ diese Person gespeichert.
 
 ## Sicherheitsupdates und Support {#security-updates-and-support}
 
-Der Nextcloud-Agent bekommt Sicherheitsupdates mindestens bis zum **8. Dezember 2027**. Wir gehen jeder gemeldeten
+Der Fadenstack Agent für Nextcloud bekommt Sicherheitsupdates mindestens bis zum **8. Dezember 2027**. Wir gehen jeder gemeldeten
 Sicherheitslücke nach, beheben sie ohne unangemessene Verzögerung und sagen Ihnen Bescheid, wenn eine Lücke aktiv
 ausgenutzt wird. Wir beheben Lücken nur in der neuesten Version; Ihr Nextcloud-Administrator aktualisiert die App. Halten
 Sie auch Nextcloud aktuell.

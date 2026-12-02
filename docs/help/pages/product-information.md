@@ -1,12 +1,12 @@
 # Product information
 
-What the Nextcloud agent is for and what not, its limits and known risks, what is logged, the settings your Nextcloud
+What the Fadenstack Agent for Nextcloud is for and what not, its limits and known risks, what is logged, the settings your Nextcloud
 administrator can fix, how long it gets security updates, and where to report a security problem. How to use it is on
 the other pages of this Help.
 
 ## What it is for
 
-The Nextcloud agent is an assistant in Nextcloud Files. It finds and reads your files and files shared
+The Fadenstack Agent for Nextcloud is an assistant in Nextcloud Files. It finds and reads your files and files shared
 with you, answers questions about them
 and, with your approval of each change, creates or replaces text files. It is for adults, for office work, used by one
 person at a time. This version is a preview. It works with your organisation's Fadenstack server, which your Nextcloud
@@ -183,7 +183,7 @@ Whether, and since when, a person turned on **Send for me (preview)** is also ke
 
 ## Security updates and support
 
-The Nextcloud agent gets security updates until at least **8 December 2027**. We look into every security flaw reported
+The Fadenstack Agent for Nextcloud gets security updates until at least **8 December 2027**. We look into every security flaw reported
 to us, fix it without undue delay, and tell you when a flaw is actively exploited. We fix the newest version only; your
 Nextcloud administrator updates the app. Keep Nextcloud up to date too.
 

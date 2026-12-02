@@ -1,6 +1,6 @@
 # More help
 
-Where to read more about the Nextcloud agent, and where to ask.
+Where to read more about the Fadenstack Agent for Nextcloud, and where to ask.
 
 ## Product information {#instructions-for-use}
 
@@ -10,14 +10,14 @@ support.
 
 ## Privacy and terms
 
-- [Privacy policy for the Nextcloud agent](https://fadenstack.com/legal/nextcloud/privacy/)
-- [Terms for the Nextcloud agent](https://fadenstack.com/legal/nextcloud/terms/)
+- [Privacy policy for the Fadenstack Agent for Nextcloud](https://fadenstack.com/legal/nextcloud/privacy/)
+- [Terms for the Fadenstack Agent for Nextcloud](https://fadenstack.com/legal/nextcloud/terms/)
 
 Your organisation's own privacy policy for its Fadenstack server applies too. Ask your administrator for it.
 
 ## Fadenstack's Help
 
-The Nextcloud agent works with your organisation's Fadenstack server. These pages of Fadenstack's Help explain the
+The Fadenstack Agent for Nextcloud works with your organisation's Fadenstack server. These pages of Fadenstack's Help explain the
 parts it shares with the server:
 
 - [Sign in a desktop app](../../use/sign-in-an-app.md): approving a sign-in code, and ending a sign-in

@@ -1,4 +1,4 @@
-# Nextcloud agent
+# Fadenstack Agent for Nextcloud
 
 The Fadenstack agent works in Nextcloud Files. It finds your files, reads the one you include, answers questions about
 it, and writes text files for you, each one only after you allow it. It works with your organisation's Fadenstack

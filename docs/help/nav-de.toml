@@ -1,6 +1,6 @@
-# Die Navigation der deutschen Hilfe des Nextcloud-Agenten (pages-de/), in der Reihenfolge von zensical.toml.
+# Die Navigation der deutschen Hilfe des Fadenstack Agent für Nextcloud (pages-de/), in der Reihenfolge von zensical.toml.
 nav = [
-  { "Nextcloud-Agent" = [
+  { "Fadenstack Agent für Nextcloud" = [
     { "Überblick" = "index.md" },
     { "Erste Schritte" = "get-started.md" },
     { "Eine eigene KI" = "own-ai.md" },

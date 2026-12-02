@@ -156,7 +156,7 @@ only with a Fadenstack server (governed mode). See
 - About (in the panel's settings) has "Help and contact", which opens Fadenstack's
   support page in a new tab (SDK 0.3.0).
 - The panel's links to fadenstack.com (the line under the composer, About) say
-  they came from the Nextcloud agent (`ref=nextcloud-panel`, `ref=nextcloud-about`)
+  they came from the Fadenstack Agent for Nextcloud (`ref=nextcloud-panel`, `ref=nextcloud-about`)
   instead of the SDK's default `sdk`.
 - Routine "not marked" notices follow the shared preference; real marking
   failures stay visible.
@@ -170,6 +170,11 @@ only with a Fadenstack server (governed mode). See
   (the works council, § 26 BDSG).
 - `docs/licenses.md` is current, with the audit of the 46 production npm packages
   for which the lock file names no licence (29 Nov 2026).
+- Our product's name no longer carries Nextcloud's mark, as Nextcloud's trademark
+  guidelines ask: the recommended agent definition is named "Fadenstack Agent", the
+  Help names the app "Fadenstack Agent for Nextcloud", and the events, tasks and
+  contacts the agent creates carry `PRODID:-//Fadenstack//Fadenstack Agent//EN`
+  (was `-//Fadenstack//Nextcloud Agent//EN`).
 
 ### Fixed
 

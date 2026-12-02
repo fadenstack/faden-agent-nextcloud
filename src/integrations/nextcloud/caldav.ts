@@ -540,6 +540,12 @@ function utcNow(): ICAL.Time {
 	return ICAL.Time.fromJSDate(new Date(), true)
 }
 
+/**
+ * The product identifier the app writes into every event, task and contact it creates (RFC 5545 and RFC 6350 PRODID).
+ * Our own name only: Nextcloud's trademark guidelines keep their mark out of a product's name (owner, 2 Dec 2026).
+ */
+export const PRODUCT_ID = '-//Fadenstack//Fadenstack Agent//EN'
+
 export function buildEventIcs(params: {
 	uid: string
 	summary: string
@@ -557,7 +563,7 @@ export function buildEventIcs(params: {
 	}
 	const cal = new ICAL.Component('vcalendar')
 	cal.addPropertyWithValue('version', '2.0')
-	cal.addPropertyWithValue('prodid', '-//Fadenstack//Nextcloud Agent//EN')
+	cal.addPropertyWithValue('prodid', PRODUCT_ID)
 
 	const vevent = new ICAL.Component('vevent')
 	vevent.addPropertyWithValue('uid', params.uid)
@@ -600,7 +606,7 @@ export function buildTaskIcs(params: {
 	}
 	const cal = new ICAL.Component('vcalendar')
 	cal.addPropertyWithValue('version', '2.0')
-	cal.addPropertyWithValue('prodid', '-//Fadenstack//Nextcloud Agent//EN')
+	cal.addPropertyWithValue('prodid', PRODUCT_ID)
 
 	const vtodo = new ICAL.Component('vtodo')
 	vtodo.addPropertyWithValue('uid', params.uid)
@@ -647,7 +653,7 @@ export function buildContactVcard(params: {
 	}
 	const vcard = new ICAL.Component('vcard')
 	vcard.addPropertyWithValue('version', '3.0')
-	vcard.addPropertyWithValue('prodid', '-//Fadenstack//Nextcloud Agent//EN')
+	vcard.addPropertyWithValue('prodid', PRODUCT_ID)
 	vcard.addPropertyWithValue('uid', params.uid)
 	vcard.addPropertyWithValue('fn', componentText(params.fn.trim(), 120))
 	const nProp = new ICAL.Property('n')

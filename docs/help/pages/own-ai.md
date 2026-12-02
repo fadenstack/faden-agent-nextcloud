@@ -1,6 +1,6 @@
 # Your own AI
 
-The Nextcloud agent works only with your organisation's Fadenstack server. It has no setting to connect an AI
+The Fadenstack Agent for Nextcloud works only with your organisation's Fadenstack server. It has no setting to connect an AI
 service of your own, such as a model on your computer or an account with an AI provider.
 
 ## Why

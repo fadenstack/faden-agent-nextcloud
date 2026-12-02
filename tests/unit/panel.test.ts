@@ -60,7 +60,7 @@ afterEach(() => {
 	vi.unstubAllGlobals()
 })
 
-describe('Nextcloud assistant connection panel', () => {
+describe('Fadenstack Agent connection panel', () => {
 	it('shows the real sign-in destination without a raw published-profile heading', async () => {
 		const { runtime } = fixture()
 		const root = mountPanel(runtime)

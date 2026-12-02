@@ -14,7 +14,7 @@ SDK's existing chat UI rather than a separate Nextcloud permission system.
 
 Sign in with a code to approve the connection on the configured Fadenstack
 server, or use the password form for local accounts. Pairing supports one
-configured Nextcloud agent. Code links are validated by the SDK against that
+configured agent of the Fadenstack server. Code links are validated by the SDK against that
 server's origin. Cancel or closing a pending pairing stops its local wait; an
 unapproved code expires at the server. No Nextcloud password is sent to Fadenstack.
 

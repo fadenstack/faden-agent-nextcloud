@@ -1,6 +1,6 @@
 # Eine eigene KI {#your-own-ai}
 
-Der Nextcloud-Agent arbeitet nur mit dem Fadenstack-Server Ihrer Organisation. Es gibt keine Einstellung, um eine
+Der Fadenstack Agent für Nextcloud arbeitet nur mit dem Fadenstack-Server Ihrer Organisation. Es gibt keine Einstellung, um eine
 eigene KI anzubinden, etwa ein Modell auf Ihrem Computer oder ein Konto bei einem KI-Anbieter.
 
 ## Warum {#why}

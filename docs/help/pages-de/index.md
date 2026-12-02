@@ -1,4 +1,4 @@
-# Nextcloud-Agent {#nextcloud-agent}
+# Fadenstack Agent für Nextcloud {#nextcloud-agent}
 
 Der Fadenstack-Agent arbeitet in Nextcloud unter Dateien. Er findet Ihre Dateien, liest die Datei, die Sie
 aufnehmen, beantwortet Fragen dazu und schreibt Textdateien für Sie, jede erst nach Ihrer Freigabe. Er arbeitet mit

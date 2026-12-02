@@ -1,8 +1,8 @@
-# The Nextcloud agent's Help, mounted by Fadenstack's public Help at agents/nextcloud/.
+# The Help of the Fadenstack Agent for Nextcloud, mounted by Fadenstack's public Help at agents/nextcloud/.
 # Layout: the core's docs/help/README.md, "Help from other repositories (agents)".
 [project]
 nav = [
-  { "Nextcloud agent" = [
+  { "Fadenstack Agent for Nextcloud" = [
     { "Overview" = "index.md" },
     { "Get started" = "get-started.md" },
     { "Your own AI" = "own-ai.md" },
