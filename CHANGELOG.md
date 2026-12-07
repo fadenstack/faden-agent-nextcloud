@@ -106,9 +106,11 @@ only with a Fadenstack server (governed mode). See
 - "Remove my data" also removes the panel's settings of each Nextcloud account that signed in with the same
   Fadenstack account in this browser, and, for another account the person ticks in the confirmation (SDK 0.3.1),
   those of the Nextcloud accounts that signed in with it.
-- The Fadenstack TypeScript SDK 0.3.1 from npm (registry signatures and
+- The Fadenstack TypeScript SDK 0.3.2 from npm (registry signatures and
   provenance verified on install). The chat's copy, link
-  and file-saving services come from `@fadenstack/ui-web`.
+  and file-saving services come from `@fadenstack/ui-web`. With 0.3.2 the SDK
+  refuses a copy whose mark cannot be made when the organisation's policy
+  requires the mark (`@fadenstack/provenance`).
 - Every app tool call the model makes is checked by the Fadenstack server before
   it runs (see Data fields). The app refuses a server that does not offer the check. Each native
   write still asks for its own approval.
