@@ -118,5 +118,6 @@ selbst senden, und postet nicht in Talk.
     lässt er den Agenten weitere Nextcloud-Apps nutzen (etwa Deck, Tables, Notes und Forms),
     Ordner erstellen, Dateien kopieren, verschieben und teilen und externe Workflow-Dienste aufrufen. Diese Tools
     sind ungetestet, können sich ändern, und manche senden Inhalte an andere Personen. Er kann auch die
-    KI-Kennzeichnung von Dateien ausschalten. Er ist nicht für die
-    tägliche Arbeit gedacht. Die Seite [Produktinformationen](product-information.md) beschreibt ihn.
+    KI-Kennzeichnung von Dateien ausschalten. Außer den Workflow-Entwürfen von Windmill und n8n schreiben die Tools dieser
+    Apps ohne KI-Kennzeichnung. Er ist nicht für die tägliche Arbeit gedacht. Für Administratoren, die ihn testen:
+    [Die experimentellen Apps testen](experimental-apps.md). Die Seite [Produktinformationen](product-information.md) beschreibt ihn.

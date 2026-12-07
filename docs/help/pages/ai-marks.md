@@ -60,6 +60,11 @@ drop it; Word and the Outlook app are not tested. Do not rely on the mark after 
 If your organisation requires the mark and it cannot be added, nothing is copied and the panel says **Not copied:
 this answer could not be marked as AI-generated, and your organisation requires it.**
 
+## In the experimental apps
+
+The apps an administrator's experimental setting opens, meant for testing only, write without marks, apart from the
+Windmill and n8n workflow drafts. Do not publish or pass on what they write as if it carried a mark.
+
 ## Check a text or a file
 
 To find out whether a text or a file carries a Fadenstack mark, use **Check content** on your organisation's

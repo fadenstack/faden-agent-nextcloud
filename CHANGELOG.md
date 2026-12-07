@@ -289,8 +289,10 @@ browser.
 - **Experimental: development mode** is off by default and for testing only. It
   unlocks the tools for the Nextcloud apps not listed under Other Nextcloud apps,
   and for workflow engines, each with its own setting; they are untested, and some
-  send content to other people. It also lets an administrator switch the AI marks
-  on files off (`file_provenance_enabled` set to `0`) and allows HTTP on localhost.
+  send content to other people. Apart from the Windmill and n8n workflow drafts,
+  these tools write without AI marks: do not publish or pass on what they write as if it
+  were marked. It also lets an administrator switch the AI marks on files off
+  (`file_provenance_enabled` set to `0`) and allows HTTP on localhost.
 - Earlier versions' limits, where they still apply: [known limitations](docs/known-limitations.md).
 
 Report a vulnerability to security@fadenstack.com, never in a public issue. Help:

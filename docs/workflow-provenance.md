@@ -1,5 +1,8 @@
 # AI origin in workflow drafts
 
+> **Development mode only, for testing.** These tools are untested and not part of the release. The drafts carry a
+> signed AI origin; a run passes its input to the workflow without a mark. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+
 The assistant writes origin metadata **inside the workflow before you approve
 it**. Review the native account, destination and **Review exact workflow JSON**,
 then choose **Allow** or **Deny**. Both engines create new private inactive

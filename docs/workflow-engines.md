@@ -1,5 +1,8 @@
 # Workflow engine connections, reads, drafts and approved runs
 
+> **Development mode only, for testing.** These tools are untested and not part of the release. The drafts carry a
+> signed AI origin; a run passes its input to the workflow without a mark. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+
 For step-by-step approval, Stop and read-only recovery, see
 [Run a workflow and inspect its outcome](workflow-execution.md).
 

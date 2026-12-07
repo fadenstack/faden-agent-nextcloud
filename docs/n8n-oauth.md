@@ -1,5 +1,8 @@
 # Connect a user-bound n8n webhook
 
+> **Development mode only, for testing.** The n8n tools are untested and not part of the release. The drafts carry a
+> signed AI origin; a run passes its input to the workflow without a mark. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+
 The experimental n8n 2.43.8 integration can authorize a configured published
 webhook through your own n8n account. Enterprise SSO is not required. Your engine
 password stays in n8n; OAuth tokens stay encrypted in your Nextcloud account.

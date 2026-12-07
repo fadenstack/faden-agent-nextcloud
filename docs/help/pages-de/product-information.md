@@ -115,7 +115,7 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   beginnt mit der Zeile „Diese Nachricht wurde im Auftrag von `<Ihr Name>` mit KI verfasst.“ Der Agent kann sie nicht zurücknehmen. Wie eine E-Mail kann sie enthalten, was der Agent im Chat gelesen hat, auch Dateiinhalte.
 - Die experimentelle Einstellung (**Experimentell: Entwicklungsmodus**) ist nur zum Testen da, nie für den
   Produktivbetrieb. Sie entsperrt Tools für andere Nextcloud-Apps (etwa Deck und Tables) und für externe Workflow-Dienste (n8n, Windmill). Manche senden Mails und Nachrichten an andere Menschen oder
-  rufen externe Systeme auf, und sie sind ungetestet. Ihr eigenes Cookie wird an die eigene Adresse von Nextcloud
+  rufen externe Systeme auf, und sie sind ungetestet. Außer bei Workflow-Entwürfen von n8n und Windmill trägt, was sie schreiben, keine KI-Kennzeichnung. Ihr eigenes Cookie wird an die eigene Adresse von Nextcloud
   weitergereicht, und Ihr Schlüssel für einen externen Dienst geht an diesen Dienst. Ein Administrator kann dann auch
   die KI-Kennzeichnung von Dateien abschalten: Der Agent schreibt Dateien ohne Kennzeichnung, und die Freigabekarte
   zeigt nicht, ob die Kennzeichnung an ist. Veröffentlichen Sie eine solche Datei nicht, als trüge sie eine. Wenn Sie
@@ -185,7 +185,7 @@ laden.
 | **Die E-Mail-Domains Ihrer Organisation** | E-Mails, die der Agent an jemanden außerhalb dieser Domains oder noch an niemanden schreibt, beginnen mit einer Zeile, dass sie mit KI verfasst wurden. Die eigene Domain des Absenders zählt immer als intern | keine |
 | **Senden erlauben** (Mail, Talk) | Für Personen, die in ihrem Panel **Für mich senden (Vorschau)** einschalten, darf der Agent eine E-Mail senden oder eine Talk-Nachricht schreiben. Jede Nachricht wartet weiter auf ihr Erlauben | aus |
 | **Art der Daten**, je App | **Geschützt** ist für besondere Kategorien personenbezogener Daten, etwa Gesundheitsdaten; der Agent arbeitet dann nur mit einem dafür eingerichteten Fadenstack-Server. Ob die Verarbeitung zulässig ist (Art. 9 DSGVO), prüft Ihre Organisation | Normal |
-| **Experimentell: Entwicklungsmodus** | Nur zum Testen. Schaltet die Tools für die Nextcloud-Apps ein, die nicht unter **Weitere Nextcloud-Apps** stehen, und für externe Workflow-Dienste, jeweils mit eigenem App-Wert, und lässt einen Administrator die KI-Kennzeichnung abschalten (`file_provenance_enabled` auf `0`); erlaubt außerdem HTTP auf localhost | aus |
+| **Experimentell: Entwicklungsmodus** | Nur zum Testen. Schaltet die Tools für die Nextcloud-Apps ein, die nicht unter **Weitere Nextcloud-Apps** stehen, und für externe Workflow-Dienste, jeweils mit eigenem App-Wert, und lässt einen Administrator die KI-Kennzeichnung von Dateien abschalten (`file_provenance_enabled` auf `0`); erlaubt außerdem HTTP auf localhost | aus |
 
 Nicht abschalten kann der Administrator: die Meldungen an den Server, die Prüfung durch den Server vor jedem Tool-Lauf
 und, im Produktivbetrieb, die KI-Kennzeichnung. Wie lange das Journal aufbewahrt wird, ist fest. Eine Richtliniendatei

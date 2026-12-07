@@ -90,7 +90,8 @@ bis es eingeschaltet wird.
       kein Administratorpasswort und kein gemeinsames Konto.
     - **Experimentell: Entwicklungsmodus** ist standardmäßig aus. Er dient nur zum Testen, nie für den
       Produktivbetrieb: Er schaltet Tools für die Nextcloud-Apps frei, die nicht unter Weitere Nextcloud-Apps stehen,
-      und für externe Workflow-Dienste. Er kann auch die KI-Kennzeichnung von Dateien ausschalten. Siehe [Produktinformationen](product-information.md).
+      und für externe Workflow-Dienste. Er kann auch die KI-Kennzeichnung von Dateien ausschalten. Siehe [Produktinformationen](product-information.md)
+      und, bevor Sie ihn testen, [Die experimentellen Apps testen](experimental-apps.md).
     - Wird die App deaktiviert oder entfernt, löscht sie ihre Aufzeichnungen der Änderungen des Agenten und die
       Schlüssel, die Benutzer für externe Workflow-Dienste gespeichert haben (siehe [Ihre Daten](your-data.md)). Die
       Einstellungen der Organisation bleiben. Um die App zu entfernen und dies zu behalten, verwenden Sie

@@ -10,6 +10,7 @@ nav = [
     { "Ihre Daten" = "your-data.md" },
     { "KI-Kennzeichnung" = "ai-marks.md" },
     { "Wenn es nicht funktioniert" = "troubleshooting.md" },
+    { "Die experimentellen Apps testen" = "experimental-apps.md" },
     { "Weitere Hilfe" = "more-help.md" },
     { "Produktinformationen" = "product-information.md" },
   ] },

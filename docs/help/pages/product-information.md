@@ -101,7 +101,7 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 - The experimental setting (**Experimental: development mode**) is for testing only, never for production. It unlocks
   tools for other Nextcloud apps (such as Deck and Tables) and for outside workflow
   services (n8n, Windmill). Some of them send mail and messages to other people or call outside systems, and they are
-  untested. Your own cookie is passed on to Nextcloud's own address, and your key for an outside service goes to that
+  untested. Apart from n8n and Windmill workflow drafts, what they write carries no AI mark. Your own cookie is passed on to Nextcloud's own address, and your key for an outside service goes to that
   service. An administrator can also switch the AI marks on files off then: the agent writes files without a mark, and
   the approval card does not show whether marking is on. Do not publish such a file as if it carried one. If you publish
   such a text to inform the public on matters of public interest, you must label it as made with AI yourself.
@@ -164,7 +164,7 @@ Your Nextcloud administrator sets these in the Nextcloud administration, under "
 | **Your organisation's mail domains** | Mail the agent writes to anyone outside these domains, or to no one yet, starts with a line saying it was drafted with AI. The sender's own domain always counts as inside | none |
 | **Allow sending** (Mail, Talk) | The agent may send a mail or post a Talk message for people who turn on **Send for me (preview)** in their panel. Each message still waits for their Allow | off |
 | **Kind of data**, for each app | **Protected** is for special categories of personal data, such as health data; the agent then works only with a Fadenstack server set up for them. Whether processing them is lawful (Art. 9 GDPR) is for your organisation to check | Normal |
-| **Experimental: development mode** | Testing only. Turns on the tools for the Nextcloud apps not listed under **Other Nextcloud apps** and for outside workflow services, each with its own app value, and lets an administrator switch the AI marks off (`file_provenance_enabled` set to `0`); also allows HTTP on localhost | off |
+| **Experimental: development mode** | Testing only. Turns on the tools for the Nextcloud apps not listed under **Other Nextcloud apps** and for outside workflow services, each with its own app value, and lets an administrator switch the AI marks on files off (`file_provenance_enabled` set to `0`); also allows HTTP on localhost | off |
 
 The administrator cannot switch off the reports to the server, the server's check before each tool runs, or, in
 production, the AI marks. How long the journal is kept is fixed. There is no policy file as in the other agents.

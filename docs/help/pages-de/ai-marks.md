@@ -65,6 +65,12 @@ Verlangt Ihre Organisation die Kennzeichnung und lässt sie sich nicht anbringen
 sagt **Nicht kopiert: Diese Antwort konnte nicht als KI-generiert gekennzeichnet werden, und Ihre Organisation
 verlangt das.**
 
+## In den experimentellen Apps {#in-the-experimental-apps}
+
+Die Apps, die die experimentelle Einstellung eines Administrators öffnet, nur zum Testen gedacht, schreiben ohne
+Kennzeichnung, außer den Workflow-Entwürfen von Windmill und n8n. Veröffentlichen Sie nichts davon und geben Sie nichts davon
+weiter, als trüge es eine Kennzeichnung.
+
 ## Einen Text oder eine Datei prüfen {#check-a-text-or-a-file}
 
 Um herauszufinden, ob ein Text oder eine Datei eine Fadenstack-Kennzeichnung trägt, nutzen Sie **Inhalte prüfen** auf

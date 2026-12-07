@@ -68,6 +68,12 @@
 "Der Fadenstack Agent für Nextcloud hat eine Datei ohne KI-Kennzeichnung gespeichert" = "changes"
 "Warum wird in Nextcloud kein Rückgängigmachen angeboten?" = "changes"
 
+["experimental-apps.md"]
+"Wie teste ich die experimentellen Apps des Nextcloud-Agenten?" = ""
+"Wie schalte ich Deck, Tables oder Notes für den Agenten ein?" = "set-it-up"
+"Kennzeichnet der Agent, was er in den experimentellen Apps schreibt?" = "what-to-know-first"
+"Wie schalte ich die experimentellen Apps wieder aus?" = "switch-it-off"
+
 ["more-help.md"]
 "Wo ist die Datenschutzerklärung des Fadenstack Agent für Nextcloud?" = "privacy-and-terms"
 "Wo bekomme ich Hilfe zum Fadenstack Agent für Nextcloud?" = "ask-for-help"

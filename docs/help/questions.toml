@@ -68,6 +68,12 @@
 "The Fadenstack Agent for Nextcloud saved a file without an AI mark" = "changes"
 "Why is Undo not offered in Nextcloud?" = "changes"
 
+["experimental-apps.md"]
+"How do I test the experimental apps of the Nextcloud agent?" = ""
+"How do I turn on Deck, Tables or Notes for the agent?" = "set-it-up"
+"Does the agent mark what it writes in the experimental apps?" = "what-to-know-first"
+"How do I switch the experimental apps off again?" = "switch-it-off"
+
 ["more-help.md"]
 "Where is the privacy policy of the Fadenstack Agent for Nextcloud?" = "privacy-and-terms"
 "Where do I get help with the Fadenstack Agent for Nextcloud?" = "ask-for-help"

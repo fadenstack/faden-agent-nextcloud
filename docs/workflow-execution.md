@@ -1,5 +1,8 @@
 # Run a workflow and inspect its outcome
 
+> **Development mode only, for testing.** These tools are untested and not part of the release. The drafts carry a
+> signed AI origin; a run passes its input to the workflow without a mark. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+
 Your administrator enables each execution target separately. Connect your own
 engine account in **Settings → Workflow connections**. n8n also needs the
 configured webhook's dedicated key or supported [OAuth connection](n8n-oauth.md).

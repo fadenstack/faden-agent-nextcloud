@@ -85,7 +85,8 @@ also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there i
     - **Experimental: development mode** is off by default. It is for testing only, never for production: it unlocks
       tools for the Nextcloud apps not listed under Other Nextcloud apps, and for outside workflow services. It can
       also switch off the AI marks on files. See
-      [Product information](product-information.md).
+      [Product information](product-information.md), and before you test it,
+      [Test the experimental apps](experimental-apps.md).
     - Disabling or removing the app erases its records of the agent's changes and the keys people stored for outside
       workflow services (see [Your data](your-data.md)). The organisation's settings stay. To remove the app and keep
       them, use `occ app:remove --keep-data fadenstack_agent`.

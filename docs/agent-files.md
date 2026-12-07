@@ -1,5 +1,8 @@
 # Read an approved agent definition
 
+> **Development mode only, for testing.** This tool is untested and not part of the release; it only reads. How to
+> test it: [Test the experimental apps](help/pages/experimental-apps.md).
+
 The experimental `nc_agentfile_read` tool reads saved `.agent` files using a
 documented **declarative-agent manifest v1.9 subset**. It imports configuration
 as data into your existing Fadenstack conversation. It does not activate a new
