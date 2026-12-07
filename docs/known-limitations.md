@@ -11,8 +11,10 @@ for it:
 - **No named pilot yet.** The app has not run at a customer under a named pilot. That follows with the store
   release after this preview.
 
-The admin's **Experimental: development mode** stays off by default. When it is on, Mail, Talk and the workflow
-engines are untested and send content to other people, and HTTP on localhost is allowed. Use it for testing only.
+The admin's **Experimental: development mode** stays off by default. When it is on, the tools for the Nextcloud apps
+not listed under Other Nextcloud apps, and for workflow engines, can be turned on, each with its own setting; they are
+untested, and some send content to other people. An administrator can also switch the AI marks on files off
+(`file_provenance_enabled` set to `0`), and HTTP on localhost is allowed. Use it for testing only.
 
 The details below record earlier versions' limits and remain valid where they still apply.
 

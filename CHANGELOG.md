@@ -20,7 +20,14 @@ The 0.2 preview, planned as `0.2.0-beta.1` on the App Store's beta channel. It w
 only with a Fadenstack server (governed mode). See
 [known limitations](docs/known-limitations.md).
 
-### Added
+### Security fixes
+
+This is the app's first published release. It bundles DOMPurify 3.5.1 (the
+source's 0.1.16 had 3.4.17), with the fixes for GHSA-hrxw-jjj6-2g2j and
+GHSA-qm7q-q8h9-jg8q. Both concern DOMPurify's `SAFE_FOR_TEMPLATES` option, which
+nothing in the app sets.
+
+### New
 
 - Sign-in without a password: pair the browser with the configured Fadenstack
   server. Pairing and password sign-in share one in-memory token store.
@@ -264,6 +271,30 @@ what a person had the agent do. Chats and approvals stay in memory as before.
 and 0.3.1) that reaches this app. The SDK's other rows do not: this app uses no
 hooks, skills, web search, MCP servers, machine policy, own AI or chats kept in the
 browser.
+
+### Known limitations
+
+- The app works only with a Fadenstack server (governed mode).
+- No adversarial test across the tools yet: the full fault-injection suite
+  (concurrency, races, network boundaries) has not run against the app's tools.
+- No named pilot yet: the app has not run at a customer under a named pilot.
+- A model can write a call to a tool as text, for example
+  `[Tool call of nc_tasks_create with {...}]`, instead of making the call. Nothing
+  is changed then; ask again.
+- Some editors drop the AI mark of a copied answer when you paste it. The Help's
+  "AI marks" page lists the ones tested.
+- Messages from the Nextcloud server's side of the app (for example "The selected
+  file changed. Select and include it again.") and from the Fadenstack server can be
+  in English.
+- **Experimental: development mode** is off by default and for testing only. It
+  unlocks the tools for the Nextcloud apps not listed under Other Nextcloud apps,
+  and for workflow engines, each with its own setting; they are untested, and some
+  send content to other people. It also lets an administrator switch the AI marks
+  on files off (`file_provenance_enabled` set to `0`) and allows HTTP on localhost.
+- Earlier versions' limits, where they still apply: [known limitations](docs/known-limitations.md).
+
+Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
+<https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).
 
 ## [0.1.16] - 2026-11-11
 
