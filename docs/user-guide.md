@@ -30,8 +30,8 @@ other native actions have an audit trail. See [Mail and Talk](mail-talk.md) and
 
 Experimental [workflow engine connections and reads](workflow-engines.md) use
 your own Windmill or n8n API token stored encrypted in Nextcloud. This slice
-reads saved workflows and creates new private drafts after individual approval.
-Bounded execution requires separate approval. The
+reads saved workflows and creates new private, inactive drafts after individual
+approval. It starts no workflow: runs are refused in this release. The
 [native workspace](engine-workspace.md) has an explicit editor-pause handoff
 and user-requested child reload. OAuth, authenticated embedding, automatic
 editor refresh and full release acceptance remain gated.

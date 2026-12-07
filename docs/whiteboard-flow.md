@@ -1,7 +1,8 @@
 # Saved Whiteboard and personal Flow
 
-> **Development mode only, for testing.** These tools are untested and not part of the release. They write without
-> AI marks: do not publish or pass on what they write as if it were marked. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+> **Development mode only, for testing.** These tools are untested and not part of the release. In this release the
+> agent only reads these apps: their writes would go without an AI mark, so the write tools described below are
+> refused whatever the administrator sets. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
 
 These providers require administrator opt-in and the matching published agent
 tools. The native app stays on the left and chat stays on the right. Nextcloud

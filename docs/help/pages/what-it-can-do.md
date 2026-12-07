@@ -107,9 +107,10 @@ for you to send yourself, and does not post in Talk.
 
 ??? info "More about the experimental setting"
     Your administrator can switch on **Experimental: development mode** for testing. With further settings it lets the
-    agent use further Nextcloud apps (such as Deck, Tables, Notes and Forms), create folders, copy,
-    move and share files, and call outside workflow services. These tools are untested, may change, and some send
-    content to other people. It can also switch off the AI marks on files. Apart from the Windmill and n8n workflow
-    drafts, the tools of those apps write without AI marks. It is not meant for everyday work. Administrators who test it:
+    agent read further Nextcloud apps (such as Deck, Tables, Notes and Forms), create folders, copy, move and share
+    files, and save drafts in outside workflow services. In those apps the agent only reads; in a workflow service it
+    writes only new, inactive workflow drafts (also as a copy of an existing workflow), which carry an AI mark, and
+    starts no workflow. These tools are untested and may change. It is not meant for everyday work. Administrators who
+    test it:
     [Test the experimental apps](experimental-apps.md). The
     [Product information](product-information.md) page describes it.

@@ -1,7 +1,8 @@
 # Collectives, Forms, Notes and Bookmarks
 
-> **Development mode only, for testing.** These tools are untested and not part of the release. They write without
-> AI marks: do not publish or pass on what they write as if it were marked. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+> **Development mode only, for testing.** These tools are untested and not part of the release. In this release the
+> agent only reads these apps: their writes would go without an AI mark, so the write tools described below are
+> refused whatever the administrator sets. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
 
 Open the native app, then **Fadenstack Agent** in the Nextcloud header. Work on
 the left and chat on the right. Sign in to Fadenstack separately when needed;

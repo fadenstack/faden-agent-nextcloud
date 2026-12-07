@@ -1,7 +1,8 @@
 # Run a workflow and inspect its outcome
 
-> **Development mode only, for testing.** These tools are untested and not part of the release. The drafts carry a
-> signed AI origin; a run passes its input to the workflow without a mark. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+> **Not available in this release.** The run tools (`nc_windmill_run`, `nc_n8n_execute`) are offered nowhere and
+> refused before any request: a run would pass the agent's input to the workflow without an AI mark. This page records
+> how they worked in development mode; runs made with an earlier version stay inspectable. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
 
 Your administrator enables each execution target separately. Connect your own
 engine account in **Settings → Workflow connections**. n8n also needs the

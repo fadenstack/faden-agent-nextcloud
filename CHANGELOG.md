@@ -84,6 +84,14 @@ nothing in the app sets.
 
 ### Changed
 
+- **Experimental: development mode** no longer lets the agent write content without an AI
+  mark. In Tables, Deck, Collectives, Forms, Notes, Bookmarks, Whiteboard and Flow the
+  agent only reads, whatever the administrator sets. In Windmill and n8n it writes only new,
+  inactive workflow drafts (also as a copy of an existing workflow), which carry an AI
+  mark, and starts no workflow: the run tools (`nc_windmill_run`, `nc_n8n_execute`) are
+  refused before any request. The AI marks on files can no longer be switched off;
+  `file_provenance_enabled` is not read. Before, in this mode the agent could write in
+  those apps and run workflows, and an administrator could switch the marks on files off.
 - Mail and Talk work on the product default (no scope policy of the organisation's own). The agent can put what it read
   in the chat, Normal data from any app, file content included, into a draft or a message in the person's own Mail
   accounts and the Talk conversations they are in. The card still shows the full text and every recipient, and Send for
@@ -122,8 +130,10 @@ nothing in the app sets.
   it runs (see Data fields). The app refuses a server that does not offer the check. Each native
   write still asks for its own approval.
 - The administrator's development checkbox is now "Experimental: development
-  mode", off by default, with a warning in five languages: Mail, Talk and the
-  workflow engines are untested in this mode and send content to other people.
+  mode", off by default, with a warning in five languages: the tools it turns on are
+  untested; in the apps not listed under Other Nextcloud apps the agent only reads, and
+  in a workflow engine it writes only new, inactive drafts, which carry an AI mark, and
+  starts no workflow.
 - The store listing is in English, German, Spanish, French and Simplified
   Chinese, with three screenshots and links to the user help and the source.
   It says that the text of the files you include, and what the agent's tools
@@ -234,13 +244,13 @@ of this release.
 | Added | The person's time zone and local time (zone name, UTC offset, date and time) | Sent from the browser to the organisation's Fadenstack server and its model with each turn of the chat, at the start of the person's message | G | The model reads and gives times in the person's zone | On; the zone is the person's Nextcloud setting (Language and locale), else the browser's | As the organisation's server keeps the chat | No |
 | Added | Host tool check: `name`, `arguments` (the tool's full arguments; for a write, the text to be written), `tool_mode`, `origin`, `call_id`, `phase`, `schema_sha256`; headers `x-faden-conversation-id`, `x-faden-turn-id` | Sent from the browser to the organisation's Fadenstack server, `POST /v1/agents/{agent}/tools/check`, before each app tool call the model makes. In 0.1.16 only the person's own history commands were checked | G | The server's policy allows, asks for or refuses each call before the app runs it | On; no one can switch it off | Per the server's policy decision records | Yes |
 | Added | Pairing: `agent`, `device_label` ("Nextcloud Files"), `client` (`name` "Fadenstack Nextcloud", `version`, `os` "Browser") | Sent to the organisation's Fadenstack server, `POST /api/agent-tokens/pairings` | G | Sign in without typing the Fadenstack password into Nextcloud | Used when the person chooses pairing; the person | Per the server's sign-in records | Yes |
-| Changed | Header `X-Fadenstack-Agent-Token` (the short-lived Fadenstack access token) | Sent from the browser to the organisation's own Nextcloud server with each approved write; Nextcloud checks it with the Fadenstack server (`GET .../profile`) and never stores it | G | The Fadenstack server signs the AI mark under the person's own sign-in | Was: only with history or provider reads on. Now also whenever marking is on, which is always in production; only the experimental development mode can turn marking off | Not stored | No |
+| Changed | Header `X-Fadenstack-Agent-Token` (the short-lived Fadenstack access token) | Sent from the browser to the organisation's own Nextcloud server with each approved write; Nextcloud checks it with the Fadenstack server (`GET .../profile`) and never stores it | G | The Fadenstack server signs the AI mark under the person's own sign-in | Was: only with history or provider reads on. Now always, since the marks on files cannot be switched off | Not stored | No |
 | Added | Copy record: `content_sha256`, `text_sha256`, `media_type`, `edit_kind` ("generated"), `receipt_id`, `model`; then the placement report (tool `copy`, sink `clipboard`, which marks held; never the copied text). The copied HTML carries the record's id | Sent to the organisation's Fadenstack server, `POST /v1/agents/{agent}/provenance/records` and `.../provenance/placements`, each time the person copies an answer out of the chat | G | The AI mark on what leaves the chat (AI Act Art. 50(2)) | On; the organisation's marking policy decides whether a copy that cannot be marked is refused; the person cannot switch it off | Per the server's provenance records | Yes |
 | Added | Manifest `device` block: `os` (the browser's platform name, such as "Windows"), `app_version`, `plugins` and `mcp_programs` (both empty in this app) | Sent to the organisation's Fadenstack server, `PUT /v1/agents/{agent}/manifest`, when the agent starts | G | The console's list of devices per person | On; no one | Per the server's manifest records | Yes |
 | Added | `arguments_sha256` (the SHA-256 of a tool call's arguments, not the arguments) in the `tool.executed` and `approval.decided` events | Sent to the organisation's Fadenstack server, `POST /v1/agents/{agent}/events`, when the server's profile asks for it (Fadenstack 0.7.1 does) | G | Ties the server's record of each call to the arguments that were checked | On with Fadenstack 0.7.1; no one | Per the server's event records | Yes |
 | Added | Record of tool calls: one entry per call, with `time`, `app`, `agent`, `chat`, `turn`, `tool`, `class`, `source`, `server`, `decision`, `scope`, `outcome` and `argumentsSha256` (no content) | Kept in the page's memory only (the SDK's `MemoryAuditLog`); no browser database | G | Shows the person what the agent did and who allowed it | On; no switch | Gone when the page closes | Yes |
 | Changed | Action journal (`fdn_journal` and its `fdn_jr_*` tables: which change the agent made for whom, when, its state and an encrypted snapshot) and open approvals (`fdn_provider_tickets`) | Nextcloud's database | G | Undo and Redo of approved changes | On; no one | Was: 7 days for snapshots, 30 days for the rest, also after the account was deleted. Now also erased when the account is deleted, and when the app is disabled or removed | Yes (it records what a person had the agent do) |
-| Changed | A person's workflow-engine keys (user preferences `engine_connection_*`) | Nextcloud's database, sealed with the instance secret | G | Run n8n and Windmill workflows under the person's own key | Set by the person | Was: until the person disconnects or the account is deleted. Now also erased when the app is disabled or removed | No |
+| Changed | A person's workflow-engine keys (user preferences `engine_connection_*`) | Nextcloud's database, sealed with the instance secret | G | Read n8n and Windmill workflows and save new drafts under the person's own key | Set by the person | Was: until the person disconnects or the account is deleted. Now also erased when the app is disabled or removed | No |
 | Added | The agent's log in the browser: per entry the time, level, category, event, message and fields such as a tool's name, a request's route (as a template), status and duration, and turn and conversation ids; never a prompt, an answer, a file's text or a tool's arguments or result | The person's browser, IndexedDB `fadenstack-log:<tenant>:<user>`; the entries before the agent knows who is signed in: `fadenstack-log`, without a person | G | Troubleshooting: "Report a problem" copies its last 50 entries (tool names replaced) for the organisation's IT, on the person's click; nothing is sent | On; no switch. "Remove my data…" in "Your data in this browser" deletes the person's log; "Remove all my Fadenstack data in this browser…" also the one without a person | At most 500 entries; older than 7 days deleted at the next write; the oldest dropped first | Yes (it records which tools the agent ran for the person, and when) |
 | Changed | Link parameter `ref` (`nextcloud-panel`, `nextcloud-about`; before, `sdk-panel` and `sdk-about`) and `v` (the SDK's major.minor) | In the address of a fadenstack.com page the person opens from the panel; reaches fadenstack.com only when they open it | G | Lets the website and its support page tell which agent a visit came from | On; no one | Per fadenstack.com's privacy policy | No |
 | Added | `localStorage` key `fadenstack_agent.<Nextcloud user>.principal`: the tenant and user id of the Fadenstack account this Nextcloud user signed in with (the server's ids, as the SDK's database names in this browser already carry them) | This browser, on the Nextcloud server's site | G | Let "Remove my data" for that Fadenstack account find this Nextcloud user's panel settings | Written at each sign-in; no switch | With the user's panel settings: "Remove my data" by this user, or for the Fadenstack account they signed in with | No |
@@ -288,11 +298,10 @@ browser.
   in English.
 - **Experimental: development mode** is off by default and for testing only. It
   unlocks the tools for the Nextcloud apps not listed under Other Nextcloud apps,
-  and for workflow engines, each with its own setting; they are untested, and some
-  send content to other people. Apart from the Windmill and n8n workflow drafts,
-  these tools write without AI marks: do not publish or pass on what they write as if it
-  were marked. It also lets an administrator switch the AI marks on files off
-  (`file_provenance_enabled` set to `0`) and allows HTTP on localhost.
+  and for workflow engines, each with its own setting; they are untested. In those
+  apps the agent only reads; in a workflow service it writes only new, inactive
+  workflow drafts (also as a copy of an existing workflow), which carry an AI mark,
+  and starts no workflow. It also allows HTTP on localhost.
 - Earlier versions' limits, where they still apply: [known limitations](docs/known-limitations.md).
 
 Report a vulnerability to security@fadenstack.com, never in a public issue. Help:

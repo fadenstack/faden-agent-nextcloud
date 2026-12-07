@@ -67,8 +67,13 @@ the native publisher-pinning checks.
 
 Real native/LLM evidence and its isolated, resumable harness live in the private
 dev repository under `nextcloud/maintenance/provenance-merge-2026-11-11/`.
-Transport-only CI deliberately sets `file_provenance_enabled=0`; it cannot
-certify signing, UI approval or file-mark persistence.
+Transport-only CI has no Fadenstack sign-in and no signer. Since the AI marks on
+files are always on (7 Dec 2026), CI checks that a valid file write is refused
+(401) and saves nothing, and that name, permission and stale-ETag checks still
+answer first. It no longer covers the file-write transport: approval, commit, the
+create protocol and a conflict after approval. The unit tests and the governed
+run against a real Fadenstack server cover them; a test signer for CI is planned.
+CI cannot certify signing, UI approval or file-mark persistence.
 
 ## Search release tests and representative data
 

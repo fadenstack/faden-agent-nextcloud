@@ -13,9 +13,9 @@ for it:
 
 The admin's **Experimental: development mode** stays off by default. When it is on, the tools for the Nextcloud apps
 not listed under Other Nextcloud apps, and for workflow engines, can be turned on, each with its own setting; they are
-untested, and some send content to other people. Apart from the Windmill and n8n workflow drafts, these tools write
-without AI marks: do not publish or pass on what they write as if it were marked. An administrator can also switch the AI
-marks on files off (`file_provenance_enabled` set to `0`), and HTTP on localhost is allowed. Use it for testing only.
+untested. In those apps the agent only reads; in a workflow service it writes only new, inactive workflow drafts
+(also as a copy of an existing workflow), which carry an AI mark, and starts no workflow. HTTP on localhost is
+allowed. The AI marks on files stay on in this mode too. Use it for testing only.
 
 The details below record earlier versions' limits and remain valid where they still apply.
 

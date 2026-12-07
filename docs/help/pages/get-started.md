@@ -83,8 +83,8 @@ also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there i
     - Each person's access to Nextcloud always comes from their own Nextcloud session. The app stores no
       administrator password and no shared account.
     - **Experimental: development mode** is off by default. It is for testing only, never for production: it unlocks
-      tools for the Nextcloud apps not listed under Other Nextcloud apps, and for outside workflow services. It can
-      also switch off the AI marks on files. See
+      tools for the Nextcloud apps not listed under Other Nextcloud apps, where the agent only reads, and for outside
+      workflow services, where it writes only new, inactive drafts with an AI mark and starts no workflow. See
       [Product information](product-information.md), and before you test it,
       [Test the experimental apps](experimental-apps.md).
     - Disabling or removing the app erases its records of the agent's changes and the keys people stored for outside

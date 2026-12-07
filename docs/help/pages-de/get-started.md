@@ -89,8 +89,9 @@ bis es eingeschaltet wird.
     - Der Zugriff jedes Benutzers auf Nextcloud kommt immer aus seiner eigenen Nextcloud-Sitzung. Die App speichert
       kein Administratorpasswort und kein gemeinsames Konto.
     - **Experimentell: Entwicklungsmodus** ist standardmäßig aus. Er dient nur zum Testen, nie für den
-      Produktivbetrieb: Er schaltet Tools für die Nextcloud-Apps frei, die nicht unter Weitere Nextcloud-Apps stehen,
-      und für externe Workflow-Dienste. Er kann auch die KI-Kennzeichnung von Dateien ausschalten. Siehe [Produktinformationen](product-information.md)
+      Produktivbetrieb: Er schaltet Tools für die Nextcloud-Apps frei, die nicht unter Weitere Nextcloud-Apps stehen
+      und in denen der Agent nur liest, und für externe Workflow-Dienste, in denen er nur neue, inaktive Entwürfe mit
+      KI-Kennzeichnung schreibt und keinen Workflow startet. Siehe [Produktinformationen](product-information.md)
       und, bevor Sie ihn testen, [Die experimentellen Apps testen](experimental-apps.md).
     - Wird die App deaktiviert oder entfernt, löscht sie ihre Aufzeichnungen der Änderungen des Agenten und die
       Schlüssel, die Benutzer für externe Workflow-Dienste gespeichert haben (siehe [Ihre Daten](your-data.md)). Die

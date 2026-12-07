@@ -1,7 +1,7 @@
 # Native workflow workspace
 
-> **Development mode only, for testing.** These tools are untested and not part of the release. The drafts carry a
-> signed AI origin; a run passes its input to the workflow without a mark. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+> **Development mode only, for testing.** These tools are untested and not part of the release. The agent reads
+> workflows and writes only new, inactive drafts, which carry a signed AI origin, and starts no workflow. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
 
 This experimental page keeps the native engine on the left and Fadenstack chat
 on the right. It uses the ordinary engine UI, without changing either the

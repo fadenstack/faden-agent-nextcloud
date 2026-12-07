@@ -1,7 +1,8 @@
 # Workflow engine connections, reads, drafts and approved runs
 
-> **Development mode only, for testing.** These tools are untested and not part of the release. The drafts carry a
-> signed AI origin; a run passes its input to the workflow without a mark. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
+> **Development mode only, for testing.** These tools are untested and not part of the release. The agent reads
+> workflows and writes only new, inactive drafts, which carry a signed AI origin, and starts no workflow: a run would
+> pass its input to the workflow without a mark, so the run tools described below are refused before any request. How to test them: [Test the experimental apps](help/pages/experimental-apps.md).
 
 For step-by-step approval, Stop and read-only recovery, see
 [Run a workflow and inspect its outcome](workflow-execution.md).

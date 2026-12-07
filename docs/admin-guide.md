@@ -137,9 +137,9 @@ storage failure after saving is reported without repeating the save.
 This native path conservatively marks changed corrections and refuses unsupported
 visible-label or strict long-text watermark requirements. It does not attest a
 generation watermark. PHP's intl extension supplies the shared NFC normalization.
-The explicit `file_provenance_enabled=0` switch works only in development mode
-for unsigned local transport fixtures. Production ignores that opt-out. Marking
-does not enable providers or grant native access.
+The marks on files cannot be switched off: the app no longer reads
+`file_provenance_enabled`, also in development mode. Marking does not enable
+providers or grant native access.
 
 Keep deployment validation separate from measured local performance. Large or
 remote storage and native index configuration can change query times. The client

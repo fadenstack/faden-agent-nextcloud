@@ -14,8 +14,7 @@ reader reads this line when you move into the message box.
 ## In the files the agent saves
 
 Each file the agent creates or replaces gets a record that your organisation's Fadenstack server signs, unless the
-file needs no mark: a translation, a correction or a short label. An administrator's experimental setting, meant for
-testing only, can also switch the marks off. Nextcloud keeps the record in the file's metadata.
+file needs no mark: a translation, a correction or a short label. Nextcloud keeps the record in the file's metadata.
 A Markdown file (`.md`) also starts with a short header, its front
 matter, that says `ai-generated: true` and names the record (`ai-record-id`). Nextcloud Text shows it as a box at the
 top of the file.
@@ -62,8 +61,9 @@ this answer could not be marked as AI-generated, and your organisation requires 
 
 ## In the experimental apps
 
-The apps an administrator's experimental setting opens, meant for testing only, write without marks, apart from the
-Windmill and n8n workflow drafts. Do not publish or pass on what they write as if it carried a mark.
+In the apps an administrator's experimental setting opens, meant for testing only, the agent only reads. In a workflow
+service (Windmill, n8n) it writes only new, inactive workflow drafts (also as a copy of an existing workflow), which
+carry an AI mark, and starts no workflow.
 
 ## Check a text or a file
 
