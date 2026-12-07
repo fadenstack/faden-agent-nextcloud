@@ -34,7 +34,7 @@
     "@nextcloud/l10n": "^3.1.0",
     "@nextcloud/router": "^3.2.0",
     "@nextcloud/vue": "^9.8.2",
-    "dompurify": "^3.4.16",
+    "dompurify": "^3.5.0",
     "ical.js": "2.2.1",
     "pdfjs-dist": "^6.5.438",
     "vue": "^3.5.42"
@@ -60,9 +60,10 @@
     "npm": "^11.3.0"
   },
   "overrides": {
+    "dompurify": "$dompurify",
     "webdav": {
-      "minimatch": "^11.0.1",
-      "fast-xml-parser": "^5.12.0"
+      "minimatch": "^11.0.10",
+      "fast-xml-parser": "^5.12.1"
     },
     "@fadenstack/client": "0.3.2",
     "@fadenstack/agents": "0.3.2",
