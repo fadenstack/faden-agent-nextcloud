@@ -118,7 +118,8 @@ final class ContentDiscoveryTest extends TestCase {
 		self::assertSame([], $caps['forms']['tools']);
 		self::assertSame(429, $caps['forms']['nativeStatus']);
 		self::assertTrue($caps['bookmarks']['enabled']);
-		self::assertSame(['nc_bookmarks_read', 'nc_bookmarks_create'], $caps['bookmarks']['tools']);
+		self::assertSame(['nc_bookmarks_read'], $caps['bookmarks']['tools'], 'the development option opens no write that would go without an AI mark');
+		self::assertFalse($caps['bookmarks']['canWrite']);
 		self::assertSame(1, count(array_filter($trace->paths, static fn ($path) => $path === '/ocs/v2.php/apps/forms/api/v3/forms/7')));
 	}
 }

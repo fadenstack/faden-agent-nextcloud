@@ -45,8 +45,12 @@ class Configuration {
 		return $this->config->getAppValue(Application::APP_ID, 'history_enabled', '0') === '1';
 	}
 
+	/**
+	 * The AI marks on files are always on. The development option no longer reads `file_provenance_enabled`
+	 * (owner, 7 Dec 2026): every file the agent writes is marked as the marking policy requires.
+	 */
 	public function fileProvenanceEnabled(): bool {
-		return !$this->get()['development'] || $this->config->getAppValue(Application::APP_ID, 'file_provenance_enabled', '1') === '1';
+		return true;
 	}
 
 	/** Distinct server-controlled opt-in for verified read-only Files tools (nc_files_organize_read, nc_files_shares_read). Default false. */

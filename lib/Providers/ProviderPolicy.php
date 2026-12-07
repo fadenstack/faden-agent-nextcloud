@@ -13,6 +13,12 @@ use OCP\IUserSession;
 
 /** Separate provider scopes preserve the existing Files policy and its legacy defaults. */
 final class ProviderPolicy {
+	/**
+	 * Apps whose tools would write without an AI mark. The development option opens their reads only; their writes
+	 * stay refused whatever the administrator sets (owner, 7 Dec 2026).
+	 */
+	public const READ_ONLY = ['tables', 'deck', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow'];
+
 	public function __construct(
 		private IConfig $config,
 		private Configuration $configuration,
@@ -45,7 +51,8 @@ final class ProviderPolicy {
 			$config = ProviderPolicyDocument::section($value[$section]);
 			$collections = $config['collections'];
 			$sourceClass = $config['sourceClass'];
-			$writesAllowed = $config['writesEnabled'] && $this->configuration->providerWritesEnabled($section);
+			$writesAllowed = $config['writesEnabled'] && $this->configuration->providerWritesEnabled($section)
+				&& !in_array($section, self::READ_ONLY, true);
 			// The administrator's "Allow sending" (Mail and Talk); the person's own "Send for me" is checked apart (SendForMe).
 			$sendAllowed = $writesAllowed && $config['sendEnabled'] && in_array($section, ProviderPolicyDocument::SENDING, true);
 		} catch (\OutOfBoundsException) {

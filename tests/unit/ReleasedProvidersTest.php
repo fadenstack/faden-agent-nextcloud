@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\FadenstackAgent\Tests;
 
+use OCA\FadenstackAgent\Providers\ProviderPolicy;
 use OCA\FadenstackAgent\Providers\ProviderPolicyDocument;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\Problem;
@@ -129,10 +130,40 @@ class ReleasedProvidersTest extends TestCase {
 		self::assertSame('{"version":2}', $this->values['provider_policy']);
 	}
 
-	public function testTheMarksOnFilesCannotBeTurnedOffWithoutTheDevelopmentOption(): void {
+	public function testTheMarksOnFilesCannotBeTurnedOff(): void {
 		$values = ['file_provenance_enabled' => '0', 'provider_reads_enabled' => '1', 'provider_policy' => self::policy(['calendar' => self::on()])];
 		self::assertTrue((new Configuration($this->config($values)))->fileProvenanceEnabled());
-		self::assertFalse((new Configuration($this->config(['development' => '1', ...$values])))->fileProvenanceEnabled());
+		self::assertTrue((new Configuration($this->config(['development' => '1', ...$values])))->fileProvenanceEnabled(), 'not even with the development option');
+	}
+
+	private function policies(array $sections): ProviderPolicy {
+		$config = $this->config(['integration_enabled' => '1', 'server_url' => 'https://cloud.example.test', 'agent' => 'test', 'development' => '1',
+			'provider_reads_enabled' => '1', 'provider_writes_enabled' => '1', 'provider_policy' => self::policy($sections)]);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('synthetic-owner');
+		$users = $this->createMock(IUserSession::class);
+		$users->method('getUser')->willReturn($user);
+		return new ProviderPolicy($config, new Configuration($config), new ScopePolicy($config, $this->createMock(IRootFolder::class), $users, $this->createMock(IManager::class)), $users);
+	}
+
+	public static function readOnlyApps(): array {
+		return [
+			'tables' => ['structured', 'tables', '5'], 'deck' => ['structured', 'deck', '5'],
+			'collectives' => ['content', 'collectives', '5'], 'forms' => ['content', 'forms', '7'],
+			'notes' => ['content', 'notes', 'personal'], 'bookmarks' => ['content', 'bookmarks', 'personal'],
+			'whiteboard' => ['workflow', 'whiteboard', 'personal'], 'flow' => ['workflow', 'flow', 'personal'],
+		];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('readOnlyApps')]
+	public function testTheDevelopmentOptionOpensOnlyReadsForAppsThatWouldWriteWithoutAMark(string $kind, string $app, string $collection): void {
+		self::assertSame(['tables', 'deck', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow'], ProviderPolicy::READ_ONLY);
+		$policies = $this->policies([$app => self::on([$collection], true), 'calendar' => self::on(['personal'], true), 'windmill' => self::on(['engine-test'], true)]);
+		$policy = $policies->{$kind}($app);
+		self::assertSame([$collection], $policy['collections'], 'reads stay');
+		self::assertFalse($policy['writesEnabled'], 'writes stay refused whatever the administrator sets');
+		self::assertTrue($policies->calendar()['writesEnabled'], 'a released app keeps its writes');
+		self::assertTrue($policies->engine('windmill')['writesEnabled'], 'workflow drafts carry a signed AI origin');
 	}
 
 	private function scopeTools(array $values): array {

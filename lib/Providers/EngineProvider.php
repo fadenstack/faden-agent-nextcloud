@@ -58,36 +58,7 @@ final class EngineProvider {
 		$rows = $this->reads->capabilities();
 		foreach ($rows as &$row) {
 			$policy = $this->policies->engine($row['provider']);
-			if ($row['provider'] === 'n8n' && $policy['writesEnabled'] && EngineRunPlan::canMove($policy)
-				&& $this->configuration->folderDispatchSupported() && in_array(N8nExecutePlan::TOOL, $policy['processing']['tools'], true)) {
-				foreach ($this->n8nRuns->targetRows() as $target) {
-					try {
-						$this->n8nRuns->prepare(['targetId' => $target['id'], 'dataJson' => '{}'], str_repeat('0', 48));
-						$row['tools'][] = N8nExecutePlan::TOOL;
-						$row['canWrite'] = true;
-						$row['conflict'] = 'native';
-						$row['history'] = 'audit-only';
-						break;
-					} catch (Problem) { /* Unconfigured/unauthorized secrets grant no execution tool. */
-					}
-				}
-			}
-			if ($row['provider'] === 'windmill' && $policy['writesEnabled'] && EngineRunPlan::canMove($policy)
-				&& $this->configuration->folderDispatchSupported() && in_array(EngineRunPlan::TOOL, $policy['processing']['tools'], true)) {
-				foreach ($policy['collections'] as $id) {
-					foreach ($this->runs->targets($id) as $reference) {
-						try {
-							$this->runs->prepare(['connectionId' => $id, 'reference' => $reference, 'argsJson' => '{}'], str_repeat('0', 48));
-							$row['tools'][] = EngineRunPlan::TOOL;
-							$row['canWrite'] = true;
-							$row['conflict'] = 'native';
-							$row['history'] = 'audit-only';
-							break 2;
-						} catch (Problem) { /* No unverified run capability. */
-						}
-					}
-				}
-			}
+			// No run tool: a run passes the agent's input to the workflow without an AI mark (see prepare()).
 			$tool = EngineDraftPlan::TOOLS[$row['provider']];
 			if (!$policy['writesEnabled'] || !EngineDraftPlan::canMove($policy) || !$this->configuration->folderDispatchSupported() || !in_array($tool, $policy['processing']['tools'], true)) {
 				continue;
@@ -107,11 +78,12 @@ final class EngineProvider {
 		return $rows;
 	}
 	private function prepare(string $tool, array $args, string $id): array {
-		$p = match ($tool) {
-			EngineRunPlan::TOOL => $this->runs->prepare($args, $id),
-			N8nExecutePlan::TOOL => $this->n8nRuns->prepare($args, $id),
-			default => $this->plans->prepare($tool, $args, $id),
-		};
+		// A run passes the agent's input to the workflow without an AI mark, so this release refuses it before any
+		// request (owner, 7 Dec 2026). Drafts carry a signed AI origin; earlier runs stay inspectable.
+		if (in_array($tool, [EngineRunPlan::TOOL, N8nExecutePlan::TOOL], true)) {
+			throw new Problem('Workflow runs are not available in this release.', 403);
+		}
+		$p = $this->plans->prepare($tool, $args, $id);
 		// Server-side approval/dispatch must also notice browser destination
 		// removal or changes, even for fresh drafts with no retained sources.
 		return [...$p, 'workspaceBinding' => $this->workspace?->revisionFor($p['connectionId'], $p['connectionRevision'], $p['resource']['policyVersion'])];

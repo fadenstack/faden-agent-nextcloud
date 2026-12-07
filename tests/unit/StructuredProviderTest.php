@@ -96,6 +96,17 @@ final class StructuredProviderTest extends TestCase {
 		self::assertFalse($value['rights']['manage']);
 		self::assertSame('unknown', $value['audience']);
 	}
+	public function testTheDevelopmentOptionKeepsTablesReadOnlyWhateverTheSwitches(): void {
+		[$authority] = $this->fixture('{"id":5,"title":"Table","ownership":"alice"}');
+		$value = $authority->collection('tables', 5);
+		self::assertFalse($value['policy']['writesEnabled']);
+		try {
+			$authority->resource(new JournalResource('tables', 'collection:5/row:9', 'collection:5/row:9'), true);
+			self::fail('A Tables write would go without an AI mark and must be refused.');
+		} catch (Problem $error) {
+			self::assertSame(403, $error->status);
+		}
+	}
 	public function testMissingNativeAppStopsBeforeTransport(): void {
 		[$authority, $client] = $this->fixture('{}', false);
 		$client->expects(self::never())->method('request');

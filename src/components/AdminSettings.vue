@@ -172,13 +172,13 @@ async function saveProviders() {
 						<NcFormBoxSwitch v-model="config.development" :label="t('fadenstack_agent', 'Experimental: development mode')">
 							<template #description>
 								<!-- The warning below, for screen readers on the switch itself. -->
-								<span class="hidden-visually">{{ t('fadenstack_agent', 'Turns on the tools for the Nextcloud apps not listed under Other Nextcloud apps, and for workflow engines. They are untested, and some send content to other people. It also allows HTTP on localhost. Use it for testing only, never in production.') }}</span>
+								<span class="hidden-visually">{{ t('fadenstack_agent', 'Turns on the tools for the Nextcloud apps not listed under Other Nextcloud apps, and for workflow engines. They are untested. In those apps the agent only reads; in a workflow engine it writes only new, inactive drafts, which carry an AI mark, and starts no workflow. It also allows HTTP on localhost. Use it for testing only, never in production.') }}</span>
 							</template>
 						</NcFormBoxSwitch>
 					</NcFormBox>
 					<NcNoteCard type="warning"
 						aria-hidden="true"
-						:text="t('fadenstack_agent', 'Turns on the tools for the Nextcloud apps not listed under Other Nextcloud apps, and for workflow engines. They are untested, and some send content to other people. It also allows HTTP on localhost. Use it for testing only, never in production.')" />
+						:text="t('fadenstack_agent', 'Turns on the tools for the Nextcloud apps not listed under Other Nextcloud apps, and for workflow engines. They are untested. In those apps the agent only reads; in a workflow engine it writes only new, inactive drafts, which carry an AI mark, and starts no workflow. It also allows HTTP on localhost. Use it for testing only, never in production.')" />
 				</div>
 				<div class="fadenstack-settings__actions">
 					<NcButton type="submit" variant="primary" :disabled="saving">

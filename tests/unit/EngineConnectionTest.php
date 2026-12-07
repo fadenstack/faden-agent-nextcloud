@@ -21,6 +21,7 @@ use OCA\FadenstackAgent\Providers\EngineRunPlan;
 use OCA\FadenstackAgent\Providers\EngineVault;
 use OCA\FadenstackAgent\Providers\EngineWebhookTargets;
 use OCA\FadenstackAgent\Providers\EngineWorkspace;
+use OCA\FadenstackAgent\Providers\N8nExecutePlan;
 use OCA\FadenstackAgent\Providers\N8nOAuthClient;
 use OCA\FadenstackAgent\Providers\N8nOAuthConfiguration;
 use OCA\FadenstackAgent\Providers\N8nOAuthService;
@@ -970,6 +971,43 @@ final class EngineConnectionTest extends TestCase {
 			}), 503);
 		}
 		self::assertCount(4, $state->trace, 'No retry within any request.');
+	}
+	public function testNoRunToolIsOfferedAndARunIsRefusedBeforeAnyRequest(): void {
+		[$reads, $vault, $state, $policy, $broker, $config] = $this->reads('windmill');
+		$config->method('getSystemValueBool')->willReturn(true);
+		$config->method('getSystemValueString')->willReturn('');
+		$state->settings['provider_writes_enabled'] = '1';
+		$provider = json_decode($state->settings['provider_policy'], true);
+		$provider['windmill']['writesEnabled'] = true;
+		$state->settings['provider_policy'] = json_encode($provider);
+		$scope = json_decode($state->settings['scope_policy'], true);
+		$scope['tools'][] = EngineRunPlan::TOOL;
+		$scope['destinationAudiences'] = ['unknown'];
+		$scope['movements'] = [['source' => 'standard', 'destination' => 'unknown']];
+		$state->settings['scope_policy'] = json_encode($scope);
+		$state->settings['engine_run_targets'] = json_encode([['connectionId' => 'engine-test', 'reference' => 'u/alice/test']]);
+		$state->beforeResponse = static function (string $url) use ($state): void {
+			$state->body = str_ends_with($url, '/users/whoami') ? '{"username":"alice"}'
+				: '{"path":"u/alice/test","version_id":7,"archived":false,"is_draft":false,"value":{"modules":[]},"schema":{}}';
+		};
+		$args = ['connectionId' => 'engine-test', 'reference' => 'u/alice/test', 'argsJson' => '{}'];
+		$runs = new EngineRunPlan(new EngineAuthority($vault, $broker, $policy), $reads, new Configuration($config), $config);
+		self::assertSame('7', $runs->prepare($args, str_repeat('a', 48))['payload']['version'], 'the policy alone would allow this run');
+		$type = new \ReflectionClass(EngineProvider::class);
+		$engine = $type->newInstanceWithoutConstructor();
+		foreach (['reads' => $reads, 'policies' => $policy, 'configuration' => new Configuration($config), 'native' => new EngineAuthority($vault, $broker, $policy), 'runs' => $runs] as $name => $value) {
+			$type->getProperty($name)->setValue($engine, $value);
+		}
+		$rows = $engine->capabilities();
+		self::assertNotSame([], $rows);
+		foreach ($rows as $row) {
+			self::assertNotContains(EngineRunPlan::TOOL, $row['tools'], 'a run passes its input to the workflow without an AI mark');
+		}
+		$state->trace = [];
+		foreach ([EngineRunPlan::TOOL, N8nExecutePlan::TOOL] as $tool) {
+			$this->refused(fn () => $type->getMethod('prepare')->invoke($engine, $tool, $args, str_repeat('b', 48)), 403);
+		}
+		self::assertSame([], $state->trace, 'refused before any request');
 	}
 	public function testRunPolicyRequiresExplicitTargetAndUnknownAudienceGrantBeforeHttp(): void {
 		[$reads, $vault, $state, $policy, $broker, $config] = $this->reads('windmill');

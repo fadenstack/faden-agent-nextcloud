@@ -50,31 +50,9 @@ await alice.api('/search/plan',{filters:{scope,sort_by:'name',sort_direction:'as
 const anotherSession = new User('pilot-alice'); await anotherSession.login()
 await anotherSession.api('/search/plan',{filters:{scope,sort_by:'name',sort_direction:'asc',limit:2,cursor:first.next_cursor}},400)
 
+// The AI marks on files are always on, and this fixture has no Fadenstack sign-in to sign them: a nested create is
+// refused before a preview and nothing is saved. The create protocol is covered by the unit tests and the governed run.
 const c = await alice.files().select(Number(scope.split(':').at(-1)))
-const create = await alice.files().propose(c.id,{operation:'create',filename:'Approved nested summary.md',content:'# Approved nested summary'})
-await alice.files().approve(create.id)
-const legacy = await alice.request(`/index.php/apps/fadenstack_agent/proposals/${create.id}/commit`,{method:'POST',headers:{'Content-Type':'application/json','X-Fadenstack-Session':alice.binding},body:'{}'})
-assert.equal(legacy.status,409)
-assert.match((await legacy.json()).message,/Reload.*No file was created/)
+await alice.api('/proposals',{contextId:c.id,operation:'create',filename:'Approved nested summary.md',content:'# Approved nested summary'},401)
 assert.equal((await alice.dav(folder+'/Approved nested summary.md','GET')).status,404)
-metrics.checks++
-const written = await alice.files().commit(create.id)
-assert.equal(written.file.path,'/'+folder+'/Approved nested summary.md')
-assert.equal(await (await alice.dav(folder+'/Approved nested summary.md','GET')).text(),'# Approved nested summary')
-await alice.api('/creations/finish',{receiptId:create.id},410)
-
-// Native If-None-Match protects the interval after app approval too.
-const current = await alice.files().select(Number(scope.split(':').at(-1)))
-const race = await alice.files().propose(current.id,{operation:'create',filename:'External author wins.md',content:'# Must not overwrite'})
-await alice.files().approve(race.id)
-const planResponse = await alice.request(`/index.php/apps/fadenstack_agent/proposals/${race.id}/commit`,{method:'POST',headers:{'Content-Type':'application/json','X-Fadenstack-Session':alice.binding},body:'{"createProtocol":1}'})
-assert.equal(planResponse.status,200)
-const plan = await planResponse.json()
-assert.equal(plan.kind,'dav-create')
-await bob.api('/creations/finish',{receiptId:plan.receiptId},410)
-assert.equal((await alice.dav(folder+'/External author wins.md','PUT','# External author content')).status,201)
-const prevented = await alice.request('/remote.php/dav'+plan.dav_path,{method:'PUT',body:plan.content,headers:{'If-None-Match':'*','Content-Type':'text/plain'}})
-assert.equal(prevented.status,412)
-assert.equal(await (await alice.dav(folder+'/External author wins.md','GET')).text(),'# External author content')
-await alice.api('/creations/finish',{receiptId:plan.receiptId},409)
-console.log(`Search/share/cursor/nested-write security assertions passed on ${base}; ${metrics.checks} authenticated API checks. Fixtures retained: ${folder}`)
+console.log(`Search/share/cursor/write-refusal security assertions passed on ${base}; ${metrics.checks} authenticated API checks. Fixtures retained: ${folder}`)
