@@ -287,6 +287,12 @@ browser.
 - The app works only with a Fadenstack server (governed mode).
 - No adversarial test across the tools yet: the full fault-injection suite
   (concurrency, races, network boundaries) has not run against the app's tools.
+- Text the agent reads (files, mails, Talk messages, calendar and contact entries)
+  reaches the model as plain tool results: marked as data in the agent's instructions,
+  not fenced. A misled model can propose a wrong change or write a misleading link.
+  Every change and every message still waits for your **Allow** on a card that shows
+  it, as long as your organisation's definition of the agent keeps that rule (the
+  published one does).
 - No named pilot yet: the app has not run at a customer under a named pilot.
 - A model can write a call to a tool as text, for example
   `[Tool call of nc_tasks_create with {...}]`, instead of making the call. Nothing
