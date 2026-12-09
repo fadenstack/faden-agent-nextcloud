@@ -11,6 +11,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\Files\NotFoundException;
 use OCP\Files\Storage\ISharedStorage;
 use OCP\Files\Storage\IStorage;
 use OCP\IConfig;
@@ -21,7 +22,12 @@ use OCP\Share\IManager;
 use OCP\Share\IShare;
 use PHPUnit\Framework\TestCase;
 
-/** A file from a share with download turned off is metadata only: its contents never reach the agent. */
+/**
+ * A file from a share with download turned off is metadata only: its contents never reach the agent.
+ *
+ * OWASP ASVS 5.0 V8.2.2 (data-specific access) and V8.3.3 (the agent acts with the permissions of the person it acts
+ * for, here the share's download permission, not with what Nextcloud's PHP file API would open).
+ */
 final class ShareDownloadTest extends TestCase {
 	private const HOME = '/bob/files';
 
@@ -90,6 +96,14 @@ final class ShareDownloadTest extends TestCase {
 		$file = $this->chain(['/bob/files/f' => $mount, '/bob/files/f/sub' => $mount, '/bob/files/f/sub/deep.md' => $mount]);
 		self::assertFalse(ShareDownload::allowed($file, self::HOME));
 		self::assertSame(1, $reads, 'One mount is asked once.');
+	}
+
+	public function testAFolderAboveThatCannotBeFoundCountsAsOff(): void {
+		$file = $this->createMock(File::class);
+		$file->method('getPath')->willReturn('/bob/files/gone/notes.md');
+		$file->method('getStorage')->willReturn($this->home());
+		$file->method('getParent')->willThrowException(new NotFoundException());
+		self::assertFalse(ShareDownload::allowed($file, self::HOME));
 	}
 
 	public function testEveryShareAboveTheNodeCounts(): void {

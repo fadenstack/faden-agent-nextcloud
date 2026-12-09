@@ -22,7 +22,8 @@ final class ShareDownload {
 
 	/**
 	 * False when the node, or any folder above it up to the person's home folder, is mounted from a share whose download
-	 * permission is off. A share whose attributes cannot be read counts as off.
+	 * permission is off. A share whose attributes cannot be read, or a folder above the node that cannot be found, counts
+	 * as off.
 	 */
 	public static function allowed(Node $node, string $homePath): bool {
 		$home = rtrim($homePath, '/');
@@ -52,7 +53,7 @@ final class ShareDownload {
 			try {
 				$current = $current->getParent();
 			} catch (NotFoundException) {
-				return true;
+				return false;
 			}
 		}
 	}
