@@ -353,6 +353,11 @@ class ScopePolicy {
 			throw new Problem('The source is unavailable in the configured agent scope.', 404);
 		}
 		if ($probe && in_array($purpose, ['read', 'history'], true) && $node instanceof File) {
+			// The probe opens the contents. Nextcloud's PHP file API opens a file from a share with download turned
+			// off as it opens any other (only its DAV and download paths refuse), so ask the share itself first.
+			if (!ShareDownload::allowed($node, $this->root->getUserFolder($this->uid())->getPath())) {
+				throw new Problem(ShareDownload::MESSAGE, 403);
+			}
 			$stream = $node->fopen('rb');
 			if (!is_resource($stream)) {
 				throw new Problem('The source is unavailable in the configured agent scope.', 403);
