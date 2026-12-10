@@ -82,8 +82,9 @@ for you to send yourself, and does not post in Talk.
 
 ## What it works on
 
-- Your own Files: what you can open in Nextcloud, including files others shared with you. Your Nextcloud
-  permissions apply to every step; the agent cannot open what you cannot.
+- Your own Files: what you can open in Nextcloud, including files others shared with you. A file shared with you
+  without download permission ("Allow download and sync" turned off) is the exception: the agent sees its name and
+  details, not its contents. Your Nextcloud permissions apply to every step; the agent cannot open what you cannot.
 - In Files it writes only into your own files and shares nothing with anyone. In Mail and Talk it can put what it read
   in this chat, file content included, into a draft or a message. The card shows the full text and every recipient, and
   it saves or sends nothing before you select **Allow**. It does not post in public or listed Talk conversations, and it

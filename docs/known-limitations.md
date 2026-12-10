@@ -17,6 +17,9 @@ untested. In those apps the agent only reads; in a workflow service it writes on
 (also as a copy of an existing workflow), which carry an AI mark, and starts no workflow. HTTP on localhost is
 allowed. The AI marks on files stay on in this mode too. Use it for testing only.
 
+A file shared with you with download turned off ("Allow download and sync" unticked) is metadata only for the
+agent, from 0.2.0-beta.2: it sees the file's name and details, not its contents.
+
 The details below record earlier versions' limits and remain valid where they still apply.
 
 - The mandatory live PDF → summary → approved Markdown flow passed on Nextcloud

@@ -63,7 +63,7 @@ Confidentialité et conditions (en anglais) : https://fadenstack.com/legal/next
 
 面板支持中文、英文、德文、西班牙文和法文。此版本为预览版。帮助（英文）：https://help.fadenstack.com/agents/nextcloud/
 隐私政策和条款（英文）：https://fadenstack.com/legal/nextcloud/]]></description>
-	<version>0.2.0-beta.1</version>
+	<version>0.2.0-beta.2</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author homepage="https://fadenstack.com/impressum/">Emagin8 UG (haftungsbeschränkt) (Fadenstack)</author>
 	<namespace>FadenstackAgent</namespace>

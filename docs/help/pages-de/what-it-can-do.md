@@ -88,7 +88,9 @@ selbst senden, und postet nicht in Talk.
 ## Woran er arbeitet {#what-it-works-on}
 
 - Ihre eigenen Dateien: was Sie in Nextcloud öffnen können, einschließlich der Dateien, die andere mit Ihnen
-  geteilt haben. Ihre Nextcloud-Berechtigungen gelten für jeden Schritt; der Agent kann nichts öffnen, was Sie
+  geteilt haben. Eine Datei, die ohne Download-Berechtigung mit Ihnen geteilt ist („Herunterladen und
+  synchronisieren zulassen“ ausgeschaltet), ist die Ausnahme: Der Agent sieht ihren Namen und ihre Angaben, nicht
+  ihren Inhalt. Ihre Nextcloud-Berechtigungen gelten für jeden Schritt; der Agent kann nichts öffnen, was Sie
   nicht öffnen können.
 - In Dateien schreibt er nur in Ihre eigenen Dateien und teilt nichts mit anderen. In E-Mail und Talk kann er, was er in
   diesem Chat gelesen hat, auch Dateiinhalte, in einen Entwurf oder eine Nachricht übernehmen. Die Karte zeigt den ganzen

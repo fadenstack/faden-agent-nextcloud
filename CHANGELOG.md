@@ -14,9 +14,100 @@ field that reaches the organisation's server; or a changed default or purpose. T
 flag is information for the organisation; whether a works agreement is needed stays
 with it.
 
-## [Unreleased]
+## [0.2.0-beta.2] - 2026-12-10
 
-The 0.2 preview, planned as `0.2.0-beta.1` on the App Store's beta channel. It works
+A security fix for the 0.2 preview, on the App Store's beta channel. It works only
+with a Fadenstack server (governed mode). Update from 0.2.0-beta.1.
+
+### Security fixes
+
+**Files shared with download turned off (affects 0.2.0-beta.1, fixed in
+0.2.0-beta.2).** In 0.2.0-beta.1, the agent could read files that were shared with
+the person with download turned off (the share's "Allow download and sync"
+unticked). Nextcloud blocks downloading such a file, but the agent read files
+through Nextcloud's server-side file interface and did not check that setting
+itself. So a person who had received such a share could ask the agent to read the
+file. The agent then passed the file's content to the model the organisation
+configured on its Fadenstack server: for a text file its first 50,000 characters,
+for a PDF the whole file up to 10 MB. The agent's answers could repeat that
+content, and search could return excerpts from it.
+
+This affected user, group and Teams shares and files inside a shared folder, on
+Nextcloud 33, 34 and 35, whether viewing without download
+(`shareapi_allow_view_without_download`) was allowed or not.
+
+From 0.2.0-beta.2, the agent treats such a file as metadata only: it sees the
+file's name and details, not its contents. It checks the file's own share and
+every shared folder above the file. Reading the file, search excerpts, writing next
+to it and undo previews refuse with a message. Files that are shared with download
+allowed, and the person's own files, work as before.
+
+- **Impact:** confidentiality. Content that the share's owner had kept from
+  download could reach the model the organisation configured, and the person
+  through the agent's answers. Integrity and availability are not affected.
+- **Severity:**
+  - CVSS 3.1 base score 6.5 (Medium),
+    `CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:H/I:N/A:N`.
+  - CVSS 4.0 base score 7.1 (High),
+    `CVSS:4.0/AV:N/AC:L/AT:N/PR:L/UI:N/VC:H/VI:N/VA:N/SC:N/SI:N/SA:N`.
+
+We know of no exploitation.
+
+**What administrators should do:**
+
+1. Update the app to 0.2.0-beta.2.
+2. Check whether the agent was used with files that were shared with download
+   turned off:
+   - In Nextcloud, find the shares with download turned off, and who received
+     them.
+   - In the Fadenstack console, two pages show when the agent ran `nc_read_file`
+     and `nc_search_content`:
+     - **Agents**, then the Nextcloud agent, then **Activity**, under "What the
+       applications reported";
+     - **LLM Calls**, under **Requests**.
+
+     They don't name the file. They don't name other people either.
+   - The Fadenstack server doesn't keep the agent's chats; they stay in the
+     person's browser page. If your server records request traces with content
+     (privacy mode "full" or "redacted"), the traces can hold what the agent read,
+     or parts of it.
+
+### New
+
+Nothing new in this release.
+
+### Fixed
+
+- Help, "What it can do" (English and German): files shared with you without
+  download permission are named as the exception. The agent sees their name and
+  details, not their contents.
+- The time zone row of the 0.2.0-beta.1 Data fields said the organisation's server
+  keeps it with the chat. The Fadenstack server keeps no agent chats; the row now
+  says where it can be kept.
+
+### Data fields
+
+Compared with 0.2.0-beta.1. Mode G is governed (with a Fadenstack server), the only
+mode of this release.
+
+| Change | Field | Where | Mode | Purpose | Default and who can switch it | Retention | Works agreement? |
+|---|---|---|---|---|---|---|---|
+| Changed | The contents of a file shared with the person with download turned off: its text, a PDF's bytes, search excerpts | Was: read and sent from the browser to the organisation's Fadenstack server and its model when the agent read the file. Now: not read; the agent gets only the file's name and details | G | Respect the share's download setting | On; no switch | Not read, so not kept anywhere | Yes: what reaches the server changes (it gets less) |
+
+### Known limitations
+
+The limits of 0.2.0-beta.1 (below) still apply. In addition:
+
+- A file shared with you with download turned off ("Allow download and sync"
+  unticked) is metadata only for the agent: it sees the file's name and details,
+  not its contents.
+
+Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
+<https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).
+
+## [0.2.0-beta.1] - 2026-12-08
+
+The 0.2 preview, released as `0.2.0-beta.1` on the App Store's beta channel. It works
 only with a Fadenstack server (governed mode). See
 [known limitations](docs/known-limitations.md).
 
@@ -241,7 +332,7 @@ of this release.
 
 | Change | Field | Where | Mode | Purpose | Default and who can switch it | Retention | Works agreement? |
 |---|---|---|---|---|---|---|---|
-| Added | The person's time zone and local time (zone name, UTC offset, date and time) | Sent from the browser to the organisation's Fadenstack server and its model with each turn of the chat, at the start of the person's message | G | The model reads and gives times in the person's zone | On; the zone is the person's Nextcloud setting (Language and locale), else the browser's | As the organisation's server keeps the chat | No |
+| Added | The person's time zone and local time (zone name, UTC offset, date and time) | Sent from the browser to the organisation's Fadenstack server and its model with each turn of the chat, at the start of the person's message | G | The model reads and gives times in the person's zone | On; the zone is the person's Nextcloud setting (Language and locale), else the browser's | Not kept by the app, and not in a chat on the server (an agent's chat stays in the page). The server's request traces can hold it only if the organisation records traces with content (privacy mode "full" or "redacted") | No |
 | Added | Host tool check: `name`, `arguments` (the tool's full arguments; for a write, the text to be written), `tool_mode`, `origin`, `call_id`, `phase`, `schema_sha256`; headers `x-faden-conversation-id`, `x-faden-turn-id` | Sent from the browser to the organisation's Fadenstack server, `POST /v1/agents/{agent}/tools/check`, before each app tool call the model makes. In 0.1.16 only the person's own history commands were checked | G | The server's policy allows, asks for or refuses each call before the app runs it | On; no one can switch it off | Per the server's policy decision records | Yes |
 | Added | Pairing: `agent`, `device_label` ("Nextcloud Files"), `client` (`name` "Fadenstack Nextcloud", `version`, `os` "Browser") | Sent to the organisation's Fadenstack server, `POST /api/agent-tokens/pairings` | G | Sign in without typing the Fadenstack password into Nextcloud | Used when the person chooses pairing; the person | Per the server's sign-in records | Yes |
 | Changed | Header `X-Fadenstack-Agent-Token` (the short-lived Fadenstack access token) | Sent from the browser to the organisation's own Nextcloud server with each approved write; Nextcloud checks it with the Fadenstack server (`GET .../profile`) and never stores it | G | The Fadenstack server signs the AI mark under the person's own sign-in | Was: only with history or provider reads on. Now always, since the marks on files cannot be switched off | Not stored | No |
