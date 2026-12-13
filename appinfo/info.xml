@@ -70,7 +70,7 @@ Confidentialité et conditions (en anglais) : https://fadenstack.com/legal/next
 	<documentation>
 		<user>https://help.fadenstack.com/agents/nextcloud/</user>
 	</documentation>
-	<category>customization</category>
+	<category>ai</category>
 	<website>https://fadenstack.com</website>
 	<bugs>https://github.com/fadenstack/faden-agent-nextcloud/issues</bugs>
 	<repository type="git">https://github.com/fadenstack/faden-agent-nextcloud</repository>
