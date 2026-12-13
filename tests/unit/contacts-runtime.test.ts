@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { lastToolResults } from '@fadenstack/testing'
+import { fencedJson } from '../helpers/fence.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart } from '@fadenstack/ui'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
@@ -166,7 +167,7 @@ async function readThroughSdk(native: NativeProvidersApi, name: string, args: Re
 	let result: unknown
 	const gw = gateway(request => {
 		if (++round === 1) return { toolCalls: [{ id: 'read', name, arguments: args }] }
-		result = JSON.parse(lastToolResults(request).get('read')!)
+		result = fencedJson(lastToolResults(request).get('read'))
 		return { text: 'Read completed.' }
 	})
 	const host = new NextcloudAgent(identity, mockFilesApi(native), gw.fetch)

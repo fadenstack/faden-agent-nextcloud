@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { lastToolResults } from '@fadenstack/testing'
+import { fencedJson } from '../helpers/fence.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart } from '@fadenstack/ui'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
@@ -172,7 +173,7 @@ describe('Native Tasks mutation lifecycle and runtime', () => {
 		let result: unknown
 		const gw = gateway(request => {
 			if (++round === 1) return { toolCalls: [{ id: 'read', name: 'nc_tasks_read', arguments: { calendarId: 'personal' } }] }
-			result = JSON.parse(lastToolResults(request).get('read')!)
+			result = fencedJson(lastToolResults(request).get('read'))
 			return { text: 'Tasks read.' }
 		})
 		const host = new NextcloudAgent(identity, files, gw.fetch)

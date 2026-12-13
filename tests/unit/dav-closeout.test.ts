@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { lastToolResults } from '@fadenstack/testing'
+import { fencedJson } from '../helpers/fence.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart } from '@fadenstack/ui'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
@@ -154,7 +155,9 @@ describe('Native DAV closeout through the published SDK using captured native DT
 		expect(host.chat.turns[0].state).toBe('completed')
 		expect(toolResult).toBeDefined()
 		expect(toolResult).not.toMatch(/^(?:Error:|Tool ')/)
-		expect(() => JSON.parse(toolResult!)).not.toThrow()
+		// A read is other people's text, so it is fenced; a change's result is the app's own receipt.
+		const read = !['create', 'patch', 'delete'].includes(operation)
+		expect(() => read ? fencedJson(toolResult) : JSON.parse(toolResult!)).not.toThrow()
 		if (['create', 'patch', 'delete'].includes(operation)) {
 			expect(kind === 'calendar' ? api.calendarCommit : kind === 'tasks' ? api.tasksCommit : api.contactsCommit).toHaveBeenCalledTimes(1)
 		}

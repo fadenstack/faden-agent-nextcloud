@@ -13,6 +13,7 @@ import { markStringsFor, provenanceModule, readerTextSha256 } from '@fadenstack/
 import { nextcloudLanguages } from './strings.ts'
 import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
+import { fenceRead, modelResult } from './untrusted.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS, filesFolderCreateTool, filesMutationTools, filesReadTools, validateCopyMoveArgs, validateFolderName, validateShareReadonlyArgs } from '../integrations/nextcloud/filesExtended.ts'
 import type { ExtendedProposal } from '../integrations/nextcloud/filesExtended.ts'
@@ -677,7 +678,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 							|| MAIL_MUTATIONS.has(invocation.tool.name) || TALK_MUTATIONS.has(invocation.tool.name) || COLLECTIVES_MUTATIONS.has(invocation.tool.name) || FORMS_MUTATIONS.has(invocation.tool.name) || WHITEBOARD_MUTATIONS.has(invocation.tool.name) || FLOW_MUTATIONS.has(invocation.tool.name) || WINDMILL_MUTATIONS.has(invocation.tool.name) || N8N_MUTATIONS.has(invocation.tool.name) || NOTES_MUTATIONS.has(invocation.tool.name) || BOOKMARKS_MUTATIONS.has(invocation.tool.name)) { this.#writeBlocked = true }
 						throw error
 					}
-					return result
+					// The panel's cards read their own copy (#toolResults); only the model gets the fenced text.
+					return modelResult(invocation.tool.name, result)
 				},
 			})
 			.useSessionStore(new MemorySessionStore()).useApprovalStore(new MemoryApprovalStore())
@@ -3567,7 +3569,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				kind: 'document',
 				source: 'Nextcloud',
 				reference: selected.file.url,
-				content: JSON.stringify({ source: selected.file, untrustedDocumentData: result }),
+				content: fenceRead('files', { source: selected.file, untrustedDocumentData: result }),
 			}
 		} catch (error) {
 			this.#active = undefined
@@ -3707,7 +3709,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					resolve: async (attachmentSignal) => {
 						attachmentSignal.throwIfAborted()
 						this.assertEngineTarget(target.provider, {})
-						return { title: target.name, kind: 'document', source: 'Nextcloud workflow', reference: `nextcloud:${target.provider}:${target.reference}`, content: JSON.stringify({ selectedWorkflow: { connectionId: target.connectionId, ...source }, editorState: 'unobservable; saved native source only', untrustedDocumentData: result }) }
+						return { title: target.name, kind: 'document', source: 'Nextcloud workflow', reference: `nextcloud:${target.provider}:${target.reference}`, content: fenceRead(target.provider, { selectedWorkflow: { connectionId: target.connectionId, ...source }, editorState: 'unobservable; saved native source only', untrustedDocumentData: result }) }
 					},
 				})
 				this.chat.addAttachment(this.#engineAttachment)
