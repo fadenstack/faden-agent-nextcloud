@@ -45,6 +45,20 @@ for (const [path, metadata] of Object.entries(lock.packages)) {
     if (/^(license|licence|notice|copyright)(\.|$)/i.test(file)) await cp(join(path, file), join(attribution, `${name}-${file}`), { recursive: true })
   }
 }
+// webdav's npm package ships a prebuilt browser file, and the app ships that file. It holds its own copies of some libraries,
+// in versions this app's lock does not name. The inventory lists them, and a lock file of their own brings them into the SBOM.
+const bundle = JSON.parse(await readFile('scripts/webdav-bundle/parts.json', 'utf8'))
+const webdav = lock.packages['node_modules/webdav']?.version
+if (webdav !== bundle.webdav) throw new Error(`scripts/webdav-bundle lists the parts of webdav ${bundle.webdav}, the lock has ${webdav}: list the new version's parts and review .vex/openvex.json before packaging.`)
+const parts = Object.entries(bundle.packages)
+for (const [name, part] of parts) inventory.push(`node_modules/webdav/dist/web/index.js contains ${name}: ${part.version}; ${part.license}`)
+const bundled = join(attribution, 'webdav-bundle')
+await mkdir(bundled)
+for (const file of await readdir('scripts/webdav-bundle')) if (file.startsWith('LICENSE-')) await cp(join('scripts/webdav-bundle', file), join(bundled, file))
+await writeFile(join(bundled, 'package-lock.json'), JSON.stringify({
+  name: 'webdav-bundle', version: bundle.webdav, lockfileVersion: 3, requires: true,
+  packages: { '': { name: 'webdav-bundle', version: bundle.webdav }, ...Object.fromEntries(parts.map(([name, part]) => [`node_modules/${name}`, part])) },
+}, null, 2) + '\n')
 await writeFile(join(attribution, 'inventory.txt'), inventory.sort().join('\n') + '\n')
 const output = join('build', `${id}-${version}.tar.gz`)
 execFileSync('tar', ['-czf', output, '-C', stage, id], { stdio: 'inherit' })

@@ -1,0 +1,66 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://fadenstack.com/vex/fadenstack-agent-nextcloud/statements",
+  "author": "Emagin8 UG (haftungsbeschränkt)",
+  "role": "Document Creator",
+  "timestamp": "2026-12-14T08:00:00Z",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": { "name": "CVE-2026-102276", "aliases": ["GHSA-6j4f-fj2g-mc7p"] },
+      "timestamp": "2026-12-14T08:00:00Z",
+      "products": [{ "@id": "pkg:npm/brace-expansion@2.1.4" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "brace-expansion 2.1.4 is inside webdav 5.11.0's prebuilt browser file (dist/web/index.js). webdav runs it only for the glob option of getDirectoryContents. Nothing in the app's package passes that option."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-102277", "aliases": ["GHSA-q2hr-2g5m-vwhr"] },
+      "timestamp": "2026-12-14T08:00:00Z",
+      "products": [{ "@id": "pkg:npm/brace-expansion@2.1.4" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "brace-expansion 2.1.4 is inside webdav 5.11.0's prebuilt browser file (dist/web/index.js). webdav runs it only for the glob option of getDirectoryContents. Nothing in the app's package passes that option."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-102278", "aliases": ["GHSA-qhr7-859c-m2p7"] },
+      "timestamp": "2026-12-14T08:00:00Z",
+      "products": [{ "@id": "pkg:npm/brace-expansion@2.1.4" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "brace-expansion 2.1.4 is inside webdav 5.11.0's prebuilt browser file (dist/web/index.js). webdav runs it only for the glob option of getDirectoryContents. Nothing in the app's package passes that option."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-118764", "aliases": ["GHSA-g3hv-75wg-m249"] },
+      "timestamp": "2026-12-14T08:00:00Z",
+      "products": [{ "@id": "pkg:npm/minimatch@9.0.9" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "minimatch 9.0.9 is inside webdav 5.11.0's prebuilt browser file (dist/web/index.js). webdav runs it only for the glob option of getDirectoryContents. Nothing in the app's package passes that option."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-140006", "aliases": ["GHSA-c859-jr93-m5j4"] },
+      "timestamp": "2026-12-14T08:00:00Z",
+      "products": [{ "@id": "pkg:npm/minimatch@9.0.9" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The finding concerns minimatch.escape(). minimatch 9.0.9 is inside webdav 5.11.0's prebuilt browser file (dist/web/index.js). Neither webdav nor the app calls escape()."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-141469", "aliases": ["GHSA-7cfw-w2rf-f3jc"] },
+      "timestamp": "2026-12-14T08:00:00Z",
+      "products": [{ "@id": "pkg:npm/fast-xml-parser@5.11.1" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The finding concerns XMLValidator. fast-xml-parser 5.11.1 is inside webdav 5.11.0's prebuilt browser file (dist/web/index.js). webdav calls XMLParser.parse() without its validation argument, so the validator does not run."
+    },
+    {
+      "vulnerability": { "name": "CVE-2026-126066", "aliases": ["GHSA-474x-hrwr-fgx4"] },
+      "timestamp": "2026-12-14T08:00:00Z",
+      "products": [{ "@id": "pkg:npm/fast-xml-parser@5.11.1" }],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The finding needs the stopNodes option. fast-xml-parser 5.11.1 is inside webdav 5.11.0's prebuilt browser file (dist/web/index.js), and webdav does not set that option."
+    }
+  ]
+}
