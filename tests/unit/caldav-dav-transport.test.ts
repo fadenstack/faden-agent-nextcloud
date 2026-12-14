@@ -294,6 +294,13 @@ describe('NC10 maintained ical.js parser and hardened DAV read transport', () =>
 			expect(() => patchVcard(vcard2, { FN: 'New Alice' })).toThrow(/Unsupported vCard version/i)
 		})
 
+		it('does not repeat the version a file names: an error reaches the model outside the data mark', () => {
+			const vcal = 'BEGIN:VCALENDAR\r\nVERSION:Text from the file\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Old\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'
+			expect(() => assertPrivateComponent(vcal, 'VEVENT')).toThrow(new Error('Unsupported iCalendar version; only 2.0 is supported.'))
+			const vcard = 'BEGIN:VCARD\r\nVERSION:Text from the file\r\nFN:Alice\r\nEND:VCARD\r\n'
+			expect(() => assertPrivateComponent(vcard, 'VCARD')).toThrow(new Error('Unsupported vCard version; only 3.0 and 4.0 are supported.'))
+		})
+
 		it('strictly rejects malformed nesting and truncated structures', () => {
 			const unclosed = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Unclosed\r\n'
 			expect(() => assertPrivateComponent(unclosed, 'VEVENT')).toThrow(/Malformed component nesting|Invalid ical/i)

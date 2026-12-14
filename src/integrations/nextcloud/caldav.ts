@@ -345,7 +345,7 @@ export function assertPrivateComponent(raw: string, component: string): ParsedCo
 		}
 		const version = root.getFirstPropertyValue('version')
 		if (version !== '3.0' && version !== '4.0') {
-			throw new Error(`Unsupported vCard version: ${version}; only 3.0 and 4.0 are supported.`)
+			throw new Error('Unsupported vCard version; only 3.0 and 4.0 are supported.')
 		}
 		target = root
 		instances = 1
@@ -355,7 +355,7 @@ export function assertPrivateComponent(raw: string, component: string): ParsedCo
 		}
 		const version = root.getFirstPropertyValue('version')
 		if (version !== '2.0') {
-			throw new Error(`Unsupported iCalendar version: ${version}; only 2.0 is supported.`)
+			throw new Error('Unsupported iCalendar version; only 2.0 is supported.')
 		}
 		if (root.getFirstProperty('method')) {
 			throw new Error('Attendee notifications and scheduling require a separate explicitly approved operation.')
