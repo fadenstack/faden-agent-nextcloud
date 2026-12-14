@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Service;
 
 use OCA\FadenstackAgent\AppInfo\Application;
+use OCA\FadenstackAgent\Providers\NativeAppVersions;
 use OCP\App\IAppManager;
 use OCP\IConfig;
 use OCP\IUserSession;
@@ -25,8 +26,6 @@ final class SendForMe {
 	 * as off, and the person sees the new text and turns it on again. A wording or typo fix keeps the version.
 	 */
 	public const TEXT = 'send-for-me-1';
-	/** The Nextcloud app behind each sending section. */
-	private const APPS = ['mail' => 'mail', 'talk' => 'spreed'];
 
 	public function __construct(
 		private IConfig $config,
@@ -53,13 +52,14 @@ final class SendForMe {
 
 	/**
 	 * Whether the administrator allows sending in this app for the signed-in person: the agent set up and on, the
-	 * app active with "propose changes" and "Allow sending" on, and the Nextcloud app enabled for them.
+	 * app active with "propose changes" and "Allow sending" on, and the Nextcloud app enabled for them in a version the
+	 * agent supports.
 	 */
 	public function allowed(string $provider): bool {
 		$user = $this->users->getUser();
 		$setup = $this->configuration->get();
-		return $user !== null && isset(self::APPS[$provider]) && $setup['enabled'] && $setup['agent'] !== '' && $setup['serverUrl'] !== ''
-			&& $this->configuration->sendingAllowed($provider) && $this->apps->isEnabledForUser(self::APPS[$provider], $user);
+		return $user !== null && $setup['enabled'] && $setup['agent'] !== '' && $setup['serverUrl'] !== ''
+			&& $this->configuration->sendingAllowed($provider) && NativeAppVersions::usable($this->apps, $provider, $user);
 	}
 
 	/** What the panel needs: `available` (the settings item shows), `on`, and the apps the administrator allows. */

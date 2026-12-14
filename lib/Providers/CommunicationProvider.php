@@ -99,6 +99,7 @@ final class CommunicationProvider {
 				}
 				$tools = array_values(array_intersect(array_unique($tools), $policy['processing']['tools']));
 				if ($tools) {
+					// The names of the route contracts the browser knows, not the installed versions (NativeAppVersions).
 					$result[] = ['provider' => $provider, 'apiVersion' => $provider === 'mail' ? 'mail-5.13-api' : 'talk-25-v4-v1', 'policyVersion' => $policy['policyVersion'], 'enabled' => true,
 						'tools' => $tools, 'conflict' => count($tools) > 1 ? 'native' : 'read-only', 'history' => 'audit-only', 'refresh' => $provider === 'talk' ? 'native-event' : 'child-reload', 'canRead' => true, 'canWrite' => count($tools) > 1];
 				}

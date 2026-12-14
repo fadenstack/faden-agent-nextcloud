@@ -143,11 +143,23 @@ final class CommunicationAuthorityTest extends TestCase {
 		$this->expectException(Problem::class);
 		$native->mailAccount(1);
 	}
-	public function testUncertifiedVersionStopsBeforeTransport(): void {
-		[$native, $client] = $this->fixture([], true, '5.14.0');
+	public static function unsupportedVersions(): array {
+		return ['the next line' => ['5.14.0'], 'below the lowest tested version' => ['5.13.0'], 'the next major version' => ['6.0.0'], 'a pre-release' => ['5.13.7-rc.1'], 'empty' => ['']];
+	}
+	#[\PHPUnit\Framework\Attributes\DataProvider('unsupportedVersions')]
+	public function testUnsupportedVersionStopsBeforeTransport(string $version): void {
+		[$native, $client] = $this->fixture([], true, $version);
 		$client->expects(self::never())->method('request');
 		$this->expectException(Problem::class);
 		$native->mailAccount(1);
+	}
+	public function testALaterPatchVersionOfATestedLineWorks(): void {
+		[$mail] = $this->fixture(['/apps/mail/api/accounts' => [$this->account()]], true, '5.13.6');
+		self::assertCount(1, $mail->mailAccounts());
+		foreach (['23.0.15', '24.0.9', '25.0.9'] as $version) {
+			[$talk] = $this->fixture($this->talkResponses($this->room()), true, $version, 'talk');
+			self::assertTrue($talk->talkRoom('abcd1234')['canWrite']);
+		}
 	}
 	public function testTalkAudienceOmitsTransientSessionsPresenceAndPins(): void {
 		[$native] = $this->fixture($this->talkResponses($this->room()), true, '25.0.7', 'talk');

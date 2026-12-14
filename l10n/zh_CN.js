@@ -503,5 +503,7 @@ OC.L10N.register("fadenstack_agent", {
   "This Talk conversation is public or listed, so the agent does not post there.": "此 Talk 对话是公开的或可被列出，因此智能体不会在其中发帖。",
   "This app is set up for protected data, so the agent does not put content into it.": "此应用已设置为处理受保护的数据，因此智能体不会向其中放入内容。",
   "This mail account or Talk conversation is outside your organisation's data movement policy.": "此邮件账户或 Talk 对话不在组织的数据流转策略范围内。",
-  "This content cannot be used under your organisation's policy for the agent.": "根据您组织针对智能体的策略，此内容无法使用。"
+  "This content cannot be used under your organisation's policy for the agent.": "根据您组织针对智能体的策略，此内容无法使用。",
+  "Version not supported": "版本不受支持",
+  "{app} {version} is installed, and this release of Fadenstack Agent does not support it. The agent cannot work in {app} until you update one of the two. Supported versions: {supported}.": "已安装 {app} {version}，但此版本的 Fadenstack Agent 不支持它。在您更新其中之一之前，智能体无法在 {app} 中工作。支持的版本：{supported}。"
 }, "nplurals=1; plural=0;");

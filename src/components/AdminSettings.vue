@@ -29,6 +29,8 @@ interface ProviderSettings {
 	policyValid: boolean
 	organisationDomains: string[]
 }
+/** Installed Mail or Talk versions this release does not work with, and the lowest supported version of each release line. */
+type UnsupportedVersions = Record<string, { version: string, supported: string[] }>
 /** What a save answered: the text, and whether it worked (a refusal shows as an error). */
 interface Outcome { text: string, ok: boolean }
 
@@ -48,6 +50,7 @@ async function save() {
 }
 
 const initial = loadState<ProviderSettings>('fadenstack_agent', 'admin-providers', { apps: {}, policyValid: true, organisationDomains: [] })
+const unsupported = loadState<UnsupportedVersions>('fadenstack_agent', 'admin-unsupported-versions', {})
 const apps = reactive(Object.fromEntries(Object.entries(initial.apps).map(([name, app]) => [name, {
 	enabled: app.enabled,
 	writesEnabled: app.writesEnabled,
@@ -109,12 +112,26 @@ function appState(name: string, app: { enabled: boolean, writesEnabled: boolean,
 	if (!app.enabled) {
 		return t('fadenstack_agent', 'Off')
 	}
+	if (unsupported[name]) {
+		return t('fadenstack_agent', 'Version not supported')
+	}
 	if (!app.writesEnabled) {
 		return t('fadenstack_agent', 'Read only')
 	}
 	return SENDING.includes(name) && app.sendEnabled
 		? t('fadenstack_agent', 'Read, propose and send')
 		: t('fadenstack_agent', 'Read and propose')
+}
+
+/** Why the agent cannot work in an app whose installed version this release does not support; '' when it can. */
+function versionNotice(name: string): string {
+	const found = unsupported[name]
+	if (!found) {
+		return ''
+	}
+	// A supported line runs from the lowest tested version to its latest patch version: "5.13.1–5.13.x".
+	const supported = found.supported.map((lowest) => `${lowest}–${lowest.replace(/\d+$/, 'x')}`).join(', ')
+	return t('fadenstack_agent', '{app} {version} is installed, and this release of Fadenstack Agent does not support it. The agent cannot work in {app} until you update one of the two. Supported versions: {supported}.', { app: appName(name), version: found.version, supported })
 }
 
 async function saveProviders() {
@@ -215,6 +232,10 @@ async function saveProviders() {
 						</h3>
 						<span class="fadenstack-app__state">{{ appState(name, app) }}</span>
 					</header>
+					<NcNoteCard v-if="versionNotice(name)"
+						class="fadenstack-app__version"
+						type="warning"
+						:text="versionNotice(name)" />
 					<NcFormBox>
 						<NcFormBoxSwitch v-model="app.enabled" :label="t('fadenstack_agent', 'The agent may read in {app}', { app: appName(name) })" />
 						<NcFormBoxSwitch :model-value="app.enabled && app.writesEnabled"
@@ -287,6 +308,8 @@ async function saveProviders() {
 .fadenstack-app--on .fadenstack-app__icon { background: var(--color-primary-element-light); color: var(--color-primary-element-light-text); }
 
 .fadenstack-app__icon svg { fill: currentcolor; }
+
+.fadenstack-app__version.notecard { margin: 0; }
 
 .fadenstack-app__name { flex: 1; margin: 0; font-size: 1.1em; font-weight: 600; }
 

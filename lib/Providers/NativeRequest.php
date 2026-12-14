@@ -136,7 +136,7 @@ final class NativeRequest {
 		return self::jsonRequest($actor, $method, $path, $payload);
 	}
 
-	/** Talk 25 public APIs. Reads never update markers, presence or notifications. */
+	/** Talk public APIs, the same in Talk 23, 24 and 25. Reads never update markers, presence or notifications. */
 	public static function talk(string $actor, string $operation, string $token, array $payload = []): self {
 		if (!preg_match('/^[a-z0-9]{4,30}$/D', $token)) {
 			throw new Problem('A native Talk room token is required.', 400);

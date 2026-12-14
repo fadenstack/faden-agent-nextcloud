@@ -505,5 +505,7 @@ OC.L10N.register("fadenstack_agent", {
   "This Talk conversation is public or listed, so the agent does not post there.": "Esta conversación de Talk es pública o está listada, así que el agente no publica en ella.",
   "This app is set up for protected data, so the agent does not put content into it.": "Esta app está configurada para datos protegidos, así que el agente no pone contenido en ella.",
   "This mail account or Talk conversation is outside your organisation's data movement policy.": "Esta cuenta de correo o conversación de Talk está fuera de la política de movimiento de datos de la organización.",
-  "This content cannot be used under your organisation's policy for the agent.": "Este contenido no se puede usar según la política de su organización para el agente."
+  "This content cannot be used under your organisation's policy for the agent.": "Este contenido no se puede usar según la política de su organización para el agente.",
+  "Version not supported": "Versión no compatible",
+  "{app} {version} is installed, and this release of Fadenstack Agent does not support it. The agent cannot work in {app} until you update one of the two. Supported versions: {supported}.": "{app} {version} está instalado y esta versión de Fadenstack Agent no lo admite. El agente no puede trabajar en {app} hasta que actualice uno de los dos. Versiones compatibles: {supported}."
 }, "nplurals=2; plural=(n != 1);");

@@ -30,8 +30,7 @@ final class CommunicationAuthority {
 	public function policy(string $provider, bool $audit = false): array {
 		$policy = $this->policies->communication($provider, $audit);
 		$this->policies->assertDisclosure($policy);
-		[$app, $version] = $provider === 'mail' ? ['mail', '5.13.1'] : ['spreed', '25.0.7'];
-		if (!$this->apps->isEnabledForUser($app, $this->users->getUser()) || $this->apps->getAppVersion($app) !== $version) {
+		if (!NativeAppVersions::usable($this->apps, $provider, $this->users->getUser())) {
 			throw new Problem('This native communications app version is not enabled and tested.', 403);
 		}
 		return $policy;

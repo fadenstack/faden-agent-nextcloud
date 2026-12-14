@@ -64,9 +64,10 @@ final class SendForMeTest extends TestCase {
 			'provider_policy' => json_encode(['version' => 1, 'mail' => $section('personal', $send['mail'] ?? false), 'talk' => $section('personal', $send['talk'] ?? false)])];
 	}
 
-	private function sendForMe(IConfig $config, bool $appsEnabled = true): SendForMe {
+	private function sendForMe(IConfig $config, bool $appsEnabled = true, string $mail = '5.13.6', string $talk = '25.0.9'): SendForMe {
 		$apps = $this->createMock(IAppManager::class);
 		$apps->method('isEnabledForUser')->willReturn($appsEnabled);
+		$apps->method('getAppVersion')->willReturnCallback(static fn (string $app) => $app === 'mail' ? $mail : $talk);
 		return new SendForMe($config, new Configuration($config), $this->person(), $apps, $this->l10nFactory());
 	}
 
@@ -109,6 +110,7 @@ final class SendForMeTest extends TestCase {
 		$values = $this->allowing(['talk' => true]);
 		self::assertFalse($this->sendForMe($this->config(['provider_writes_enabled' => '0'] + $values))->state()['available']);
 		self::assertFalse($this->sendForMe($this->config($values), false)->state()['available']);
+		self::assertFalse($this->sendForMe($this->config($values), mail: '5.14.0', talk: '26.0.0')->state()['available'], 'no switch for versions the agent does not support');
 		$policy = json_decode($values['provider_policy'], true);
 		$policy['talk']['writesEnabled'] = false;
 		self::assertFalse($this->sendForMe($this->config(['provider_policy' => json_encode($policy)] + $values))->state()['available']);

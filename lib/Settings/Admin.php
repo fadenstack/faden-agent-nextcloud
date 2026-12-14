@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Settings;
 
 use OCA\FadenstackAgent\AppInfo\Application;
+use OCA\FadenstackAgent\Providers\NativeAppVersions;
 use OCA\FadenstackAgent\Service\Configuration;
+use OCP\App\IAppManager;
 use OCP\AppFramework\Http\TemplateResponse;
 use OCP\AppFramework\Services\IInitialState;
 use OCP\Settings\ISettings;
@@ -15,11 +17,13 @@ class Admin implements ISettings {
 	public function __construct(
 		private Configuration $config,
 		private IInitialState $state,
+		private IAppManager $apps,
 	) {
 	}
 	public function getForm(): TemplateResponse {
 		$this->state->provideInitialState('admin-config', $this->config->get());
 		$this->state->provideInitialState('admin-providers', $this->config->providers());
+		$this->state->provideInitialState('admin-unsupported-versions', (object)NativeAppVersions::unsupported($this->apps));
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-admin');
 		Util::addStyle(Application::APP_ID, Application::APP_ID . '-admin');
 		return new TemplateResponse(Application::APP_ID, 'admin');

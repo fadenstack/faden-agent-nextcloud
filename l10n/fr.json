@@ -506,7 +506,9 @@
     "This Talk conversation is public or listed, so the agent does not post there.": "Cette conversation Talk est publique ou listée ; l’agent n’y publie donc pas.",
     "This app is set up for protected data, so the agent does not put content into it.": "Cette app est configurée pour des données protégées ; l’agent n’y place donc pas de contenu.",
     "This mail account or Talk conversation is outside your organisation's data movement policy.": "Ce compte de messagerie ou cette conversation Talk est en dehors de la politique de circulation des données de l’organisation.",
-    "This content cannot be used under your organisation's policy for the agent.": "Ce contenu ne peut pas être utilisé selon la politique de votre organisation pour l’agent."
+    "This content cannot be used under your organisation's policy for the agent.": "Ce contenu ne peut pas être utilisé selon la politique de votre organisation pour l’agent.",
+    "Version not supported": "Version non prise en charge",
+    "{app} {version} is installed, and this release of Fadenstack Agent does not support it. The agent cannot work in {app} until you update one of the two. Supported versions: {supported}.": "{app} {version} est installé, et cette version de Fadenstack Agent ne le prend pas en charge. L’agent ne peut pas travailler dans {app} tant que vous n’avez pas mis à jour l’un des deux. Versions prises en charge : {supported}."
   },
   "pluralForm": "nplurals=2; plural=(n > 1);"
 }
