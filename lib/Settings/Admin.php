@@ -21,12 +21,17 @@ class Admin implements ISettings {
 	) {
 	}
 	public function getForm(): TemplateResponse {
-		$this->state->provideInitialState('admin-config', $this->config->get());
-		$this->state->provideInitialState('admin-providers', $this->config->providers());
-		$this->state->provideInitialState('admin-unsupported-versions', (object)NativeAppVersions::unsupported($this->apps));
+		$this->provideState();
 		Util::addScript(Application::APP_ID, Application::APP_ID . '-admin');
 		Util::addStyle(Application::APP_ID, Application::APP_ID . '-admin');
 		return new TemplateResponse(Application::APP_ID, 'admin');
+	}
+	/** What the page reads with loadState. */
+	public function provideState(): void {
+		$this->state->provideInitialState('admin-config', $this->config->get());
+		$this->state->provideInitialState('admin-providers', $this->config->providers());
+		// Nextcloud drops any state that is not a plain value, an array or JsonSerializable, with a line in its log only.
+		$this->state->provideInitialState('admin-unsupported-versions', NativeAppVersions::unsupported($this->apps));
 	}
 	public function getSection(): string {
 		return 'additional';

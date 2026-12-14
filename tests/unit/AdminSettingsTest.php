@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FadenstackAgent\Tests\Unit;
+
+use OCA\FadenstackAgent\Service\Configuration;
+use OCA\FadenstackAgent\Settings\Admin;
+use OCP\App\IAppManager;
+use OCP\AppFramework\Services\IInitialState;
+use OCP\IConfig;
+use PHPUnit\Framework\TestCase;
+
+/** What the settings page gets, under Nextcloud's own rule for initial state. */
+final class AdminSettingsTest extends TestCase {
+	/** @return array<string, string> the state as JSON, by key */
+	private function states(string $mail): array {
+		$states = [];
+		$state = $this->createMock(IInitialState::class);
+		$state->method('provideInitialState')->willReturnCallback(static function (string $key, mixed $data) use (&$states): void {
+			// InitialStateService::provideInitialState drops everything else and only writes a warning to the log.
+			if (is_scalar($data) || is_array($data) || $data instanceof \JsonSerializable) {
+				$states[$key] = json_encode($data, JSON_THROW_ON_ERROR);
+			}
+		});
+		$config = $this->createMock(IConfig::class);
+		$config->method('getAppValue')->willReturnCallback(static fn (string $app, string $key, string $default = ''): string => $default);
+		$apps = $this->createMock(IAppManager::class);
+		$apps->method('isInstalled')->willReturnCallback(static fn (string $app): bool => $app === 'mail');
+		$apps->method('getAppVersion')->willReturn($mail);
+		(new Admin(new Configuration($config), $state, $apps))->provideState();
+		return $states;
+	}
+
+	public function testThePageGetsEveryState(): void {
+		self::assertSame(['admin-config', 'admin-providers', 'admin-unsupported-versions'], array_keys($this->states('5.13.6')));
+	}
+
+	public function testThePageLearnsWhichInstalledVersionIsNotSupported(): void {
+		self::assertSame('{"mail":{"version":"5.14.0","supported":["5.13.1"]}}', $this->states('5.14.0')['admin-unsupported-versions']);
+		self::assertSame('[]', $this->states('5.13.6')['admin-unsupported-versions']);
+	}
+}
