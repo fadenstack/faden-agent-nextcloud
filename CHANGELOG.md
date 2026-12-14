@@ -14,6 +14,75 @@ field that reaches the organisation's server; or a changed default or purpose. T
 flag is information for the organisation; whether a works agreement is needed stays
 with it.
 
+## [0.2.0-beta.3] - 2026-12-14
+
+A repair of the 0.2 preview, on the App Store's beta channel: Mail and Talk work
+with the current versions of both apps. It works only with a Fadenstack server
+(governed mode). Update from 0.2.0-beta.2.
+
+### Security fixes
+
+- **Reading a PDF (affects 0.2.0-beta.1 and 0.2.0-beta.2, low severity).** Reading a
+  PDF now stops after 10 seconds at the latest, with a message. **Stop** now ends the
+  reading at once. Before, the limit was 30 seconds, the agent could then wait without
+  an answer, and **Stop** did not always end the reading.
+
+### New
+
+- The text the agent reads from your Nextcloud apps now reaches the model marked as
+  data. A model can still be misled, so read each card before you allow it.
+- The settings page says when the installed version of Mail or Talk is not
+  supported. The app's card there names the installed version and the supported ones.
+- The App Store and Nextcloud's list of apps show the app under **AI**. Before, it
+  was under **Customization**.
+
+### Fixed
+
+- Mail and Talk work with the current versions of both apps. 0.2.0-beta.1 and
+  0.2.0-beta.2 worked only with Mail 5.13.1 and Talk 25.0.7. With any other version,
+  the agent had no tools for that app, and nothing said why. Supported are now:
+
+  | App | Versions | Nextcloud |
+  |---|---|---|
+  | Mail | 5.13.1 and later 5.13 versions | 32 to 35 |
+  | Talk | 23.0.15 and later 23.0 versions | 33 |
+  | Talk | 24.0.9 and later 24.0 versions | 34 |
+  | Talk | 25.0.7 and later 25.0 versions | 35 |
+
+- `SECURITY.md` said that each release line gets security fixes for five years. The
+  table in that file is right: version 0.2 gets them until at least 8 December 2027,
+  which we may extend.
+- The package's inventory and its SBOM now name the libraries inside `webdav`'s prebuilt
+  browser file, with their real versions and licences. Seven published advisories name
+  these versions. The app does not run the code they describe, and `.vex/openvex.json`
+  gives the reason for each.
+
+### Data fields
+
+Compared with 0.2.0-beta.2. Mode G is governed (with a Fadenstack server), the only
+mode of this release.
+
+| Change | Field | Where | Mode | Purpose | Default and who can switch it | Retention | Works agreement? |
+|---|---|---|---|---|---|---|---|
+| Changed | What goes to the model: a line before and a line after the text of an included file and each result the agent reads. The first line says where the text came from and that it is data. Characters that hide text from people are removed | The request to the organisation's Fadenstack server | G | Tell the model which text is data | On; no switch | As the chat, which stays in the page | Yes: what reaches the server changes (two lines more; they carry no personal data) |
+
+### Known limitations
+
+The limits of 0.2.0-beta.1 and 0.2.0-beta.2 (below) still apply, with one change: what
+the agent reads is now marked as data in the text itself, and no longer only in the
+agent's instructions. In addition:
+
+- The mark does not cover every name. The name of a file you include stands outside
+  it, and the agent's own receipt for a change can repeat a name.
+- The agent works in Mail and Talk only with the versions listed under Fixed. On
+  Nextcloud 32 that is Mail only, and on Nextcloud 31 neither app. When a later release
+  line of Mail or Talk is installed, the agent has no tools for that app until a release
+  of Fadenstack Agent supports it.
+- A PDF that takes longer than 10 seconds to read is not read.
+
+Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
+<https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).
+
 ## [0.2.0-beta.2] - 2026-12-10
 
 A security fix for the 0.2 preview, on the App Store's beta channel. It works only

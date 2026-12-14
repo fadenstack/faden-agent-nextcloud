@@ -6,8 +6,8 @@ This is a preview. It works only with a Fadenstack server (governed mode). Two a
 for it:
 
 - **No adversarial test across the tools yet.** The full fault-injection suite (concurrency, races, network
-  boundaries) has not run against the app's tools. When the Fadenstack SDK's prompt-injection suite exists, it is
-  run against these tools.
+  boundaries) has not run against the app's tools. The Fadenstack SDK has a prompt-injection suite, which runs against
+  the SDK. It has not run against this app's tools.
 - **No named pilot yet.** The app has not run at a customer under a named pilot. That follows with the store
   release after this preview.
 
@@ -19,6 +19,16 @@ allowed. The AI marks on files stay on in this mode too. Use it for testing only
 
 A file shared with you with download turned off ("Allow download and sync" unticked) is metadata only for the
 agent, from 0.2.0-beta.2: it sees the file's name and details, not its contents.
+
+From 0.2.0-beta.3:
+
+- The agent works with Mail 5.13.1 and later 5.13 versions. It works with Talk from 23.0.15, 24.0.9 and 25.0.7, and
+  with later versions of the same line (23.0, 24.0, 25.0). On Nextcloud 32 that is Mail only, and on Nextcloud 31
+  neither app. See [Mail and Talk](mail-talk.md).
+- A PDF that takes longer than 10 seconds to read is not read.
+- The text the agent reads reaches the model marked as data. The name of a file you include stands outside the mark,
+  and the agent's own receipt for a change can repeat a name. A model can still be misled, so read each card before you
+  allow it.
 
 The details below record earlier versions' limits and remain valid where they still apply.
 

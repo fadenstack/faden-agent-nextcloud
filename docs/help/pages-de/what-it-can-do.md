@@ -106,14 +106,16 @@ selbst senden, und postet nicht in Talk.
   PDFs mit Passwort. Manche PDFs liest er nur teilweise; die Antwort sagt es dann.
 - **Größen:** Textdateien bis 2 MiB und PDFs bis 10 MiB; er liest bis zu 50.000 Zeichen und 50 Seiten einer Datei.
   Was er schreibt, ist bis zu 256 KiB groß.
+- **Zeit für ein PDF:** Das Lesen eines PDFs endet nach spätestens 10 Sekunden mit einer Meldung. **Stoppen** beendet es sofort.
 - **Die Suche in Dateiinhalten** braucht die Volltextsuche von Nextcloud. Ohne sie sagt der Agent es; er sucht
   nicht stattdessen in Dateinamen, ohne es Ihnen zu sagen.
 - **„Neueste“** heißt zuletzt geändert, nicht ein Datum, das im Dokument steht.
 - **Pro Nachricht:** höchstens 30 Tool-Aufrufe und 10 Änderungen. Eine aufgenommene Datei bleibt eine Stunde lang
   gültig, und eine Karte wartet bis zu zehn Minuten.
 - **Antworten können falsch sein.** Der Agent kann ein Dokument falsch lesen, und eine Datei von jemand anderem
-  kann Text enthalten, der ihn in die Irre führen soll. Prüfen Sie die Textstellen bei allem, was wichtig ist, und
-  lesen Sie jede Änderung, bevor Sie sie erlauben.
+  kann Text enthalten, der ihn in die Irre führen soll. Was der Agent aus Ihren Nextcloud-Apps liest, erreicht das
+  Modell als Daten gekennzeichnet; ein Modell lässt sich trotzdem noch täuschen. Prüfen Sie die Textstellen bei allem,
+  was wichtig ist, und lesen Sie jede Karte, bevor Sie zustimmen.
 
 ??? info "Mehr zur experimentellen Einstellung"
     Ihr Administrator kann **Experimentell: Entwicklungsmodus** zum Testen einschalten. Mit weiteren Einstellungen

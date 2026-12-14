@@ -98,13 +98,15 @@ for you to send yourself, and does not post in Talk.
   password. Some PDFs are read only in part; the answer then says so.
 - **Sizes:** text files up to 2 MiB and PDFs up to 10 MiB; it reads up to 50,000 characters and 50 pages of one file.
   What it writes is up to 256 KiB.
+- **Time for a PDF:** reading a PDF stops after 10 seconds at the latest, with a message. **Stop** ends it at once.
 - **Search in file contents** needs Nextcloud's full-text search. Without it, the agent says so; it does not search
   file names instead without telling you.
 - **"Latest"** means last changed, not a date written in the document.
 - **Per message:** at most 30 tool calls and 10 changes. A file you included stays valid for one hour, and a card
   waits up to ten minutes.
 - **Answers can be wrong.** The agent can misread a document, and a file from someone else can contain text written to
-  mislead it. Check the passages for what matters, and read each change before you allow it.
+  mislead it. What the agent reads from your Nextcloud apps reaches the model marked as data, but a model can still
+  be misled. Check the passages for what matters, and read each card before you allow it.
 
 ??? info "More about the experimental setting"
     Your administrator can switch on **Experimental: development mode** for testing. With further settings it lets the

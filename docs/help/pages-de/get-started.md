@@ -82,6 +82,10 @@ bis es eingeschaltet wird.
 - **Voraussetzung:** Diese Apps arbeiten über die eigenen Schnittstellen von Nextcloud unter seiner eigenen Adresse,
   `overwrite.cli.url` in `config.php`. Sie muss eine HTTPS-Adresse sein, die der Nextcloud-Server selbst erreicht.
   Sonst kann der Agent diese Apps nicht öffnen und sagt das.
+- **Versionen von E-Mail und Talk:** Der Agent arbeitet mit E-Mail ab 5.13.1 und späteren Versionen von 5.13. Mit Talk
+  arbeitet er ab 23.0.15, 24.0.9 und 25.0.7 und mit späteren Versionen derselben Reihe (23.0, 24.0, 25.0). Ist eine
+  andere Version installiert, sagt das die Karte der App und nennt die unterstützten Versionen. Der Agent kann dann in
+  dieser App nicht arbeiten.
 
 ![Weitere Nextcloud-Apps, zweiter Teil: die Karten für E-Mail und Talk, jeweils mit Senden erlauben und personal, und in der E-Mail-Karte die E-Mail-Domains der Organisation](images/start/other-apps-sending.png)
 

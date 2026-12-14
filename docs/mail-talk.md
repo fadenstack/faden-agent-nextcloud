@@ -7,9 +7,23 @@ which native accounts and rooms you can access. Nextcloud passwords and Mail
 connection credentials are never sent to Fadenstack.
 
 An administrator must enable the pilot provider and configure its account/room
-scope. The published agent must also allow its tools. Supported native versions
-for this pilot are **Mail 5.13.1** and **Talk 25.0.7**, tested on Nextcloud 35.0.2.
-New providers are disabled by default.
+scope. The published agent must also allow its tools. New providers are disabled by
+default.
+
+The agent works with these versions of Mail and Talk, from 0.2.0-beta.3:
+
+| App | Versions | Nextcloud |
+|---|---|---|
+| Mail | 5.13.1 and later 5.13 versions | 32 to 35 |
+| Talk | 23.0.15 and later 23.0 versions | 33 |
+| Talk | 24.0.9 and later 24.0 versions | 34 |
+| Talk | 25.0.7 and later 25.0 versions | 35 |
+
+With any other version, the agent has no tools for that app. The app's card under
+**Other Nextcloud apps** on the settings page then says so. The app checks the version
+on the server at each call (`lib/Providers/NativeAppVersions.php`). It also reads each
+draft and message back after saving or sending it, and reports an error when a mark is
+missing.
 
 | Tool | What it does | Approval / history |
 |---|---|---|

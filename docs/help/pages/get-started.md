@@ -76,6 +76,9 @@ also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there i
 - **Requirement:** these apps work through Nextcloud's own interfaces at its own address, `overwrite.cli.url` in
   `config.php`. It must be an HTTPS address that the Nextcloud server itself can reach. Otherwise the agent cannot
   open these apps, and says so.
+- **Versions of Mail and Talk:** the agent works with Mail 5.13.1 and later 5.13 versions. It works with Talk from
+  23.0.15, 24.0.9 and 25.0.7, and with later versions of the same line (23.0, 24.0, 25.0). When another version is
+  installed, the app's card says so and names the supported versions. The agent cannot work in that app then.
 
 ![Other Nextcloud apps, second part: the cards for Mail and Talk, each with Allow sending and personal, and in the Mail card the organisation's mail domains](images/start/other-apps-sending.png)
 

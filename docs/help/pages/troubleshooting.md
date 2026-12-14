@@ -24,6 +24,8 @@ nothing was saved unless the chat says **Saved:**.
 | **The active document changed. Reopen the assistant to attach it.** | You switched documents in the full-screen editor. Close the panel and open it again from the editor |
 | **Indexed document search is unavailable on this server. Search filenames or an attached document instead.** | Your Nextcloud has no full-text search for Files. Search by name, or include one document and ask about it |
 | The agent says it cannot read a file | It reads text, Markdown, CSV, JSON and PDFs with text in them, up to the sizes in [Limits](what-it-can-do.md#limits). Save a copy in one of those formats |
+| **Reading this PDF took longer than 10 seconds, so it was stopped.** | Save the pages you need as a smaller PDF, and include that one |
+| The agent says it has no tools for Mail or Talk | Your administrator turns these apps on. If they are on, the installed version may not be supported: the administrator sees that on [the settings page](get-started.md#other-apps) |
 
 ## Changes
 

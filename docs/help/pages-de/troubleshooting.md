@@ -24,6 +24,8 @@ abgelehnt oder gestoppt, wurde nichts gespeichert, außer der Chat sagt **Gespei
 | **Das aktive Dokument hat sich geändert. Öffnen Sie den Assistenten erneut, um es anzuhängen.** | Sie haben im Vollbild-Editor das Dokument gewechselt. Schließen Sie das Panel und öffnen Sie es erneut aus dem Editor |
 | **Die indizierte Dokumentensuche ist auf diesem Server nicht verfügbar. Suchen Sie nach Dateinamen oder in einem angehängten Dokument.** | Ihre Nextcloud hat keine Volltextsuche für Dateien. Suchen Sie nach dem Namen oder nehmen Sie ein Dokument auf und fragen Sie dazu |
 | Der Agent sagt, er kann eine Datei nicht lesen | Er liest Text, Markdown, CSV, JSON und PDFs mit Text, bis zu den Größen unter [Grenzen](what-it-can-do.md#limits). Speichern Sie eine Kopie in einem dieser Formate |
+| **Reading this PDF took longer than 10 seconds, so it was stopped.** | Das Lesen des PDFs dauerte länger als 10 Sekunden und wurde beendet. Speichern Sie die Seiten, die Sie brauchen, als kleineres PDF und nehmen Sie dieses auf |
+| Der Agent sagt, er hat keine Werkzeuge für E-Mail oder Talk | Ihr Administrator schaltet diese Apps ein. Sind sie an, wird vielleicht die installierte Version nicht unterstützt: Der Administrator sieht das auf [der Einstellungsseite](get-started.md#other-apps) |
 
 ## Änderungen {#changes}
 

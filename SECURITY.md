@@ -33,7 +33,7 @@ Please keep the details to yourself until that release is out.
 
 ## Supported versions
 
-Each release line gets security fixes, free of charge, for five years from its release.
+Security fixes are free of charge. The table shows until when each release line gets them.
 
 | Version | Security fixes |
 | --- | --- |
