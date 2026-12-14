@@ -143,7 +143,7 @@ before model replay. A changed or revoked source blocks reuse of that context.
 The pinned SDK exposes a session/device binding, which is not a verified subject.
 
 UTF-8 text reads reject NUL and input >2 MiB. PDFs are extracted by Mozilla PDF.js
-with ≤10 MiB input, ≤50 pages, ≤50,000 output characters and a 30-second timeout.
+with ≤10 MiB input, ≤50 pages, ≤50,000 output characters and 10 seconds for the whole file.
 Partial output is explicit. Folder output is capped at 200; Nextcloud internally
 materializes its listing, so exceptionally large folders may use more memory.
 
