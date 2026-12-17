@@ -19,6 +19,7 @@ use OCA\FadenstackAgent\History\WorkflowAccessResolver;
 use OCA\FadenstackAgent\Listener\CopyListener;
 use OCA\FadenstackAgent\Listener\ShellListener;
 use OCA\FadenstackAgent\Listener\UserDeletedListener;
+use OCA\FadenstackAgent\Middleware\SharedAiGate;
 use OCP\AppFramework\App;
 use OCP\AppFramework\Bootstrap\IBootContext;
 use OCP\AppFramework\Bootstrap\IBootstrap;
@@ -40,6 +41,8 @@ class Application extends App implements IBootstrap {
 		$context->registerEventListener(SabrePluginAddEvent::class, SabrePluginListener::class);
 		$context->registerEventListener(NodeCopiedEvent::class, CopyListener::class);
 		$context->registerEventListener(UserDeletedEvent::class, UserDeletedListener::class);
+		// With shared AI, every route without #[SharedAiRoute] answers 403 (deny by default).
+		$context->registerMiddleware(SharedAiGate::class);
 		$context->registerService(AccessResolverRegistry::class, static function (\Psr\Container\ContainerInterface $container): AccessResolverRegistry {
 			$registry = new AccessResolverRegistry();
 			$registry->register('files', $container->get(FilesAccessResolver::class));

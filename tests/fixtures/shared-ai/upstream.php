@@ -1,0 +1,98 @@
+<?php
+
+declare(strict_types=1);
+
+// A stand-in AI service for SharedAiRelayTest, served by PHP's built-in server on 127.0.0.1. The first path part names the
+// case; the rest is the route the relay asked for.
+$path = (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+if (preg_match('#^/s/([a-z0-9-]+)(/.*)$#D', $path, $match) !== 1) {
+	http_response_code(404);
+	return;
+}
+[, $case, $route] = $match;
+$auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+$key = str_starts_with($auth, 'Bearer ') ? substr($auth, 7) : '';
+$event = static function (array $data): void {
+	echo 'data: ' . json_encode($data) . "\n\n";
+	flush();
+};
+$chunk = static fn (string $text): array => ['choices' => [['index' => 0, 'delta' => ['content' => $text]]]];
+
+switch ($case) {
+	case 'stream':
+		header('Content-Type: text/event-stream');
+		header('X-Watermark: true');
+		foreach (['Hello', ' from', ' the service'] as $text) {
+			$event($chunk($text));
+			usleep(100000);
+		}
+		echo "data: [DONE]\n\n";
+		break;
+	case 'silent':
+		sleep(2);
+		header('Content-Type: text/event-stream');
+		$event($chunk('after a long think'));
+		echo "data: [DONE]\n\n";
+		break;
+	case 'refused':
+		http_response_code(401);
+		header('Content-Type: application/json');
+		echo json_encode(['error' => ['message' => 'Incorrect API key provided: ' . $key]]);
+		break;
+	case 'late-refused':
+		sleep(2);
+		http_response_code(403);
+		header('Content-Type: application/json');
+		echo json_encode(['error' => ['message' => 'Key ' . $key . ' has no access']]);
+		break;
+	case 'limited':
+		http_response_code(429);
+		header('Retry-After: 12');
+		echo '{"error":{"message":"slow down"}}';
+		break;
+	case 'bad-request':
+		http_response_code(400);
+		header('Content-Type: application/json');
+		echo '{"error":{"message":"This model\'s maximum context length is 4096 tokens."}}';
+		break;
+	case 'leak':
+		http_response_code(400);
+		header('Content-Type: application/json');
+		echo json_encode(['error' => ['message' => 'Bad key ' . substr($key, 0, 8) . '…']]);
+		break;
+	case 'huge-error':
+		http_response_code(500);
+		echo str_repeat('x', 40000);
+		break;
+	case 'redirect':
+		http_response_code(302);
+		header('Location: http://127.0.0.1:9/elsewhere');
+		break;
+	case 'html':
+		header('Content-Type: text/html');
+		echo '<script>parent.alert(document.cookie)</script>';
+		break;
+	case 'echo':
+		header('Content-Type: application/json');
+		echo json_encode(['key' => $key !== '' ? 'present' : 'absent', 'agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
+			'body' => json_decode((string)file_get_contents('php://input')), 'route' => $route, 'method' => $_SERVER['REQUEST_METHOD']]);
+		break;
+	case 'probe':
+		header('Content-Type: application/json');
+		echo json_encode(match ($route) {
+			'/v1/models' => ['object' => 'list', 'data' => [
+				['id' => 'qwen3:4b', 'object' => 'model', 'owned_by' => 'library', 'created' => 1, 'max_model_len' => 32768, 'root' => '/models/secret-path', 'permission' => [['key' => $key]]],
+				['id' => 'other-model', 'object' => 'model', 'architecture' => ['input_modalities' => ['text', 'image']]],
+			], 'echo' => $key],
+			'/version' => ['version' => '0.11.0', 'build' => $key],
+			'/api/show' => ['model_info' => ['qwen3.context_length' => 40960, 'qwen3.embedding_length' => 2560, 'general.license' => $key],
+				'parameters' => "num_ctx                        8192\nstop \"<|im_end|>\"\ntemperature 0.6", 'license' => 'long text', 'modelfile' => 'FROM ' . $key,
+				'request' => json_decode((string)file_get_contents('php://input'))],
+			'/api/ps' => ['models' => [['name' => 'qwen3:4b', 'model' => 'qwen3:4b', 'context_length' => 8192, 'size_vram' => 5, 'digest' => $key],
+				['name' => 'secret-other:1b', 'model' => 'secret-other:1b', 'context_length' => 2048]]],
+			default => ['route' => $route],
+		});
+		break;
+	default:
+		http_response_code(404);
+}

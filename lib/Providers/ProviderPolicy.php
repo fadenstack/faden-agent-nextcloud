@@ -29,7 +29,8 @@ final class ProviderPolicy {
 
 	private function parsePolicy(string $section, bool $audit = false): array {
 		if (!$audit) {
-			$this->configuration->requireEnabled();
+			// Either mode; with shared AI the write switches below are off (Configuration::providerWritesEnabled).
+			$this->configuration->requireActive();
 		}
 		// A released app needs only the administrator's switches; any other app also needs the development option.
 		if (!$audit && !$this->configuration->providerReadsEnabled($section)) {
@@ -63,7 +64,7 @@ final class ProviderPolicy {
 		if (!$audit && !$config['enabled']) {
 			throw new Problem(ucfirst($section) . ' tools have been disabled by the administrator.', 403);
 		}
-		$base = $this->filesPolicy->getPolicy($uid, $this->configuration->get()['serverUrl']);
+		$base = $this->filesPolicy->getPolicy($uid, $this->configuration->sharedMode() ? $this->configuration->activeDestination() : $this->configuration->get()['serverUrl']);
 		$policyVersion = hash('sha256', json_encode([$uid, $base['version'], $value, $writesAllowed], JSON_THROW_ON_ERROR));
 		return ['actor' => $uid, 'collections' => $collections, 'sourceClass' => $sourceClass,
 			'policyVersion' => $policyVersion, 'processing' => $base, 'writesEnabled' => $writesAllowed, 'sendEnabled' => $sendAllowed];

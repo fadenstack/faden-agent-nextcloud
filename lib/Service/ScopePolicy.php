@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Service;
 
 use OCA\FadenstackAgent\AppInfo\Application;
+use OCA\FadenstackAgent\SharedAi\Address;
+use OCA\FadenstackAgent\SharedAi\Settings;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
@@ -77,9 +79,11 @@ class ScopePolicy {
 			throw new Problem('The native account changed.', 401);
 		}
 		$development = $this->config->getAppValue(Application::APP_ID, 'development', '0') === '1';
-		$configured = Configuration::origin($this->config->getAppValue(Application::APP_ID, 'server_url', ''), $development);
-		if ($this->config->getAppValue(Application::APP_ID, 'integration_enabled', '0') !== '1'
-			|| !hash_equals($configured, Configuration::origin($serverOrigin, $development))) {
+		$shared = $this->shared();
+		$configured = $shared ? $this->sharedOrigin($this->config->getAppValue(Application::APP_ID, Settings::URL_KEY, ''))
+			: Configuration::origin($this->config->getAppValue(Application::APP_ID, 'server_url', ''), $development);
+		$given = $shared ? $this->sharedOrigin($serverOrigin) : Configuration::origin($serverOrigin, $development);
+		if ($this->config->getAppValue(Application::APP_ID, 'integration_enabled', '0') !== '1' || !hash_equals($configured, $given)) {
 			throw new Problem('The configured integration is unavailable.', 403);
 		}
 		$settings = $this->settings();
@@ -87,7 +91,16 @@ class ScopePolicy {
 		$stamp = [$uid, $configured, $this->config->getAppValue(Application::APP_ID, 'agent', ''),
 			$this->config->getAppValue(Application::APP_ID, 'installed_version', ''), $settings, $development,
 			$this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0')];
+		if ($shared) {
+			// Shared AI reads only (NC-D2): the contract's read tools and no destination, whatever the organisation's policy lists. A change of
+			// address, model or server kind makes a new version, so an open panel starts again.
+			$policy['tools'] = array_values(array_intersect($policy['tools'], Settings::READ_TOOLS));
+			$policy['destinations'] = [];
+			$stamp[] = [Configuration::MODE_SHARED, $this->config->getAppValue(Application::APP_ID, Settings::URL_KEY, ''),
+				$this->config->getAppValue(Application::APP_ID, Settings::MODEL_KEY, ''), $this->config->getAppValue(Application::APP_ID, Settings::KIND_KEY, '')];
+		}
 		return ['version' => hash('sha256', json_encode($stamp, JSON_THROW_ON_ERROR)), 'gatewayOrigin' => $configured,
+			'aiMode' => $shared ? Configuration::MODE_SHARED : Configuration::MODE_SERVER,
 			'developmentLoopback' => $development, 'boundedContentSearch' => $development && $this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0') === '1',
 			// No scope policy of the organisation's own: the product default, under which Mail and Talk open for Normal data.
 			'defaultPolicy' => $this->isDefault(), ...$policy];
@@ -121,7 +134,20 @@ class ScopePolicy {
 	}
 
 	private function currentPolicy(): array {
-		return $this->getPolicy($this->uid(), $this->config->getAppValue(Application::APP_ID, 'server_url', ''));
+		return $this->getPolicy($this->uid(), $this->config->getAppValue(Application::APP_ID, $this->shared() ? Settings::URL_KEY : 'server_url', ''));
+	}
+
+	private function shared(): bool {
+		return $this->config->getAppValue(Application::APP_ID, Configuration::MODE_KEY, Configuration::MODE_SERVER) === Configuration::MODE_SHARED;
+	}
+
+	/** The shared AI service's origin, the destination of the panel's text with shared AI. */
+	private function sharedOrigin(string $url): string {
+		try {
+			return Address::parse($url)->origin();
+		} catch (Problem) {
+			throw new Problem('The configured integration is unavailable.', 403);
+		}
 	}
 
 	public function assertFileMutationTool(string $name): void {

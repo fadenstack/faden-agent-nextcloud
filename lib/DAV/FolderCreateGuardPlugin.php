@@ -63,6 +63,10 @@ class FolderCreateGuardPlugin extends ServerPlugin {
 			// and claiming the ticket, so another request cannot claim a stale copy.
 			$this->reopened = $this->session->reopen();
 			$this->files->checkSession($request->getHeader('X-Fadenstack-Session') ?? '');
+			if ($this->config->sharedMode()) {
+				// Shared AI writes nothing: not even a ticket approved before the administrator switched.
+				throw new Problem('This works only with a Fadenstack server. Your administrator chose shared AI.', 403);
+			}
 			$this->ticketId = $id;
 			if ($request->getMethod() !== 'MKCOL' || $request->getHeader('If-None-Match') !== '*' || $request->getBodyAsString() !== '') {
 				throw new BadRequest('Only the approved conditional empty-folder request is allowed.');

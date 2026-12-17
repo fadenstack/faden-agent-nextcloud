@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Controller;
 
 use OCA\FadenstackAgent\AgentFiles\AgentfileProvider;
+use OCA\FadenstackAgent\Http\SharedAiRoute;
 use OCA\FadenstackAgent\Providers\CalendarProvider;
 use OCA\FadenstackAgent\Providers\CommunicationProvider;
 use OCA\FadenstackAgent\Providers\ContactsProvider;
@@ -129,6 +130,7 @@ final class ProvidersController extends Controller {
 	}
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function capabilities(): DataResponse {
 		return $this->run(function (): array {
 			$calendar = $this->calendar->capabilities();
@@ -208,6 +210,7 @@ final class ProvidersController extends Controller {
 		return $this->auditRun(fn () => $this->content->cancel($id));
 	}
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function communicationRead(string $provider, array $args = []): DataResponse {
 		return $this->run(fn () => $this->communications->read($provider, $args));
 	}
@@ -256,16 +259,19 @@ final class ProvidersController extends Controller {
 	// --- Calendar ---
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function calendarCollections(): DataResponse {
 		return $this->run(fn () => $this->calendar->collections());
 	}
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function calendarEvents(string $collectionId, ?string $start = null, ?string $end = null): DataResponse {
 		return $this->run(fn () => $this->calendar->events($collectionId, $start, $end));
 	}
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function calendarEvent(string $collectionId, string $filename): DataResponse {
 		return $this->run(fn () => $this->calendar->event($collectionId, $filename));
 	}
@@ -289,16 +295,19 @@ final class ProvidersController extends Controller {
 	// --- Tasks ---
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function tasksLists(): DataResponse {
 		return $this->run(fn () => ['lists' => $this->tasks->lists()]);
 	}
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function tasksItems(string $collectionId, bool $includeCompleted = false): DataResponse {
 		return $this->run(fn () => $this->tasks->tasks($collectionId, $includeCompleted));
 	}
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function taskItem(string $collectionId, string $filename): DataResponse {
 		return $this->run(fn () => $this->tasks->task($collectionId, $filename));
 	}
@@ -321,16 +330,19 @@ final class ProvidersController extends Controller {
 	// --- Contacts ---
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function contactsBooks(): DataResponse {
 		return $this->run(fn () => ['books' => $this->contacts->books()]);
 	}
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function contactsFind(string $query): DataResponse {
 		return $this->run(fn () => $this->contacts->find($query));
 	}
 
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function contactsRead(string $bookId, ?string $filename = null): DataResponse {
 		return $this->run(fn () => $this->contacts->read($bookId, $filename));
 	}

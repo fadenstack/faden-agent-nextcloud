@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\FadenstackAgent\Controller;
 
+use OCA\FadenstackAgent\Http\SharedAiRoute;
 use OCA\FadenstackAgent\Identity\CloudIdentityVerifier;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\FileService;
@@ -69,56 +70,67 @@ class FilesController extends Controller {
 
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function select(int $fileId): Response {
 		return $this->run(fn () => $this->files->select($fileId));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function scope(string $resourceId, string $purpose = 'metadata'): Response {
 		return $this->run(fn () => $this->files->scopeResource($resourceId, $purpose));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function searchPlan(array $filters): Response {
 		return $this->run(fn () => $this->search->plan($filters));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function searchResolve(array $resourceIds, string $scope = 'all', bool $content = false): Response {
 		return $this->run(fn () => $this->search->resolve($resourceIds, $scope, $content));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function searchCapabilities(): Response {
 		return $this->run(fn () => $this->search->capabilities());
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function searchContent(string $query, int $limit = 20, int $page = 1): Response {
 		return $this->run(fn () => $this->search->content($query, $limit, $page));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function read(string $contextId): Response {
 		return $this->run(fn () => $this->files->read($contextId));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function content(string $contextId): Response {
 		return $this->run(fn () => new DataDownloadResponse($this->files->pdf($contextId), 'context.pdf', 'application/pdf'));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function listing(string $contextId): Response {
 		return $this->run(fn () => $this->files->listing($contextId));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function organize(string $resourceId = '', string $expectedRevision = ''): Response {
 		return $this->run(fn () => $this->files->organizeRead($resourceId, $expectedRevision !== '' ? $expectedRevision : null));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function shares(string $resourceId = '', string $expectedRevision = ''): Response {
 		return $this->run(fn () => $this->files->sharesRead($resourceId, $expectedRevision !== '' ? $expectedRevision : null));
 	}

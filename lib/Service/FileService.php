@@ -11,6 +11,7 @@ use OCA\FadenstackAgent\History\JournalResource;
 use OCA\FadenstackAgent\History\JournalService;
 use OCA\FadenstackAgent\History\VerifiedReadback;
 use OCA\FadenstackAgent\Identity\VerifiedCloudPrincipal;
+use OCA\FadenstackAgent\SharedAi\Settings;
 use OCP\App\IAppManager;
 use OCP\Constants;
 use OCP\Files\File;
@@ -48,6 +49,7 @@ class FileService {
 		private ServerVersion $version,
 		private FileProvenance $fileProvenance,
 		private SendForMe $sendForMe,
+		private Settings $sharedAi,
 	) {
 	}
 
@@ -130,17 +132,25 @@ class FileService {
 	public function identity(): array {
 		$s = $this->state();
 		$config = $this->config->get();
-		$policy = $config['enabled'] && $config['agent'] && $config['serverUrl'] ? $this->scope->getPolicy($s['user'], $config['serverUrl']) : null;
+		// The address the panel's text goes to: the Fadenstack server, or the AI service with shared AI.
+		$destination = $this->config->activeDestination();
+		$policy = $destination !== '' ? $this->scope->getPolicy($s['user'], $destination) : null;
 		return ['userId' => $s['user'], 'binding' => $s['binding'], ...$config, 'scopePolicy' => $policy, 'fileProvenanceEnabled' => $this->config->fileProvenanceEnabled(), 'historyEnabled' => $this->config->historyEnabled(), 'filesReadsEnabled' => $this->config->filesReadsEnabled(), 'folderCreateEnabled' => $this->config->folderCreateEnabled(), 'providerReadsEnabled' => $this->config->anyProviderReadsEnabled(), 'providerSections' => $policy === null ? [] : $this->config->providerSections(), 'filesMutationsEnabled' => $this->config->filesMutationsEnabled(),
 			// "Send for me (preview)": the panel's settings item shows when the administrator allows sending in Mail or Talk.
 			'sendForMe' => $this->sendForMe->state(),
+			// Server mode or shared AI; with shared AI, the AI service the administrator chose (never the key).
+			'aiMode' => $this->config->mode(), 'sharedAi' => $this->sharedAi->panelView(),
 			// The person's time zone for the model's sense of "tomorrow at 10" (empty: the browser's own is used).
 			'timeZone' => $this->config->userTimeZone($s['user'])];
 	}
 
+	/**
+	 * Session and an active configuration. Server mode: the server's check, unchanged. With shared AI, writes stay closed
+	 * apart from this check: SharedAiGate, the write switches, the read-only scope policy and the DAV guards.
+	 */
 	public function check(string $binding): void {
 		$this->checkSession($binding);
-		$this->config->requireEnabled();
+		$this->config->requireActive();
 	}
 
 	/** Native cleanup only: revoking an own-session proposal needs no active cloud configuration. */

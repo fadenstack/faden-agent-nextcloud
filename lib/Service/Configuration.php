@@ -6,9 +6,14 @@ namespace OCA\FadenstackAgent\Service;
 
 use OCA\FadenstackAgent\AppInfo\Application;
 use OCA\FadenstackAgent\Providers\ProviderPolicyDocument;
+use OCA\FadenstackAgent\SharedAi\Address;
+use OCA\FadenstackAgent\SharedAi\Settings;
 use OCP\IConfig;
 
 class Configuration {
+	public const MODE_KEY = 'ai_mode';
+	public const MODE_SERVER = 'server';
+	public const MODE_SHARED = 'shared';
 	public function __construct(
 		private IConfig $config,
 	) {
@@ -40,9 +45,38 @@ class Configuration {
 		];
 	}
 
-	/** Opt-in until compatible SDK/gateway and deployment acceptance are complete. */
+	/** Opt-in until compatible SDK/gateway and deployment acceptance are complete. A server feature (NC-D2): off with shared AI. */
 	public function historyEnabled(): bool {
-		return $this->config->getAppValue(Application::APP_ID, 'history_enabled', '0') === '1';
+		return !$this->sharedMode() && $this->config->getAppValue(Application::APP_ID, 'history_enabled', '0') === '1';
+	}
+
+	/**
+	 * Which AI the app uses: a Fadenstack server (`server`) or the administrator's own OpenAI-compatible service, which the
+	 * app's PHP relays (`shared`). A missing or unknown value is the server, so existing installations change nothing.
+	 */
+	public function mode(): string {
+		return $this->config->getAppValue(Application::APP_ID, self::MODE_KEY, self::MODE_SERVER) === self::MODE_SHARED ? self::MODE_SHARED : self::MODE_SERVER;
+	}
+
+	public function sharedMode(): bool {
+		return $this->mode() === self::MODE_SHARED;
+	}
+
+	/**
+	 * Where the panel's data goes, as the scope policy names it: the server origin, or the shared AI service's origin. ''
+	 * when the chosen mode is off or incomplete. Server mode: the same condition FileService::identity() used before.
+	 */
+	public function activeDestination(): string {
+		if (!$this->sharedMode()) {
+			$c = $this->get();
+			return $c['enabled'] && $c['agent'] && $c['serverUrl'] ? $c['serverUrl'] : '';
+		}
+		try {
+			$this->requireActive();
+			return Address::parse($this->config->getAppValue(Application::APP_ID, Settings::URL_KEY, ''))->origin();
+		} catch (Problem) {
+			return '';
+		}
 	}
 
 	/**
@@ -84,9 +118,9 @@ class Configuration {
 		return $this->config->getAppValue(Application::APP_ID, 'provider_reads_enabled', '0') === '1' && $this->providerAvailable($section);
 	}
 
-	/** The administrator's write switch for one app; each change still waits for the person's approval. */
+	/** The administrator's write switch for one app; each change still waits for the person's approval. Off with shared AI. */
 	public function providerWritesEnabled(string $section): bool {
-		return $this->config->getAppValue(Application::APP_ID, 'provider_writes_enabled', '0') === '1' && $this->providerAvailable($section);
+		return !$this->sharedMode() && $this->config->getAppValue(Application::APP_ID, 'provider_writes_enabled', '0') === '1' && $this->providerAvailable($section);
 	}
 
 	/** Whether the agent may use any other app at all: the browser's flag; each app is still checked on its own. */
@@ -284,7 +318,7 @@ class Configuration {
 
 	/** Typed Files organization pilot; separate from the legacy adapter switch. */
 	public function filesMutationsEnabled(): bool {
-		return $this->get()['development'] && $this->config->getAppValue(Application::APP_ID, 'files_mutations_enabled', '0') === '1';
+		return !$this->sharedMode() && $this->get()['development'] && $this->config->getAppValue(Application::APP_ID, 'files_mutations_enabled', '0') === '1';
 	}
 
 	/** Explicit alternative when a native index is absent; never a filename fallback. */
@@ -294,7 +328,7 @@ class Configuration {
 
 	/** Distinct server-controlled opt-in for experimental single-folder creation (nc_files_create_folder). Default false, development-only. */
 	public function folderCreateEnabled(): bool {
-		return $this->get()['development']
+		return !$this->sharedMode() && $this->get()['development']
 			&& $this->config->getAppValue(Application::APP_ID, 'folder_create_enabled', '0') === '1';
 	}
 
@@ -316,11 +350,44 @@ class Configuration {
 		return $this->get();
 	}
 
+	/**
+	 * The app's main switch alone, for shared AI's settings (server mode saves it with the server's address). Written as
+	 * save() writes it, so both modes keep one value type.
+	 */
+	public function setEnabled(bool $enabled): void {
+		$this->config->setAppValue(Application::APP_ID, 'integration_enabled', $enabled ? '1' : '0');
+	}
+
+	/** The server mode's check, unchanged. Server-only code (identity, policy, signer, journal) fails here with shared AI. */
 	public function requireEnabled(): void {
+		if ($this->sharedMode()) {
+			throw new Problem('This works only with a Fadenstack server. Your administrator chose shared AI.', 403);
+		}
 		$c = $this->get();
 		if (!$c['enabled'] || !$c['agent'] || !$c['serverUrl']) {
 			throw new Problem('The administrator has not enabled and configured Fadenstack Agent.', 403);
 		}
 		self::origin($c['serverUrl'], $c['development']);
+	}
+
+	/**
+	 * The read path's check in either mode. Server mode: requireEnabled(), unchanged. Shared AI: the main switch on, a valid
+	 * address and a model. The key is optional (a local service may need none).
+	 */
+	public function requireActive(): void {
+		if (!$this->sharedMode()) {
+			$this->requireEnabled();
+			return;
+		}
+		$url = $this->config->getAppValue(Application::APP_ID, Settings::URL_KEY, '');
+		$model = $this->config->getAppValue(Application::APP_ID, Settings::MODEL_KEY, '');
+		if (!$this->get()['enabled'] || $url === '' || !Settings::validModel($model)) {
+			throw new Problem('The administrator has not enabled and configured Fadenstack Agent.', 403);
+		}
+		try {
+			Address::parse($url);
+		} catch (Problem) {
+			throw new Problem('The administrator has not enabled and configured Fadenstack Agent.', 403);
+		}
 	}
 }

@@ -9,6 +9,7 @@ use OCA\FadenstackAgent\Identity\CloudIdentityVerifier;
 use OCA\FadenstackAgent\Providers\NativeRequest;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\FileService;
+use OCA\FadenstackAgent\Service\Problem;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\ISession;
@@ -51,6 +52,10 @@ final class FileOperationsGuardPlugin extends ServerPlugin {
 		}
 		try {
 			$this->reopened = $this->session->reopen();
+			if ($this->configuration->sharedMode()) {
+				// Shared AI writes nothing: not even a ticket approved before the administrator switched.
+				throw new Problem('This works only with a Fadenstack server. Your administrator chose shared AI.', 403);
+			}
 			$this->files->check($request->getHeader('X-Fadenstack-Session') ?? '');
 			$token = $request->getHeader('X-Fadenstack-Agent-Token') ?? '';
 			if ($this->configuration->historyEnabled() || $token !== '') {

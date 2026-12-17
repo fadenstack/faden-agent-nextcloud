@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\FadenstackAgent\Controller;
 
+use OCA\FadenstackAgent\Http\SharedAiRoute;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -21,6 +22,7 @@ class PageController extends Controller {
 	}
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	#[SharedAiRoute]
 	public function index(): RedirectResponse {
 		// A direct/new-tab link opens Files with the drawer. Normal app-menu clicks
 		// are handled by the global shell script and never leave the current app.

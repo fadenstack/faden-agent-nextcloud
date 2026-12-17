@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace OCA\FadenstackAgent\Controller;
 
+use OCA\FadenstackAgent\Http\SharedAiRoute;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\FileService;
 use OCA\FadenstackAgent\Service\Problem;
 use OCA\FadenstackAgent\Service\SendForMe;
+use OCA\FadenstackAgent\SharedAi\Settings;
 use OCP\AppFramework\Controller;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
@@ -22,11 +24,13 @@ class ConfigController extends Controller {
 		private Configuration $config,
 		private FileService $files,
 		private SendForMe $sendForMe,
+		private ?Settings $sharedAi = null,
 	) {
 		parent::__construct($appName, $request);
 	}
 	/** The person's "Send for me (preview)" setting. A person's own route: no administrator, a valid CSRF token. */
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function sendForMe(): DataResponse {
 		$r = new DataResponse($this->sendForMe->state());
 		$r->addHeader('Cache-Control', 'no-store');
@@ -49,12 +53,14 @@ class ConfigController extends Controller {
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
 	#[UseSession]
+	#[SharedAiRoute]
 	public function get(): DataResponse {
 		$r = new DataResponse($this->files->identity());
 		$r->addHeader('Cache-Control', 'no-store');
 		return $r;
 	}
 	// Nextcloud's default middleware requires an administrator and a valid CSRF token.
+	#[SharedAiRoute]
 	public function saveProviders(array $apps = [], array $organisationDomains = []): DataResponse {
 		try {
 			return new DataResponse($this->config->saveProviders($apps, $organisationDomains));
@@ -62,7 +68,56 @@ class ConfigController extends Controller {
 			return new DataResponse(['message' => $e->getMessage()], $e->status);
 		}
 	}
+	/**
+	 * Shared AI's settings. Nextcloud's default middleware requires an administrator and a valid CSRF token. A field left
+	 * out stays as it is; the key is write-only and never comes back (ASVS 5.0 V13.3.1).
+	 */
+	#[SharedAiRoute]
+	public function saveSharedAi(mixed $mode = null, mixed $enabled = null, mixed $url = null, mixed $model = null, mixed $kind = null,
+		mixed $parallel = null, mixed $local = null, mixed $plainHttp = null, #[\SensitiveParameter] mixed $key = null, mixed $removeKey = null): DataResponse {
+		$input = array_filter(compact('mode', 'url', 'model', 'kind', 'parallel', 'local', 'plainHttp', 'key', 'removeKey'),
+			static fn (mixed $value): bool => $value !== null);
+		try {
+			if ($enabled !== null && !is_bool($enabled)) {
+				throw new Problem('Check the own AI settings.', 400);
+			}
+			$this->sharedAi()->save($input);
+			if ($enabled !== null) {
+				$this->config->setEnabled($enabled);
+			}
+			$r = new DataResponse($this->sharedAiView());
+		} catch (Problem $e) {
+			$r = new DataResponse(['message' => $e->getMessage()], $e->status);
+		}
+		$r->addHeader('Cache-Control', 'no-store');
+		return $r;
+	}
+
+	/** Keeps the result of the settings page's check for the panel. Administrators only, as above. */
+	#[SharedAiRoute]
+	public function saveSharedAiCheck(mixed $report = null): DataResponse {
+		try {
+			$this->sharedAi()->storeCheck($report);
+			$r = new DataResponse($this->sharedAiView());
+		} catch (Problem $e) {
+			$r = new DataResponse(['message' => $e->getMessage()], $e->status);
+		}
+		$r->addHeader('Cache-Control', 'no-store');
+		return $r;
+	}
+
+	/** The settings page's view of shared AI, with the main switch both modes share. */
+	private function sharedAiView(): array {
+		return [...$this->sharedAi()->adminView(), 'enabled' => $this->config->get()['enabled']];
+	}
+
+	/** Nextcloud's container always gives the settings; only a hand-built controller lacks them. */
+	private function sharedAi(): Settings {
+		return $this->sharedAi ?? throw new Problem('Shared AI is unavailable.', 503);
+	}
+
 	// Nextcloud's default middleware requires an administrator and a valid CSRF token.
+	#[SharedAiRoute]
 	public function save(string $serverUrl, string $agent, bool $enabled = false, bool $development = false): DataResponse {
 		try {
 			return new DataResponse($this->config->save($serverUrl, $agent, $enabled, $development));

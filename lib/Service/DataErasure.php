@@ -8,6 +8,7 @@ use OCA\FadenstackAgent\AppInfo\Application;
 use OCA\FadenstackAgent\History\JournalIdentity;
 use OCA\FadenstackAgent\History\SqlJournalStore;
 use OCA\FadenstackAgent\Providers\StructuredTickets;
+use OCA\FadenstackAgent\SharedAi\Leases;
 use OCP\IConfig;
 use OCP\IDBConnection;
 
@@ -15,7 +16,8 @@ use OCP\IDBConnection;
  * Erases what the app keeps about people (GDPR Art. 5(1)(e) and Art. 17): the undo journal with its encrypted
  * snapshots, open provider tickets, each user's sealed workflow-engine credentials and "Send for me" choice (user
  * preferences, all of them gone with deleteAppFromAllUsers when the app is switched off). The organisation's settings
- * (server address, agent, policies) are not personal data and stay, so a switched-off app comes back paired.
+ * (server address, agent, policies, shared AI's address and sealed key) are not personal data and stay, so a switched-off
+ * app comes back paired. Shared AI's leases (a hash of the user id, for at most 30 s per answer) go.
  * Files the agent wrote keep their AI marking: that belongs to the file, not to the app.
  */
 final class DataErasure {
@@ -27,6 +29,7 @@ final class DataErasure {
 		private SqlJournalStore $journal,
 		private StructuredTickets $tickets,
 		private IConfig $config,
+		private ?Leases $leases = null,
 	) {
 	}
 
@@ -37,6 +40,8 @@ final class DataErasure {
 	 */
 	public function forUser(string $uid): int {
 		$this->config->deleteUserValue($uid, Application::APP_ID, SendForMe::KEY);
+		// Shared AI's running answer, if any: a hash of the user id that would else stay until the next answer.
+		$this->leases?->erase($uid);
 		if (!$this->installed()) {
 			return 0;
 		}
@@ -57,6 +62,7 @@ final class DataErasure {
 			});
 			$this->tickets->erase(null);
 		}
+		$this->leases?->erase(null);
 		$this->config->deleteAppFromAllUsers(Application::APP_ID);
 	}
 
