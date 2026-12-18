@@ -36,6 +36,8 @@ The **Kind of server** can be OpenAI-compatible (other), OpenAI, Azure OpenAI, O
 
 ## Set up an own AI service
 
+![The agent's settings with Own AI service chosen: Ollama at https://ai.example.internal/v1, the model qwen3:4b, 3 answers at the same time](images/own-ai/own-ai-settings.png)
+
 1. Open **Administration settings → Additional settings → Fadenstack Agent**.
 2. Under **Which AI the agent uses**, choose **Own AI service**. The agent switches when you save.
 3. Enter the **AI service address** and choose the **Kind of server**. The address is OpenAI-compatible and usually ends in `/v1`.
@@ -43,6 +45,7 @@ The **Kind of server** can be OpenAI-compatible (other), OpenAI, Azure OpenAI, O
 5. Set **Answers at the same time**. Turn on **Allow local addresses** or **Allow plain http** if your service needs it: see [Addresses](#addresses).
 6. Enter the **Model** and click **Save**. To pick from the service's list instead, save first, click **Load models**, choose under **Models on the service**, and save again.
 7. Click **Check the connection**. Read the results and the note on the text watermark.
+   ![The check's result for Ollama: a warning that it adds no text watermark, three results, and "The connection works."](images/own-ai/own-ai-check.png)
 8. Turn on **Enable integration** and click **Save**.
 
 People see the change after they reload Files.

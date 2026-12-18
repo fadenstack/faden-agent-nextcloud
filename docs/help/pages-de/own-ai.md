@@ -36,6 +36,8 @@ Als **Art des Servers** gibt es OpenAI-kompatibel (andere), OpenAI, Azure OpenAI
 
 ## Einen eigenen KI-Dienst einrichten {#set-up-an-own-ai-service}
 
+![Die Einstellungen des Agenten mit eigenem KI-Dienst: Ollama unter https://ai.example.internal/v1, das Modell qwen3:4b, 3 Antworten gleichzeitig](images/own-ai/own-ai-settings.png)
+
 1. Öffnen Sie **Verwaltungseinstellungen → Zusätzliche Einstellungen → Fadenstack Agent**.
 2. Wählen Sie unter **Welche KI der Agent verwendet** die Option **Eigener KI-Dienst**. Der Agent wechselt, wenn Sie speichern.
 3. Geben Sie die **Adresse des KI-Dienstes** ein und wählen Sie die **Art des Servers**. Die Adresse ist OpenAI-kompatibel und endet meist auf `/v1`.
@@ -43,6 +45,7 @@ Als **Art des Servers** gibt es OpenAI-kompatibel (andere), OpenAI, Azure OpenAI
 5. Legen Sie **Antworten gleichzeitig** fest. Schalten Sie **Lokale Adressen erlauben** oder **Unverschlüsseltes http erlauben** ein, wenn Ihr Dienst es braucht: siehe [Adressen](#addresses).
 6. Geben Sie das **Modell** ein und klicken Sie auf **Speichern**. Für die Liste des Dienstes speichern Sie zuerst, klicken auf **Modelle laden**, wählen unter **Modelle des Dienstes** und speichern erneut.
 7. Klicken Sie auf **Verbindung prüfen**. Lesen Sie die Ergebnisse und den Hinweis zum Text-Wasserzeichen.
+   ![Das Prüfergebnis für Ollama: eine Warnung zum fehlenden Text-Wasserzeichen, drei Ergebnisse und die Meldung, dass die Verbindung funktioniert](images/own-ai/own-ai-check.png)
 8. Schalten Sie **Integration aktivieren** ein und klicken Sie auf **Speichern**.
 
 Die Benutzer sehen die Änderung, wenn sie Dateien neu laden.
