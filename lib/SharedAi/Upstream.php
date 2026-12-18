@@ -190,6 +190,8 @@ class Upstream {
 
 	/**
 	 * The body of another error: the service's JSON when it is small and repeats no part of the key, else the relay's own.
+	 * The key is looked for in the raw text, in the re-encoded text and in every decoded name and string: a service can
+	 * escape it (`\/`, `\u0073`), and decoding makes it readable again (ASVS 5.0 V16.5.1).
 	 */
 	public static function errorBody(int $status, string $raw, #[\SensitiveParameter] ?string $key): string {
 		$generic = json_encode((new RelayProblem(RelayProblem::ERROR, $status, 'The AI service answered with an error (HTTP ' . $status . ').'))->body(), JSON_THROW_ON_ERROR);
@@ -204,7 +206,31 @@ class Upstream {
 		if (!$value instanceof \stdClass) {
 			return $generic;
 		}
-		return json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION) ?: $generic;
+		$encoded = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+		if ($encoded === false || self::leaks($encoded, $key) || self::leaks(implode("\n", self::texts($value)), $key)) {
+			return $generic;
+		}
+		return $encoded;
+	}
+
+	/**
+	 * Every name and string in a decoded JSON value (the decoder's depth limit bounds the walk).
+	 *
+	 * @return list<string>
+	 */
+	private static function texts(mixed $value): array {
+		if (is_string($value)) {
+			return [$value];
+		}
+		if (!is_array($value) && !$value instanceof \stdClass) {
+			return [];
+		}
+		$texts = [];
+		foreach ((array)$value as $name => $item) {
+			$texts[] = (string)$name;
+			array_push($texts, ...self::texts($item));
+		}
+		return $texts;
 	}
 
 	/** Whether a text repeats the key or its first eight characters. */

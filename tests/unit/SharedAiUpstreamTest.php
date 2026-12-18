@@ -128,6 +128,34 @@ final class SharedAiUpstreamTest extends TestCase {
 		self::assertNull(Upstream::retryAfter('99999'));
 	}
 
+	public function testAKeyTheServiceEscapedInItsJsonNeverPasses(): void {
+		// Every character as \uXXXX: the raw text holds neither the key nor its first eight characters.
+		$escaped = implode('', array_map(static fn (string $char): string => sprintf('\\u%04x', ord($char)), str_split(self::KEY)));
+		$raw = '{"error":{"message":"Incorrect API key provided: ' . $escaped . '"}}';
+		self::assertFalse(Upstream::leaks($raw, self::KEY));
+		$body = Upstream::errorBody(400, $raw, self::KEY);
+		self::assertStringNotContainsString(substr(self::KEY, 0, 8), $body);
+		self::assertSame(RelayProblem::ERROR, json_decode($body, true)['error']['code']);
+
+		// A slash escaped as \/ hides the key and its first eight characters from the raw check.
+		$slashed = 'sk-live/0123456789abcdef';
+		$raw = '{"error":{"message":"key sk-live\\/0123456789abcdef refused"}}';
+		self::assertFalse(Upstream::leaks($raw, $slashed));
+		$body = Upstream::errorBody(400, $raw, $slashed);
+		self::assertStringNotContainsString('sk-live/', $body);
+		self::assertSame(RelayProblem::ERROR, json_decode($body, true)['error']['code']);
+
+		// A quote stays escaped when the text is encoded again; the decoded string still shows the key.
+		$quoted = 'sk-"quoted"-0123456789';
+		$raw = '{"error":{"message":"key ' . substr(json_encode($quoted), 1, -1) . '"}}';
+		self::assertFalse(Upstream::leaks($raw, $quoted));
+		self::assertSame(RelayProblem::ERROR, json_decode(Upstream::errorBody(400, $raw, $quoted), true)['error']['code']);
+
+		// A name can carry it as well.
+		$raw = '{"error":{"' . $escaped . '":"refused"}}';
+		self::assertSame(RelayProblem::ERROR, json_decode(Upstream::errorBody(400, $raw, self::KEY), true)['error']['code']);
+	}
+
 	public function testAnErrorTextThatRepeatsTheKeyNeverPasses(): void {
 		$echo = '{"error":{"message":"Incorrect API key provided: ' . substr(self::KEY, 0, 8) . '****WX"}}';
 		$body = Upstream::errorBody(400, $echo, self::KEY);
