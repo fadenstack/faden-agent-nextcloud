@@ -166,6 +166,47 @@ describe('shared AI: marks on copied answers (review R1, Compliance conditions 2
 			expect(host.copyNotes.unmarked).toBe(0)
 		} finally { host.stop(); await host.dispose() }
 	})
+	it('a copied answer\'s record asks no time-stamp authority, carries device-clock, and leaves the time-stamp queue empty', async () => {
+		// Compliance, 18 Dec: shared AI's marks carry the computer's clock and no RFC 3161 token. Without the app's switch the SDK
+		// would send the signature's hash to DigiCert through the global fetch, and queue the record while it cannot.
+		const timeStampRequests: string[] = []
+		const isTimeStampRequest = (input: unknown, init?: RequestInit) => /timestamp/i.test(String(input)) || /timestamp-query/i.test(JSON.stringify(init?.headers ?? {}))
+		vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+			if (isTimeStampRequest(input, init)) {
+				timeStampRequests.push(String(input))
+			}
+			throw new TypeError('no network in this test')
+		})
+		const answer = 'The report says 3 % of the budget went to travel.'
+		const { host } = fixture([OpenAiFake.text(answer)])
+		try {
+			await host.connectShared()
+			const sign = vi.spyOn(host.marks!, 'signRecord')
+			await host.send('What does the report say?')
+			const copied = await host.agent.markCopy({ text: answer, html: `<p>${answer}</p>` })
+			expect(copied.marked).toBe(true)
+			const backend = await host.marks!.backend()
+			const kept = await backend.keptRecords()
+			const record = kept.find((entry) => entry.signed.record.id === copied.recordId)!
+			expect(record.timeSource).toBe('device-clock')
+			expect(record.signed.timestamp).toBeNull()
+			expect(kept.filter((entry) => entry.queued)).toEqual([])
+			expect(await backend.flushTimestampQueue()).toBe(0)
+			expect(timeStampRequests).toEqual([])
+
+			// The app's switch wins even over an authority and a fetch handed to the backend.
+			const authorityFetch = vi.fn(async () => new Response(new Uint8Array(), { status: 200 }))
+			const named = new SharedAiMarks('pilot-alice', () => ({ name: 'Nextcloud Files', version: '0' }), { timestampAuthority: 'https://tsa.example.test/', fetch: authorityFetch })
+			const request = sign.mock.calls[0]![0]
+			await named.signRecord(request, new AbortController().signal)
+			const namedKept = await (await named.backend()).keptRecords()
+			expect(namedKept.length).toBeGreaterThan(0)
+			expect(namedKept.every((entry) => entry.timeSource === 'device-clock' && entry.signed.timestamp === null && !entry.queued)).toBe(true)
+			expect(await (await named.backend()).flushTimestampQueue()).toBe(0)
+			expect(authorityFetch).not.toHaveBeenCalled()
+			expect(timeStampRequests).toEqual([])
+		} finally { host.stop(); await host.dispose() }
+	})
 	it('a copy this browser cannot sign is still offered, gets the panel\'s note, and is logged without content', async () => {
 		const answer = 'A confidential answer that must not reach any log line.'
 		const { host } = fixture([OpenAiFake.text(answer)])
