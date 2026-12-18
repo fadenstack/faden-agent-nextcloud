@@ -61,6 +61,15 @@ export function historyTools(host: ToolHost) {
 	}))
 }
 
+/**
+ * The fewest results nc_search_files asks for. A small model that asked for one result, newest first, took a miss for "the
+ * file does not exist"; ten give a name search room. The server still accepts 1 to 50 (lib/Service/SearchAccessService.php).
+ */
+const SEARCH_LIMIT_FLOOR = 10
+function atLeastTen(filters: SearchFilters): SearchFilters {
+	return typeof filters.limit === 'number' && filters.limit < SEARCH_LIMIT_FLOOR ? { ...filters, limit: SEARCH_LIMIT_FLOOR } : filters
+}
+
 export function nextcloudTools(host: ToolHost) {
 	const capture = async (operation: Promise<unknown>, call: ToolCallContext) => {
 		const value = await operation
@@ -105,7 +114,7 @@ export function nextcloudTools(host: ToolHost) {
 		defineTool({
 			name: 'nc_search_files',
 			toolClass: 'read',
-			description: 'Discover authorized Nextcloud files and folders by filename or metadata. For latest/recent files use sort_by modified and sort_direction desc, never call this relevance. Does not search document contents. Folder scope is a nextcloud:files:ID from a known folder. Returns at most 50 source-linked results.',
+			description: 'Discover authorized Nextcloud files and folders by filename or metadata. To find a file by its name, put the name in query and use sort_by relevance or name, not the newest first. For latest/recent files use sort_by modified and sort_direction desc, never call this relevance. Does not search document contents. Folder scope is a nextcloud:files:ID from a known folder. Returns at most 50 source-linked results. partial: true means there may be more matches: search on with next_cursor when the result has one, or narrow the query. Never conclude from a partial result that a file is missing.',
 			parameters: {
 				type: 'object',
 				additionalProperties: false,
@@ -121,11 +130,11 @@ export function nextcloudTools(host: ToolHost) {
 					favorites_only: { type: 'boolean' },
 					sort_by: { type: 'string', enum: ['relevance', 'modified', 'name', 'size'] },
 					sort_direction: { type: 'string', enum: ['asc', 'desc'] },
-					limit: { type: 'integer', minimum: 1, maximum: 50, default: 20 },
+					limit: { type: 'integer', minimum: 1, maximum: 50, default: 20, description: 'Fewer than 10 counts as 10.' },
 					cursor: { type: 'string', maxLength: 512, description: 'Opaque next_cursor from the preceding result. Repeat the same filters. Available for metadata sorts in a single-storage folder scope.' },
 				},
 			},
-			run: (args, c) => capture(host.search(args as SearchFilters, c.signal), c),
+			run: (args, c) => capture(host.search(atLeastTen(args as SearchFilters), c.signal), c),
 		}),
 		defineTool({
 			name: 'nc_get_selected_file',
