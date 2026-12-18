@@ -3,8 +3,9 @@ import type { ChatMessage, ContentPart } from '@fadenstack/client'
 /**
  * One line for the model at each turn: the person's time zone and their local date and time now. The gateway tells the
  * model only today's date in UTC, so "tomorrow at 10" became a guess (plain-20261202-b9e6628; rule of 2 Dec 2026, finding
- * 5). The zone is the person's Nextcloud setting, else the browser's own. It goes with each request to the organisation's
- * Fadenstack server and its model, like the rest of the chat; the app keeps nothing of it.
+ * 5). The zone is the person's Nextcloud setting, else the browser's own. It goes with each request, like the rest of the
+ * chat. With a Fadenstack server it goes to the organisation's server and its model. With shared AI it goes through this
+ * Nextcloud's relay to the administrator's AI service and its model. The app keeps nothing of it.
  */
 export function timeNote(zone: string | undefined, now: Date = new Date()): string {
 	const tz = validZone(zone) ?? validZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? 'UTC'
