@@ -55,7 +55,7 @@ Die Benutzer sehen die Änderung, wenn sie Dateien neu laden.
 
 ## Was an den Dienst geht {#what-goes-to-the-service}
 
-Die Fragen der Benutzer gehen an Ihren KI-Dienst. Ebenso gehen die Namen von Dateien und Ordnern dorthin, die der Agent für sie findet oder auflistet. Das gilt auch für die Inhalte von Dateien, Mails, Chats, Kalendereinträgen, Kontakten und Aufgaben, die er für sie liest.
+Die Fragen der Benutzer gehen an Ihren KI-Dienst. Ebenso gehen die Namen von Dateien und Ordnern dorthin, die der Agent für sie findet oder auflistet. Das gilt auch für die Inhalte von Dateien, Mails, Chats, Kalendereinträgen, Kontakten und Aufgaben, die er für sie liest. Jede Frage enthält auch die Zeitzone und die Ortszeit des Benutzers.
 
 Nennen Sie den Dienst in der Datenschutzerklärung Ihrer Organisation.
 

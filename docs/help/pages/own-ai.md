@@ -55,7 +55,7 @@ People see the change after they reload Files.
 
 ## What goes to the service
 
-People's questions go to your AI service. So do the names of files and folders that the agent finds or lists for them. The same goes for the file contents, mails, chats, calendar entries, contacts and tasks it reads for them.
+People's questions go to your AI service. So do the names of files and folders that the agent finds or lists for them. The same goes for the file contents, mails, chats, calendar entries, contacts and tasks it reads for them. Each question also carries the person's time zone and local time.
 
 Name the service in your organisation's privacy policy.
 
