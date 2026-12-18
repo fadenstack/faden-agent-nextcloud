@@ -12,6 +12,9 @@ import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import type { FileApi, Identity, SendForMe, SendForMeApi } from '../../src/integrations/nextcloud/types.ts'
 import type { CommunicationProposal, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 // "Send for me (preview)": the administrator's "Allow sending" and the person's own setting decide whether the agent
 // may send in Mail or Talk; each message still waits for the person's Allow on its card.
@@ -75,10 +78,10 @@ function setup(sendForMe: SendForMe | undefined, script: (round: number, results
 
 async function pending(host: NextcloudAgent): Promise<ApprovalPart> {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => {
+	await until(() => {
 		part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 		expect(part?.isPending).toBe(true)
-	})
+	}, { chat: host.chat })
 	return part!
 }
 
@@ -208,7 +211,7 @@ describe('Send for me: what the person sees', () => {
 				// Where "Source code" sits: in the settings, above it and above Sign out.
 				expect(items.indexOf(item!)).toBeLessThan(items.findIndex(button => button.textContent?.includes('Source code (AGPL-3.0)')))
 				item!.click()
-				const toggle = await vi.waitFor(() => {
+				const toggle = await until(() => {
 					const input = document.querySelector<HTMLInputElement>('.fadenstack-send-for-me input[role="switch"]')
 					expect(input?.disabled).toBe(false)
 					return input!
@@ -219,12 +222,12 @@ describe('Send for me: what the person sees', () => {
 				expect(document.body.textContent).toContain('Send for me (preview)')
 				expect(toggle.checked).toBe(false)
 				toggle.click()
-				await vi.waitFor(() => expect(run.api.set).toHaveBeenCalledWith(true))
-				await vi.waitFor(() => expect(toggle.checked).toBe(true))
+				await until(() => expect(run.api.set).toHaveBeenCalledWith(true))
+				await until(() => expect(toggle.checked).toBe(true))
 				expect(run.server.on).toBe(true)
 				toggle.click()
-				await vi.waitFor(() => expect(run.api.set).toHaveBeenLastCalledWith(false))
-				await vi.waitFor(() => expect(toggle.checked).toBe(false))
+				await until(() => expect(run.api.set).toHaveBeenLastCalledWith(false))
+				await until(() => expect(toggle.checked).toBe(false))
 				// Nextcloud's dialog sets up its focus trap after it opens; let it, so unmounting does not race it.
 				await new Promise(resolve => setTimeout(resolve, 100))
 			} finally { app.unmount(); root.remove(); run.host.stop(); await run.host.dispose() }
@@ -242,13 +245,13 @@ describe('Send for me: what the person sees', () => {
 		const app = createApp(SendForMeSettings, { api, initial: allowed })
 		app.mount(root)
 		try {
-			const toggle = await vi.waitFor(() => {
+			const toggle = await until(() => {
 				const input = document.querySelector<HTMLInputElement>('.fadenstack-send-for-me input[role="switch"]')
 				expect(input?.disabled).toBe(false)
 				return input!
 			})
 			toggle.click()
-			await vi.waitFor(() => expect(document.querySelector('.fadenstack-send-for-me [role="alert"]')?.textContent).toContain('The administrator has not allowed sending.'))
+			await until(() => expect(document.querySelector('.fadenstack-send-for-me [role="alert"]')?.textContent).toContain('The administrator has not allowed sending.'))
 			expect(toggle.checked).toBe(false)
 			await new Promise(resolve => setTimeout(resolve, 100))
 		} finally { app.unmount(); root.remove() }

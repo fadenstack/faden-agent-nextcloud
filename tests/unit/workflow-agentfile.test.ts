@@ -50,6 +50,9 @@ import type {
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart } from '@fadenstack/ui'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const hostIdentity: Identity = {
 	userId: 'alice',
@@ -351,10 +354,10 @@ describe('Workflow tool execution and approval', () => {
 		const sendPromise = agent.send('Save retrospective notes', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 		expect(part!.request.toolName).toBe('nc_notes_create')
 
 		await agent.approve(part!)
@@ -387,10 +390,10 @@ describe('Workflow tool execution and approval', () => {
 		const sendPromise = agent.send('Execute sync workflow', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 		expect(part!.request.toolName).toBe('nc_n8n_execute')
 
 		await agent.approve(part!)

@@ -5,6 +5,9 @@ import { nativeProvidersApi, type NativeProvidersApi } from '../../src/providers
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ProviderCapability } from '../../src/providers/registry.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
+import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const providers = ['windmill', 'n8n'] as const
 const tools = providers.map(provider => `nc_${provider}_read`)

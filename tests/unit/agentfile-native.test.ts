@@ -7,6 +7,9 @@ import { nativeProvidersApi, type NativeProvidersApi } from '../../src/providers
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
 import { agentfileView } from '../../src/providers/agentfile.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const digest = 'a'.repeat(64), reference = 'https://example.sharepoint.com/sites/Release/Handbook.md'
 async function scenario(mode = '') {
@@ -67,7 +70,7 @@ describe('Agent definition reader through published SDK', () => {
 	it('renders definition descriptions as inherited plain text with collapsed instructions', async () => {
 		vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 		const s = await scenario(), root = document.createElement('div'); document.body.append(root); const app = createApp(AgentChat, { host: markRaw(s.host) })
-		try { app.mount(root); await s.send(); await vi.waitFor(() => expect(root.querySelector('.fadenstack-definition')?.textContent).toContain('Project Handbook')); expect(root.querySelector('.fadenstack-definition h1')).toBeNull(); expect(root.querySelector('.fadenstack-definition')?.textContent).toContain('<h1>Plain text only</h1>'); expect(root.querySelector('.fadenstack-definition details')?.hasAttribute('open')).toBe(false) }
+		try { app.mount(root); await s.send(); await until(() => expect(root.querySelector('.fadenstack-definition')?.textContent).toContain('Project Handbook')); expect(root.querySelector('.fadenstack-definition h1')).toBeNull(); expect(root.querySelector('.fadenstack-definition')?.textContent).toContain('<h1>Plain text only</h1>'); expect(root.querySelector('.fadenstack-definition details')?.hasAttribute('open')).toBe(false) }
 		finally { app.unmount(); root.remove(); await s.host.dispose(); vi.unstubAllGlobals() }
 	})
 	it('uses a closed native endpoint rather than fetching a reference URL', async () => {

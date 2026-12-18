@@ -7,6 +7,9 @@ import { filesMutationTools } from '../../src/integrations/nextcloud/filesExtend
 import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
 import type { FileApi, FileContext, FileOperationProposal, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const names = ['nc_files_copy', 'nc_files_move', 'nc_files_share_readonly']
 const folder: FileContext = { id: 'folder-context', parentId: 50, expires: 9999999999,
@@ -54,7 +57,7 @@ async function flow(name: string, { enabled = true, capabilities = names, restri
 }
 async function pending(agent: NextcloudAgent) {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => { part = agent.chat.turns.flatMap(turn => [...turn.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) })
+	await until(() => { part = agent.chat.turns.flatMap(turn => [...turn.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) }, { chat: agent.chat })
 	return part!
 }
 

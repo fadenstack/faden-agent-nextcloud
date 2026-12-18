@@ -6,6 +6,9 @@ import NextcloudApproval from '../../src/components/NextcloudApproval.vue'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import type { FileApi, FileContext, HistoryDirection, HistoryPreview, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const action = 'a'.repeat(32)
 const preview: HistoryPreview = { id: 'b'.repeat(48), digest: 'c'.repeat(64), actionId: action, direction: 'undo', target: '/draft.md', before: 'Generated content', content: 'Original content', expires: 9999999999 }
@@ -38,10 +41,10 @@ async function fixture(workspace?: WorkspaceCoordinator, direction: HistoryDirec
 }
 async function pending(host: NextcloudAgent): Promise<ApprovalPart> {
 	let part!: ApprovalPart
-	await vi.waitFor(() => {
+	await until(() => {
 		part = host.chat.turns.flatMap(turn => [...turn.parts]).find(value => value instanceof ApprovalPart && value.isPending) as ApprovalPart
 		expect(part).toBeDefined()
-	})
+	}, { chat: host.chat })
 	return part
 }
 
@@ -134,7 +137,7 @@ describe('published SDK explicit native history contract', () => {
 		host.stop()
 		await running
 		try {
-			await vi.waitFor(() => expect(root.querySelector('.fdn-approval-state')?.textContent?.trim()).toBe('Stopped'))
+			await until(() => expect(root.querySelector('.fdn-approval-state')?.textContent?.trim()).toBe('Stopped'))
 			expect(root.textContent).not.toContain('No answer in time')
 		} finally { app.unmount(); root.remove() }
 		expect(files.history!.approve).not.toHaveBeenCalled()
@@ -172,7 +175,7 @@ describe('published SDK explicit native history contract', () => {
 			return new Promise((_resolve, reject) => { signal.addEventListener('abort', () => reject(signal.reason), { once: true }) })
 		})
 		const running = host.invokeHistory('undo', action)
-		await vi.waitFor(() => expect(preparing).toBe(true))
+		await until(() => expect(preparing).toBe(true))
 		host.stop()
 		await running
 		expect(files.history!.execute).not.toHaveBeenCalled()

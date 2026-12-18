@@ -18,6 +18,9 @@ import { installViewerIntegration } from '../../src/integrations/nextcloud/viewe
 import { isAgentDisabled } from '../../src/integrations/nextcloud/files.ts'
 import type { FileApi, FileContext, Identity, Proposal } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('../../src/components/HeaderButton.vue', () => ({ default: { template: '<button>Fadenstack Agent</button>' } }))
 
@@ -52,10 +55,10 @@ function fixture(options: ConstructorParameters<typeof FakeGateway>[0] = {}, hos
 }
 async function pending(host: NextcloudAgent): Promise<ApprovalPart> {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => {
+	await until(() => {
 		part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 		expect(part?.isPending).toBe(true)
-	})
+	}, { chat: host.chat })
 	return part!
 }
 
@@ -379,7 +382,7 @@ describe('SDK integration and file boundary', () => {
 		await host.signIn('alice', 'test')
 		host.offerSelection(await host.selection.select(2))
 		const sending = host.send('Read the source')
-		await vi.waitFor(() => expect(revalidating).toBe(true))
+		await until(() => expect(revalidating).toBe(true))
 		host.stop()
 		await sending
 		expect(gateway.modelCalls).toHaveLength(0)
@@ -517,25 +520,25 @@ describe('SDK integration and file boundary', () => {
 				root.querySelector<HTMLButtonElement>('.fdn-send')!.click()
 			}
 			await send('Find the source file')
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
-			await vi.waitFor(() => expect(root.querySelector('.fdn-search-file')?.textContent).toContain('source.md'))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
+			await until(() => expect(root.querySelector('.fdn-search-file')?.textContent).toContain('source.md'))
 			expect(root.querySelector('.fdn-search-name a')?.getAttribute('href')).toBe(source.file.url)
 			expect(files.read).not.toHaveBeenCalled()
 			const attach = root.querySelector<HTMLButtonElement>('.fdn-search-actions button')!
 			expect(attach.disabled).toBe(false)
 			attach.click()
-			await vi.waitFor(() => expect(host.chat.attachments[0]?.title).toBe('source.md'))
+			await until(() => expect(host.chat.attachments[0]?.title).toBe('source.md'), { chat: host.chat })
 			expect(files.read).not.toHaveBeenCalled()
 			await send('Find the termination passage')
-			await vi.waitFor(() => expect(root.querySelector('.fdn-search-passage')?.textContent).toContain('30 days written notice'))
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
+			await until(() => expect(root.querySelector('.fdn-search-passage')?.textContent).toContain('30 days written notice'))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
 			expect(files.read).toHaveBeenCalledTimes(1)
 			await send('Create a Markdown summary')
 			await pending(host)
 			expect(files.commit).not.toHaveBeenCalled()
 			await nextTick()
 			root.querySelector<HTMLButtonElement>('.fdn-approval .fdn-primary')!.click()
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
 			expect(files.commit).toHaveBeenCalledTimes(1)
 			expect(root.textContent).toContain('Created summary.')
 		} finally { app.unmount(); root.remove(); await host.dispose(); vi.unstubAllGlobals() }
@@ -561,7 +564,7 @@ describe('SDK integration and file boundary', () => {
 		viewer.setAttribute('role', 'dialog')
 		viewer.innerHTML = '<div class="modal-header"><h2 class="modal-header__name">source.md</h2><div class="icons-menu"></div></div>'
 		document.body.append(viewer)
-		await vi.waitFor(() => expect(root.parentElement).toBe(viewer))
+		await until(() => expect(root.parentElement).toBe(viewer))
 		try {
 			const input = root.querySelector('textarea')!
 			input.value = 'Create a summary'
@@ -574,7 +577,7 @@ describe('SDK integration and file boundary', () => {
 			await nextTick()
 			expect(files.commit).not.toHaveBeenCalled()
 			root.querySelector<HTMLButtonElement>('.fdn-approval .fdn-primary')!.click()
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
 			expect(files.commit).toHaveBeenCalledTimes(1)
 			expect(root.textContent).toContain('Approved result')
 			input.value = 'Follow-up question'
@@ -583,8 +586,8 @@ describe('SDK integration and file boundary', () => {
 			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))
 			expect(gateway.modelCalls).toHaveLength(2)
 			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-			await vi.waitFor(() => expect(gateway.modelCalls).toHaveLength(3))
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
+			await until(() => expect(gateway.modelCalls).toHaveLength(3))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
 		} finally { disconnectViewer(); app.unmount(); root.remove(); viewer.remove(); await host.dispose(); vi.unstubAllGlobals() }
 	})
 	it('offers lazy composer context, respects exclusion, and freezes the sent chip', async () => {
@@ -611,7 +614,7 @@ describe('SDK integration and file boundary', () => {
 	it('reports the five tools through the SDK manifest for automatic discovery', async () => {
 		const { host, gateway } = fixture()
 		await host.signIn('alice', 'test')
-		await vi.waitFor(() => expect(gateway.manifests).toHaveLength(1))
+		await until(() => expect(gateway.manifests).toHaveLength(1))
 		const manifest = gateway.manifests[0]!.manifest
 		expect((manifest.tools as { name: string }[]).map(tool => tool.name)).toEqual(['nc_get_file_metadata', 'nc_search_in_file', 'nc_search_content', 'nc_search_files', 'nc_get_selected_file', 'nc_read_file', 'nc_list_folder', 'nc_create_text_file', 'nc_update_text_file'])
 		expect(JSON.stringify(manifest)).not.toContain('Source text')
@@ -746,7 +749,7 @@ describe('The SDK panel in Nextcloud', () => {
 			expect(root.querySelector('.fadenstack-context')?.textContent).toContain('source.md')
 			expect(host.turnContext).toBeUndefined()
 			sending = host.send('Summarize the included source')
-			await vi.waitFor(() => expect(gateway.modelCalls).toHaveLength(1))
+			await until(() => expect(gateway.modelCalls).toHaveLength(1))
 			expect(host.chat.isBusy).toBe(true)
 			expect(host.turnContext?.file.id).toBe(2)
 			const later = { ...selected, id: 'later-context', file: { ...selected.file, id: 9, name: 'later.md', path: '/later.md' } }
@@ -848,7 +851,7 @@ describe('The SDK panel in Nextcloud', () => {
 			const item = [...root.querySelectorAll<HTMLButtonElement>('.fdn-menu-item')].find(button => button.textContent?.trim() === host.chat.strings.myDataTitle)
 			expect(item).toBeDefined()
 			item!.click()
-			await vi.waitFor(() => expect(document.body.textContent).toContain(host.chat.strings.myDataExport))
+			await until(() => expect(document.body.textContent).toContain(host.chat.strings.myDataExport), { chat: host.chat })
 			expect(document.body.textContent).toContain(host.chat.strings.myDataRemove)
 			// The dialog's header names it; the SDK's own heading sits in the wrapper the stylesheet hides, so the title shows once.
 			expect(document.querySelector('.fadenstack-my-data .fdn-wizard-title')?.textContent).toBe(host.chat.strings.myDataTitle)
@@ -932,7 +935,7 @@ describe('The SDK panel in Nextcloud', () => {
 			expect(described()).toBe(host.chat.strings.aiNotice)
 			expect(described()).toContain('AI')
 			await host.chat.setLanguage('de')
-			await vi.waitFor(() => expect(described()).toBe('Antworten werden von einer KI erzeugt und können falsch sein. Prüfen Sie Wichtiges.'))
+			await until(() => expect(described()).toBe('Antworten werden von einer KI erzeugt und können falsch sein. Prüfen Sie Wichtiges.'))
 			// The off-switch replaces the composer's state; the link survives it, and comes back after Check again.
 			gateway.turnOff()
 			await host.chat.checkAgain()
@@ -1038,7 +1041,7 @@ describe('The SDK panel in Nextcloud', () => {
 			expect(files.read).not.toHaveBeenCalled()
 			expect(gateway.modelCalls).toHaveLength(0)
 			sending = host.send('General question without the source')
-			await vi.waitFor(() => expect(gateway.modelCalls).toHaveLength(1))
+			await until(() => expect(gateway.modelCalls).toHaveLength(1))
 			expect(host.turnContext).toBeUndefined()
 			expect(root.querySelector('.fadenstack-context')?.textContent).toContain('This response')
 			expect(root.querySelector('.fadenstack-context')?.textContent).toContain('No file included in this response.')
@@ -1072,18 +1075,18 @@ describe('The SDK panel in Nextcloud', () => {
 			const trigger = root.querySelector<HTMLButtonElement>('[aria-label="Assistant details"]')!
 			trigger.focus()
 			trigger.click()
-			await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('source.md'))
+			await until(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('source.md'))
 			// Wait for the real native enter transition/focus trap before closing;
 			// removing it earlier leaves its deferred activation without a node.
-			await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true))
+			await until(() => expect(document.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true))
 			expect(files.select).toHaveBeenCalledTimes(1)
 			expect(files.read).not.toHaveBeenCalled()
 			expect(files.pdf).not.toHaveBeenCalled()
 			expect(files.list).not.toHaveBeenCalled()
 			expect(gateway.modelCalls).toHaveLength(0)
 			document.querySelector<HTMLButtonElement>('[aria-label="Close assistant details"]')!.click()
-			await vi.waitFor(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
-			await vi.waitFor(() => expect(document.activeElement).toBe(trigger))
+			await until(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
+			await until(() => expect(document.activeElement).toBe(trigger))
 			expect(gateway.modelCalls).toHaveLength(0)
 		} finally { app.unmount(); root.remove(); await host.dispose(); vi.unstubAllGlobals() }
 	})

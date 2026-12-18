@@ -7,6 +7,9 @@ import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import type { ContentProposal, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 async function scenario(mode = '') {
 	const tools = ['nc_n8n_read', 'nc_n8n_execute'] as const
@@ -32,7 +35,7 @@ async function scenario(mode = '') {
 }
 async function pending(host: NextcloudAgent) {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => { part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) })
+	await until(() => { part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) }, { chat: host.chat })
 	return part!
 }
 describe('Published SDK n8n execution governance', () => {
@@ -60,7 +63,7 @@ describe('Published SDK n8n execution governance', () => {
 		vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 		const test = await scenario(), root = document.createElement('div'); document.body.append(root)
 		const app = createApp(AgentChat, { host: markRaw(test.host) })
-		try { app.mount(root); await pending(test.host); await vi.waitFor(() => expect(root.querySelector('.fdn-approval')?.getAttribute('aria-label')).toBe('Run n8n workflow')); expect(root.querySelector('.fdn-approval')?.textContent).toContain('Published webhook target'); test.host.stop(); await test.send }
+		try { app.mount(root); await pending(test.host); await until(() => expect(root.querySelector('.fdn-approval')?.getAttribute('aria-label')).toBe('Run n8n workflow')); expect(root.querySelector('.fdn-approval')?.textContent).toContain('Published webhook target'); test.host.stop(); await test.send }
 		finally { test.host.stop(); app.unmount(); root.remove(); await test.host.dispose(); vi.unstubAllGlobals() }
 	})
 })

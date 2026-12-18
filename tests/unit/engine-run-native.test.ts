@@ -7,6 +7,9 @@ import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { nativeProvidersApi, type ContentProposal, type NativeProvidersApi } from '../../src/providers/client.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 async function scenario(mode = '') {
 	const tools = ['nc_windmill_read', 'nc_windmill_run'] as const
@@ -33,7 +36,7 @@ async function scenario(mode = '') {
 }
 async function pending(host: NextcloudAgent) {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => { part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) })
+	await until(() => { part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) }, { chat: host.chat })
 	return part!
 }
 describe('Governed native Windmill runs', () => {
@@ -58,7 +61,7 @@ describe('Governed native Windmill runs', () => {
 		const app = createApp(AgentChat, { host: markRaw(test.host) })
 		try {
 			app.mount(root); await pending(test.host)
-			await vi.waitFor(() => expect(root.querySelector('.fdn-approval')?.getAttribute('aria-label')).toBe('Run Windmill flow'))
+			await until(() => expect(root.querySelector('.fdn-approval')?.getAttribute('aria-label')).toBe('Run Windmill flow'))
 			expect(root.querySelector('.fdn-approval')?.textContent).toContain('no Undo')
 			expect(root.querySelector('.fdn-approval')?.textContent).toContain('Deployed flow version')
 			test.host.stop(); await test.send

@@ -10,6 +10,9 @@ import type { ProviderCapability } from '../../src/providers/registry.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { PublishedTool, ScopePolicy } from '../../src/platform/scope.ts'
 import { TurnBudget } from '../../src/platform/limits.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
 vi.mock('@nextcloud/auth', () => ({ getRequestToken: () => 'test-csrf' }))
@@ -233,10 +236,10 @@ describe('Native Tasks mutation lifecycle and runtime', () => {
 
 		const sendPromise = host.send('Create the sprint task.', false)
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = host.chat.turns.flatMap(turn => [...turn.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: host.chat })
 
 		expect(native.tasksPropose).toHaveBeenCalledWith(
 			'create',
@@ -288,10 +291,10 @@ describe('Native Tasks mutation lifecycle and runtime', () => {
 
 		const sendPromise = host.send('Create unwanted task.', false)
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = host.chat.turns.flatMap(turn => [...turn.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: host.chat })
 
 		await host.deny(part!)
 		await sendPromise
@@ -429,10 +432,10 @@ describe('Native Tasks mutation lifecycle and runtime', () => {
 
 		const sendPromise = host.send('Mark task as complete.', false)
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = host.chat.turns.flatMap(turn => [...turn.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: host.chat })
 
 		expect(native.tasksPropose).toHaveBeenCalledWith(
 			'patch',

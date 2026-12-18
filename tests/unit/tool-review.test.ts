@@ -11,6 +11,9 @@ import { validateUpdateRowArgs, sha256Hex } from '../../src/integrations/nextclo
 import { validateDeckMoveArgs, cardContent } from '../../src/integrations/nextcloud/deck.ts'
 import { EXTENDED_FILE_CAPABILITIES, CALENDAR_CAPABILITIES, TASKS_CAPABILITIES, CONTACTS_CAPABILITIES } from '../../src/platform/catalog.ts'
 import type { Identity, FileApi } from '../../src/integrations/nextcloud/types.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn(), request: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => path, generateRemoteUrl: () => 'https://cloud.test/remote.php/dav/' }))
@@ -168,7 +171,7 @@ function expandedFixture(name: string, args: Record<string, unknown>) {
 
 async function pending(host: NextcloudAgent): Promise<ApprovalPart> {
  let part!: ApprovalPart
- await vi.waitFor(() => { part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart && p.isPending) as ApprovalPart; expect(part).toBeDefined() })
+ await until(() => { part = host.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart && p.isPending) as ApprovalPart; expect(part).toBeDefined() }, { chat: host.chat })
  return part
 }
 

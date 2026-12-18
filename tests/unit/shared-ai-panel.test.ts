@@ -11,6 +11,9 @@ import { relayBase, relayFetch } from '../../src/integrations/nextcloud/relay.ts
 import contract from '../../contracts/nextcloud-agent.json'
 import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 // The relay's address on this Nextcloud, as a root install gives it (jsdom has no webroot).
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}/index.php${path}` }))

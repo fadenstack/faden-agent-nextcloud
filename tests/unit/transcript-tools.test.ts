@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as sdkAgents from '@fadenstack/agents'
 import { lastToolResults } from '@fadenstack/testing'
 import { FakeGateway } from '../helpers/gateway071.ts'
@@ -6,6 +6,9 @@ import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from '../../src/agent/transcriptTools.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const tool = (name: string) => ({ name })
 

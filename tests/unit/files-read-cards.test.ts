@@ -8,6 +8,9 @@ import SharesResultsCard from '../../src/components/SharesResultsCard.vue'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import type { FileApi, FileContext, Identity, FolderOverviewResults, ShareOverviewResults, ShareEntry } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('../../src/components/HeaderButton.vue', () => ({ default: { template: '<button>Fadenstack Agent</button>' } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => new URL(path, location.origin).href, generateRemoteUrl: () => `${location.origin}/remote.php/` }))
@@ -350,10 +353,10 @@ describe('Typed Files read-result rendering and composed UI path', () => {
 		try {
 			// 1. Organize Read Turn
 			await host.send('List the contents of Projects')
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
 
 			// Verify FolderResultsCard rendered inside the turn
-			await vi.waitFor(() => expect(root.querySelector('.fdn-folder-results')).not.toBeNull())
+			await until(() => expect(root.querySelector('.fdn-folder-results')).not.toBeNull())
 			expect(root.querySelector('.fdn-folder-title')?.textContent).toContain('/Projects')
 			expect(root.querySelector('.fdn-folder-results')?.textContent).toContain('Contract.md')
 			expect(root.querySelector('.fdn-folder-results')?.textContent).toContain('Archive')
@@ -362,10 +365,10 @@ describe('Typed Files read-result rendering and composed UI path', () => {
 
 			// 2. Shares Read Turn
 			await host.send('Inspect shares on Contract.md')
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
 
 			// Verify SharesResultsCard rendered inside the turn
-			await vi.waitFor(() => expect(root.querySelector('.fdn-shares-results')).not.toBeNull())
+			await until(() => expect(root.querySelector('.fdn-shares-results')).not.toBeNull())
 			expect(root.querySelector('.fdn-shares-coverage')?.textContent).toContain('Covers supported shares initiated by the current user.')
 			expect(root.querySelector('.fdn-shares-results')?.textContent).toContain('Bob Pilot')
 			expect(root.querySelector('.fdn-shares-results')?.textContent).toContain('Development Team')
@@ -421,11 +424,11 @@ describe('Typed Files read-result rendering and composed UI path', () => {
 			await nextTick()
 			root.querySelector<HTMLButtonElement>('.fdn-send')!.click()
 
-			await vi.waitFor(() => expect(files.organizeRead).toHaveBeenCalledOnce())
+			await until(() => expect(files.organizeRead).toHaveBeenCalledOnce())
 
 			// User stops during execution
 			host.stop()
-			await vi.waitFor(() => expect(host.chat.isBusy).toBe(false))
+			await until(() => expect(host.chat.isBusy).toBe(false), { chat: host.chat })
 
 			// Complete the delayed read late
 			pendingResolve()

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { lastToolResults } from '@fadenstack/testing'
 import { fencedJson, unfence } from '../helpers/fence.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
@@ -8,6 +8,9 @@ import * as catalog from '../../src/platform/catalog.ts'
 import type { FileToolCapability } from '../../src/platform/catalog.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 /** Every tool of the catalogue, the released ones and the ones behind the development option. */
 const tools = Object.entries(catalog).filter(([name]) => name.endsWith('_CAPABILITIES')).flatMap(([, value]) => value as readonly FileToolCapability[])

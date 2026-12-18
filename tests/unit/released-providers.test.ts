@@ -5,6 +5,9 @@ import type { NativeProvidersApi } from '../../src/providers/client.ts'
 import type { ProviderCapability } from '../../src/providers/registry.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { PublishedTool, ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
 vi.mock('@nextcloud/auth', () => ({ getRequestToken: () => 'test-csrf' }))

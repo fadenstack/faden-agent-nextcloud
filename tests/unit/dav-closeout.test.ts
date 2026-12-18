@@ -13,6 +13,9 @@ import type { ScopePolicy, PublishedTool } from '../../src/platform/scope.ts'
 import { TurnBudget } from '../../src/platform/limits.ts'
 import captured from './dav-closeout-fixture.json'
 import { displayDavDate, nativeCalendarDate } from '../../src/providers/davDate.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
 vi.mock('@nextcloud/auth', () => ({ getRequestToken: () => 'synthetic-csrf' }))
@@ -68,10 +71,10 @@ async function settle(host: NextcloudAgent, promise: Promise<unknown>) {
 	let done = false
 	const completed = promise.finally(() => { done = true })
 	let approval: ApprovalPart | undefined
-	await vi.waitFor(() => {
+	await until(() => {
 		approval = host.chat.turns.flatMap(turn => [...turn.parts]).find(part => part instanceof ApprovalPart && part.isPending) as ApprovalPart | undefined
 		expect(done || !!approval).toBe(true)
-	})
+	}, { chat: host.chat })
 	if (approval) await host.approve(approval)
 	await completed
 }

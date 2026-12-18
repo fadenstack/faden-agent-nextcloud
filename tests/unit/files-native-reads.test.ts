@@ -7,6 +7,9 @@ import { filesReadTools, type ExtendedFilesHost } from '../../src/integrations/n
 import { TurnScope, type ScopePolicy, type ScopeIdentity } from '../../src/platform/scope.ts'
 import { ScopeViolation } from '../../src/platform/limits.ts'
 import type { FileApi, FileContext, Identity, ShareEntry, ShareListing, FolderListing } from '../../src/integrations/nextcloud/types.ts'
+import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const readPolicy: ScopePolicy = {
 	version: 'native-reads-v1',

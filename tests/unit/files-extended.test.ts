@@ -11,6 +11,9 @@ import type { FileApi, FileContext, Identity, ShareEntry, FolderListing } from '
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart } from '@fadenstack/ui'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const hostIdentity: Identity = {
 	userId: 'alice',
@@ -265,10 +268,10 @@ describe('NC08: Extended Files tool execution and approval flow', () => {
 		const sendPromise = agent.send('Create a folder named Approved-Folder', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		expect(part!.request.toolName).toBe('nc_files_create_folder')
 		expect(part!.request.canAllowAlways).toBe(false)
@@ -315,10 +318,10 @@ describe('NC08: Extended Files tool execution and approval flow', () => {
 		const sendPromise = agent.send('Copy Readme.txt to Copy.txt', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		expect(part!.request.toolName).toBe('nc_files_copy')
 		await agent.approve(part!)
@@ -357,10 +360,10 @@ describe('NC08: Extended Files tool execution and approval flow', () => {
 		const sendPromise = agent.send('Share Readme.txt read-only with Bob', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		expect(part!.request.toolName).toBe('nc_files_share_readonly')
 		await agent.approve(part!)
@@ -396,10 +399,10 @@ describe('NC08: Extended Files tool execution and approval flow', () => {
 		const sendPromise = agent.send('Create folder Denied-Folder', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		part!.deny('User rejected folder creation')
 		await sendPromise

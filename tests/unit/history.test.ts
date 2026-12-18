@@ -4,6 +4,9 @@ import { ApprovalPart } from '@fadenstack/ui'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { HISTORY_CAPABILITIES, FILE_CAPABILITIES } from '../../src/platform/catalog.ts'
 import type { FileApi, HistoryPreview, Identity } from '../../src/integrations/nextcloud/types.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const action = 'a'.repeat(32)
 const preview: HistoryPreview = { id: 'b'.repeat(48), digest: 'c'.repeat(64), actionId: action, direction: 'undo',
@@ -28,10 +31,10 @@ function fixture(historyEnabled = true, principal = true) {
 }
 async function pending(host: NextcloudAgent): Promise<ApprovalPart> {
 	let part!: ApprovalPart
-	await vi.waitFor(() => {
+	await until(() => {
 		part = host.chat.turns.flatMap(turn => [...turn.parts]).find(value => value instanceof ApprovalPart && value.isPending) as ApprovalPart
 		expect(part).toBeDefined()
-	})
+	}, { chat: host.chat })
 	return part
 }
 

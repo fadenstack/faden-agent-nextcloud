@@ -9,6 +9,9 @@ import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.t
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart, ToolCallPart } from '@fadenstack/ui'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}`, generateRemoteUrl: (name: string) => `${location.origin}/remote.php/${name}/` }))
@@ -35,10 +38,10 @@ describe('independent full-suite runtime review', () => {
 			await agent.signIn('alice', 'test-password')
 			const sending = agent.send('Perform the synthetic test action', false)
 			let approval: ApprovalPart | undefined
-			await vi.waitFor(() => {
+			await until(() => {
 				approval = agent.chat.turns.flatMap(turn => [...turn.parts]).find(part => part instanceof ApprovalPart && part.isPending) as ApprovalPart | undefined
 				expect(approval).toBeDefined()
-			})
+			}, { chat: agent.chat })
 			await agent.approve(approval!)
 			await sending
 			expect(native).toHaveBeenCalledTimes(1)

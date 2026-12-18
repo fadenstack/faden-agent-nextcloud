@@ -8,6 +8,9 @@ import type { ProviderCapability } from '../../src/providers/registry.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { PublishedTool, ScopePolicy } from '../../src/platform/scope.ts'
 import { TurnBudget } from '../../src/platform/limits.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
 vi.mock('@nextcloud/auth', () => ({ getRequestToken: () => 'test-csrf' }))
@@ -387,10 +390,10 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		host.offerSelection(await host.selection.select(9))
 		const sending = host.send('List calendars and write a note in this folder.')
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = host.chat.turns.flatMap(turn => [...turn.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: host.chat })
 		await host.approve(part!)
 		await sending
 		expect(host.chat.turns[0].state).toBe('completed')

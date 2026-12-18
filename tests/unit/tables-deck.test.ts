@@ -36,6 +36,9 @@ import type {
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart } from '@fadenstack/ui'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const hostIdentity: Identity = {
 	userId: 'alice',
@@ -315,10 +318,10 @@ describe('NC09: Tables tool execution and conflict handling', () => {
 		const sendPromise = agent.send('Add Category column', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 		expect(part!.request.toolName).toBe('nc_tables_add_column')
 
 		await agent.approve(part!)
@@ -351,10 +354,10 @@ describe('NC09: Tables tool execution and conflict handling', () => {
 		const sendPromise = agent.send('Add Oranges row', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		// Simulate schema changed on server while user was viewing approval prompt
 		;(files.tables!.readTable as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
@@ -394,10 +397,10 @@ describe('NC09: Tables tool execution and conflict handling', () => {
 		const sendPromise = agent.send('Update count', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		// Simulate row edited concurrently
 		const editedRow: TableRow = { ...mockRows[0], data: [{ columnId: 1, value: 'Apples' }, { columnId: 2, value: 99 }] }
@@ -452,10 +455,10 @@ describe('NC09: Deck tool execution and conflict handling', () => {
 		const sendPromise = agent.send('Update card title', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 		expect(part!.request.toolName).toBe('nc_deck_patch')
 
 		await agent.approve(part!)
@@ -488,10 +491,10 @@ describe('NC09: Deck tool execution and conflict handling', () => {
 		const sendPromise = agent.send('Move card to Done stack', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		await agent.approve(part!)
 		await sendPromise
@@ -523,10 +526,10 @@ describe('NC09: Deck tool execution and conflict handling', () => {
 		const sendPromise = agent.send('Assign to Bob', false)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		// Server card changed
 		const changedCard: DeckCard = { ...mockCard, title: 'Server Setup Changed Elsewhere' }

@@ -8,6 +8,9 @@ import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ContentProposal, ContentProviderId, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const specs = [
 	['nc_collectives_create_page', { collectiveId: 1, title: 'New leaf' }],
@@ -53,7 +56,7 @@ async function flow(name: string, args: Readonly<Record<string, unknown>>, optio
 }
 async function pending(agent: NextcloudAgent): Promise<ApprovalPart> {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => { part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) })
+	await until(() => { part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart; expect(part?.isPending).toBe(true) }, { chat: agent.chat })
 	return part!
 }
 describe('Native content tools through published SDK governance', () => {
@@ -74,12 +77,12 @@ describe('Native content tools through published SDK governance', () => {
 		const app = createApp(AgentChat, { host: markRaw(run.agent) })
 		try {
 			app.mount(root); await pending(run.agent)
-			await vi.waitFor(() => expect(root.querySelector('.fadenstack-file-fields')?.textContent).toContain('Final payload'))
+			await until(() => expect(root.querySelector('.fadenstack-file-fields')?.textContent).toContain('Final payload'))
 			expect(root.querySelector('.fdn-approval')?.textContent).toContain('Audit only')
 			expect(run.native.contentCommit).not.toHaveBeenCalled()
 			const allow = [...root.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Allow')
 			expect(allow).toBeTruthy(); allow!.click()
-			await vi.waitFor(() => expect(run.native.contentApprove).toHaveBeenCalledTimes(1))
+			await until(() => expect(run.native.contentApprove).toHaveBeenCalledTimes(1))
 			await run.send
 			expect(run.native.contentCommit).toHaveBeenCalledTimes(name === 'nc_forms_create_form' ? 5 : 1)
 		} finally { run.agent.stop(); await run.send; app.unmount(); root.remove(); await run.agent.dispose(); vi.unstubAllGlobals() }

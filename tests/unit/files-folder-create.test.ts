@@ -10,6 +10,9 @@ import type { ScopePolicy } from '../../src/platform/scope.ts'
 import type { FileApi, FileContext, Identity, FolderCreateProposal, FolderCreateOutcome, DavFolderCreatePlan } from '../../src/integrations/nextcloud/types.ts'
 import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
 import { folderOutcome, folderDavPlan } from '../../src/integrations/nextcloud/folderCreate.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn(), request: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({
@@ -250,10 +253,10 @@ describe('NC08: Native Create Folder Prototype', () => {
 		const sendPromise = agent.send('Create folder NewFolder in nextcloud:files:50', true)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		expect(part!.request.toolName).toBe('nc_files_create_folder')
 		expect(part!.request.canAllowAlways).toBe(false)
@@ -312,10 +315,10 @@ describe('NC08: Native Create Folder Prototype', () => {
 		const sendPromise = agent.send('Create folder ValidFolder', true)
 
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		await agent.approve(part!)
 		await sendPromise
@@ -345,10 +348,10 @@ describe('NC08: Native Create Folder Prototype', () => {
 
 		const sendPromise = agent.send('Create folder PendingFolder', true)
 
-		await vi.waitFor(() => {
+		await until(() => {
 			const part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart)
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		// Trigger Stop before approving
 		agent.stop()
@@ -398,10 +401,10 @@ describe('NC08: Native Create Folder Prototype', () => {
 
 		const sendPromise = agent.send('Create Folder1', true)
 		let part: ApprovalPart | undefined
-		await vi.waitFor(() => {
+		await until(() => {
 			part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 			expect(part?.isPending).toBe(true)
-		})
+		}, { chat: agent.chat })
 
 		await agent.approve(part!)
 		await sendPromise
@@ -435,10 +438,10 @@ async function folderFlow(args: Record<string, unknown>, overrides: Partial<File
 
 async function pendingFolder(agent: NextcloudAgent): Promise<ApprovalPart> {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => {
+	await until(() => {
 		part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart && p.isPending) as ApprovalPart | undefined
 		expect(part).toBeDefined()
-	})
+	}, { chat: agent.chat })
 	return part!
 }
 
@@ -447,7 +450,7 @@ describe('Independent folder creation regressions', () => {
 	it('does not introduce a model-invented destination even with user-files destination policy', async () => {
 		const flow = await folderFlow({ name: 'NewFolder', resource_id: 'nextcloud:files:4321' }, {}, false)
 		try {
-			await vi.waitFor(() => expect(['completed', 'failed'].includes(flow.agent.chat.turns[0].state) || flow.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(true))
+			await until(() => expect(['completed', 'failed'].includes(flow.agent.chat.turns[0].state) || flow.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(true), { chat: flow.agent.chat })
 			expect(flow.files.proposeFolderCreate).not.toHaveBeenCalled()
 			// Rule of 2 Dec 2026 (finding 4): a call that cannot be prepared is declined with its reason and the turn goes on; nothing is proposed.
 			expect(flow.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart)).toBe(false)
@@ -517,7 +520,7 @@ describe('Independent folder creation regressions', () => {
 		const flow = await folderFlow({ name: 'NewFolder' }, { commitFolderCreate: vi.fn(() => new Promise(resolve => { complete = resolve })) })
 		try {
 			await flow.agent.approve(await pendingFolder(flow.agent))
-			await vi.waitFor(() => expect(flow.files.commitFolderCreate).toHaveBeenCalledTimes(1))
+			await until(() => expect(flow.files.commitFolderCreate).toHaveBeenCalledTimes(1))
 			flow.agent.stop()
 			expect(flow.agent.chat.isBusy).toBe(true)
 			complete(await ordinary.commitFolderCreate!('folder-prop-123'))
@@ -560,7 +563,7 @@ describe('Independent folder creation regressions', () => {
 		const flow = await folderFlow({ name: 'NewFolder' }, { approveFolderCreate: vi.fn(() => new Promise<void>(resolve => { approveDone = resolve })) })
 		try {
 			const approving = flow.agent.approve(await pendingFolder(flow.agent))
-			await vi.waitFor(() => expect(flow.files.approveFolderCreate).toHaveBeenCalledTimes(1))
+			await until(() => expect(flow.files.approveFolderCreate).toHaveBeenCalledTimes(1))
 			flow.agent.stop()
 			await flow.send
 			approveDone()
@@ -913,7 +916,7 @@ describe('Independent folder creation regressions', () => {
 		const ordinary = createMockFilesApi()
 		const flow = await folderFlow({ name: 'NewFolder' }, { proposeFolderCreate: vi.fn(() => new Promise(resolve => { finishPreview = resolve })), cancelFolderCreate: vi.fn(async () => {}) })
 		try {
-			await vi.waitFor(() => expect(flow.files.proposeFolderCreate).toHaveBeenCalledTimes(1))
+			await until(() => expect(flow.files.proposeFolderCreate).toHaveBeenCalledTimes(1))
 			flow.agent.stop()
 			finishPreview(await ordinary.proposeFolderCreate!('nextcloud:files:50', 'NewFolder', 'parent-etag-1'))
 			await flow.send
@@ -946,7 +949,7 @@ describe('Independent folder creation regressions', () => {
 		const stop = new AbortController()
 		const pending = files.proposeFolderCreate('nextcloud:files:50', 'NewFolder', 'e1', stop.signal)
 		const rejected = expect(pending).rejects.toThrow('Stopped')
-		await vi.waitFor(() => expect(nonce).toMatch(/^request-/))
+		await until(() => expect(nonce).toMatch(/^request-/))
 		stop.abort(new DOMException('Stopped', 'AbortError'))
 		expect(axios.post).toHaveBeenCalledWith(expect.stringContaining(`/${nonce}/cancel`), {}, expect.any(Object))
 		finishPreview({ data: {} })

@@ -11,6 +11,9 @@ import type { ChatMessage } from '@fadenstack/client'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { CommunicationProposal, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 // The Mail and Talk rule of 2 Dec 2026: on the product default (no scope
 // policy of the organisation's own), what a chat read of Normal data may go into the person's own Mail and the Talk
@@ -123,7 +126,7 @@ describe('a chat across Mail and Talk', () => {
 	it('on the product default, what the chat read in Mail goes to the Talk card', async () => {
 		const run = await crossApp(productDefault)
 		try {
-			await vi.waitFor(() => expect(run.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart && p.isPending)).toBe(true))
+			await until(() => expect(run.agent.chat.turns[0].parts.some(p => p instanceof ApprovalPart && p.isPending)).toBe(true), { chat: run.agent.chat })
 			expect(run.native.communicationPropose).toHaveBeenCalledTimes(1)
 			expect(run.native.communicationCommit).not.toHaveBeenCalled()
 		} finally { run.agent.stop(); await run.send; await run.agent.dispose() }

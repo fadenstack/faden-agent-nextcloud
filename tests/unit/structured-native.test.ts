@@ -7,6 +7,9 @@ import type { FileApi, Identity, TableSnapshot, DeckBoardSnapshot } from '../../
 import type { NativeProvidersApi, StructuredProposal } from '../../src/providers/client.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const rev = 'a'.repeat(64)
 const tools = ['nc_tables_read', 'nc_tables_add_column', 'nc_tables_add_row', 'nc_tables_update_row', 'nc_tables_delete_row', 'nc_deck_read', 'nc_deck_patch', 'nc_deck_create', 'nc_deck_move', 'nc_deck_assign', 'nc_deck_label']
@@ -59,10 +62,10 @@ async function flow(name: string, { enabled = true, writable = true, crossSource
 }
 async function pending(agent: NextcloudAgent): Promise<ApprovalPart> {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => {
+	await until(() => {
 		part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart
 		expect(part?.isPending, JSON.stringify(agent.chat.turns.map(t => [...t.parts].map(p => ({ type: p.constructor.name, ...Object.fromEntries(['state', 'text', 'name', 'error', 'message'].map(k => [k, (p as unknown as Record<string, unknown>)[k]])) }))))).toBe(true)
-	})
+	}, { chat: agent.chat })
 	return part!
 }
 

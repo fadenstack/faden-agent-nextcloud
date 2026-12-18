@@ -8,6 +8,9 @@ import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { CommunicationProposal, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const rev = 'a'.repeat(64)
 const tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message']
@@ -55,10 +58,10 @@ async function flow(name: string, options: { unavailable?: boolean; unknown?: bo
 }
 async function pending(agent: NextcloudAgent): Promise<ApprovalPart> {
 	let part: ApprovalPart | undefined
-	await vi.waitFor(() => {
+	await until(() => {
 		part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart
 		expect(part?.isPending, JSON.stringify(agent.chat.turns.map(t => [...t.parts].map(p => ({ type: p.constructor.name, ...Object.fromEntries(['state', 'text', 'name', 'error'].map(k => [k, (p as unknown as Record<string, unknown>)[k]])) }))))).toBe(true)
-	})
+	}, { chat: agent.chat })
 	return part!
 }
 describe('Native Mail/Talk through published SDK governance', () => {

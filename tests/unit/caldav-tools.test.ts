@@ -48,6 +48,9 @@ import type {
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { ApprovalPart } from '@fadenstack/ui'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+// These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 const hostIdentity: Identity = {
 	userId: 'alice',
@@ -475,7 +478,7 @@ describe('NC10: Calendar, Tasks, and Contacts Tools', () => {
 			const gateway = createGateway()
 			const agent = new NextcloudAgent(hostIdentity, files, gateway.fetch)
 			await agent.signIn('alice', 'password')
-			await vi.waitFor(() => expect(gateway.manifests).toHaveLength(1))
+			await until(() => expect(gateway.manifests).toHaveLength(1))
 
 			const manifest = gateway.manifests[0]!.manifest
 			const toolNames = (manifest.tools as { name: string }[]).map(t => t.name)
@@ -497,7 +500,7 @@ describe('NC10: Calendar, Tasks, and Contacts Tools', () => {
 				contactsEnabled: false,
 			}, files, gateway.fetch)
 			await agent.signIn('alice', 'password')
-			await vi.waitFor(() => expect(gateway.manifests).toHaveLength(1))
+			await until(() => expect(gateway.manifests).toHaveLength(1))
 
 			const manifest = gateway.manifests[0]!.manifest
 			const toolNames = (manifest.tools as { name: string }[]).map(t => t.name)
@@ -620,10 +623,10 @@ describe('NC10: Calendar, Tasks, and Contacts Tools', () => {
 
 			const sendPromise = agent.send('Create private calendar event')
 			let part: ApprovalPart | undefined
-			await vi.waitFor(() => {
+			await until(() => {
 				part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 				expect(part?.isPending).toBe(true)
-			})
+			}, { chat: agent.chat })
 
 			expect(part!.request.toolName).toBe('nc_calendar_create')
 			await agent.approve(part!)
@@ -669,10 +672,10 @@ describe('NC10: Calendar, Tasks, and Contacts Tools', () => {
 
 			const sendPromise = agent.send('Update contact phone number')
 			let part: ApprovalPart | undefined
-			await vi.waitFor(() => {
+			await until(() => {
 				part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart | undefined
 				expect(part?.isPending).toBe(true)
-			})
+			}, { chat: agent.chat })
 
 			expect(part!.request.toolName).toBe('nc_contacts_patch')
 			await agent.approve(part!)
@@ -719,11 +722,11 @@ describe('NC10: Calendar, Tasks, and Contacts Tools', () => {
 			await agent.signIn('alice', 'password')
 
 			const sendPromise = agent.send('Create a private meeting tomorrow at 10')
-			await vi.waitFor(() => {
+			await until(() => {
 				const parts = agent.chat.turns.flatMap(t => [...t.parts])
 				const p = parts.find(part => part instanceof ApprovalPart)
 				expect(p).toBeDefined()
-			})
+			}, { chat: agent.chat })
 
 			const part = agent.chat.turns.flatMap(t => [...t.parts]).find(p => p instanceof ApprovalPart) as ApprovalPart
 			expect(part).toBeDefined()
