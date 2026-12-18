@@ -106,7 +106,9 @@ switch ($case) {
 			break;
 		}
 		$messages = json_decode((string)file_get_contents('php://input'), true)['messages'] ?? [];
-		[$command, $seconds] = explode(' ', (string)(end($messages)['content'] ?? 'fast') . ' 0');
+		// The panel's message may carry content parts and context beside the person's words: find the command in it.
+		$last = json_encode(end($messages) ?: [], JSON_UNESCAPED_SLASHES) ?: '';
+		[$command, $seconds] = preg_match('/\b(fast|drip|quiet) (\d+(?:\.\d+)?)\b/', $last, $found) === 1 ? [$found[1], $found[2]] : ['fast', '0'];
 		ignore_user_abort(true);
 		@mkdir($active);
 		$mine = $active . '/' . getmypid() . '-' . bin2hex(random_bytes(4));
