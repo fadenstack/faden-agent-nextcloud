@@ -143,7 +143,7 @@ async function runCheck() {
 
 /** Why the panel refuses on this address, and the two ways out; the command is the one the Help names. */
 function originRefused(): string {
-	return t('fadenstack_agent', 'The agent\'s panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. For a test on this computer, the experimental development mode also allows http on a localhost address: {command}', { command: 'occ config:app:set fadenstack_agent development --value=1' })
+	return t('fadenstack_agent', 'The agent\'s panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. A development mode allows http on a localhost address, for a test on this computer only. It also turns on features that are not released, so do not use it in production. To turn it on for such a test: {command}', { command: 'occ config:app:set fadenstack_agent development --value=1' })
 }
 
 function problems(list: unknown): string[] {

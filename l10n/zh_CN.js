@@ -419,7 +419,7 @@ OC.L10N.register("fadenstack_agent", {
   "Expires": "到期",
   "Your organisation turned this agent off.": "您的组织已关闭此智能体。",
   "The agent does not work on this Nextcloud address because it does not use HTTPS. Ask your administrator to set up HTTPS for Nextcloud.": "此 Nextcloud 地址未使用 HTTPS，因此智能体无法在此工作。请让您的管理员为 Nextcloud 配置 HTTPS。",
-  "The agent's panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. For a test on this computer, the experimental development mode also allows http on a localhost address: {command}": "智能体面板需要通过 HTTPS 地址打开 Nextcloud。在此地址上，它会拒绝所有问题，因此未检查连接。如需在本机上测试，实验性开发模式还允许在 localhost 地址上使用 http：{command}",
+  "The agent's panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. A development mode allows http on a localhost address, for a test on this computer only. It also turns on features that are not released, so do not use it in production. To turn it on for such a test: {command}": "智能体面板需要通过 HTTPS 地址打开 Nextcloud。在此地址上，它会拒绝所有问题，因此未检查连接。开发模式允许在 localhost 地址上使用 http，仅限在本机上测试。它还会开启尚未发布的功能，因此请勿在生产环境中使用。如需为此类测试开启它：{command}",
   "Ask Fadenstack": "询问 Fadenstack",
   "The native view did not finish loading. Nothing was changed. Try again.": "应用视图未能完成加载。未做任何更改。请重试。",
   "Calendar": "日历",

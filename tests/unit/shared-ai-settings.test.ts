@@ -23,7 +23,9 @@ vi.mock('@fadenstack/client', async (importOriginal) => {
 const initial: SharedAiAdminView = { mode: 'shared', enabled: true, url: 'http://127.0.0.1:11434/v1', model: 'qwen3:8b', kind: 'ollama', parallel: 2, local: true, plainHttp: true, keySaved: false, check: null, kinds: ['ollama'], maxParallel: 8 }
 const sdk = builtInStrings.en!
 const REFUSED = 'The agent\'s panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. '
-	+ 'For a test on this computer, the experimental development mode also allows http on a localhost address: occ config:app:set fadenstack_agent development --value=1'
+	+ 'A development mode allows http on a localhost address, for a test on this computer only. '
+	+ 'It also turns on features that are not released, so do not use it in production. '
+	+ 'To turn it on for such a test: occ config:app:set fadenstack_agent development --value=1'
 
 /** Mounts the settings, answers GET /config with `scopePolicy`, clicks the check and returns its status text. */
 async function check(scopePolicy: Partial<ScopePolicy> | null): Promise<string> {
