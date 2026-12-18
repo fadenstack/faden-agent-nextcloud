@@ -236,6 +236,14 @@ function signOut() {
 	chat.setSettingsOpen(false)
 	emit('signed-out')
 }
+// Shared AI: the administrator's AI service, which the sign after the title and the menu name (never the key).
+const shared = props.host.sharedAi
+const sharedSign = shared
+	? t('fadenstack_agent', 'Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.', { host: shared.host })
+	: ''
+// A copy that left without its AI mark (this browser could not sign it): the panel says so until the person closes the note.
+const copyNoteSeen = ref(0)
+const copyNoteOpen = computed(() => props.host.copyNotes.unmarked > copyNoteSeen.value)
 // The app's source for everyone who uses it (AGPL-3.0 § 13): the public repository, in a new tab through the panel's
 // link opener (no Referer, nothing added to the address). The SDK's About takes no links of an app's own.
 const SOURCE_CODE = 'https://github.com/fadenstack/faden-agent-nextcloud'
@@ -252,6 +260,14 @@ function openSourceCode() {
 			:theme="theme"
 			:part-renderers="renderers"
 			@keydown="escape">
+			<template v-if="shared" #title-extra>
+				<span class="fadenstack-own-ai"
+					role="note"
+					:title="sharedSign"
+					:aria-label="sharedSign">
+					<Icon name="computer" :size="13" />
+				</span>
+			</template>
 			<template #header-extra>
 				<StopEverythingButton :stop="host.stopEverything" :theme="theme" />
 				<button v-if="host.historyAvailable"
@@ -277,7 +293,10 @@ function openSourceCode() {
 				</button>
 			</template>
 			<template #settings-extra>
-				<div class="fdn-menu-note">
+				<div v-if="shared" class="fdn-menu-note">
+					{{ shared.host }}<br>{{ shared.model }} · {{ t('fadenstack_agent', 'Own AI service') }}
+				</div>
+				<div v-else class="fdn-menu-note">
 					{{ host.config.serverUrl }}<br>{{ host.config.agent }} · {{ t('fadenstack_agent', 'Connected') }}
 				</div>
 				<button v-if="host.files.nativeProviders?.engineConnections"
@@ -315,7 +334,8 @@ function openSourceCode() {
 					<span class="fdn-menu-label">{{ t('fadenstack_agent', 'Source code (AGPL-3.0)') }}</span>
 					<Icon name="external" :size="12" />
 				</button>
-				<button type="button"
+				<button v-if="!shared"
+					type="button"
 					role="menuitem"
 					class="fdn-menu-item"
 					@click="signOut">
@@ -335,6 +355,12 @@ function openSourceCode() {
 				<p v-if="contextError" class="fdn-banner fadenstack-context-error" role="alert">
 					{{ contextError }}
 				</p>
+				<div v-if="copyNoteOpen" class="fdn-banner fadenstack-copy-note" role="alert">
+					<span>{{ t('fadenstack_agent', 'This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.') }}</span>
+					<button type="button" class="fdn-link" @click="copyNoteSeen = host.copyNotes.unmarked">
+						{{ t('fadenstack_agent', 'Close') }}
+					</button>
+				</div>
 				<div class="fdn-context-bar fadenstack-context" :data-version="version">
 					<span class="fadenstack-context-label">{{ contextLabel }}</span>
 					<span v-if="loadingContext && !chat.isBusy" class="fdn-status"><span class="fdn-spinner" />{{ t('fadenstack_agent', 'Checking file context…') }}</span>
@@ -396,6 +422,7 @@ function openSourceCode() {
 			:title="chat.title"
 			:server-url="host.config.serverUrl"
 			:agent="host.config.agent"
+			:shared-ai="shared"
 			:context="displayContext"
 			:document-context="documentContext"
 			:engine-target="engineTarget"
@@ -416,4 +443,8 @@ function openSourceCode() {
 .fadenstack-context-target span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fadenstack-panel .fadenstack-context-note { padding-block-start: 0; font-size: var(--font-size-small, 13px); }
+
+.fadenstack-own-ai { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--color-border); border-radius: 12px; color: var(--color-text-maxcontrast); }
+
+.fadenstack-copy-note { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 </style>

@@ -41,6 +41,8 @@ export interface ScopePolicy {
 	readonly limits?: Partial<TurnLimits>
 	/** No scope policy of the organisation's own: the product default (ScopePolicy::isDefault). */
 	readonly defaultPolicy?: boolean
+	/** Shared AI: `gatewayOrigin` is the administrator's AI service, which only the app's relay reaches (ScopePolicy::getPolicy). */
+	readonly aiMode?: 'server' | 'shared'
 }
 
 /**
@@ -87,10 +89,14 @@ export function fileReference(value: unknown): string {
 	return value
 }
 
-function origin(value: string, development = false, browser = false): string {
+/**
+ * A configured origin: https, or http on loopback in development. With shared AI (`relayed`) the AI service's origin may be
+ * plain http: the browser never connects to it, and the relay applies the administrator's address rules (lib/SharedAi/Address).
+ */
+function origin(value: string, development = false, browser = false, relayed = false): string {
 	try {
 		const url = new URL(value)
-		const loopback = development && url.protocol === 'http:' && (['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+		const loopback = (development || relayed) && url.protocol === 'http:' && (relayed || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
 			|| (browser && url.hostname.endsWith('.localhost')))
 		if ((!loopback && url.protocol !== 'https:') || url.username || url.password || url.pathname !== '/' || url.search || url.hash || url.origin !== value) {
 			throw new Error()
@@ -140,11 +146,12 @@ export class TurnScope {
 		now = Date.now,
 	) {
 		origin(identity.nextcloudOrigin, policy.developmentLoopback, true)
-		origin(identity.fadenstackOrigin, policy.developmentLoopback)
+		const relayed = policy.aiMode === 'shared'
+		origin(identity.fadenstackOrigin, policy.developmentLoopback, false, relayed)
 		if (![identity.nextcloudUser, identity.nextcloudBinding, identity.fadenstackPrincipal.id, identity.agent, identity.schemaVersion, identity.contractVersion, identity.policyVersion].every((value) => typeof value === 'string' && value.length > 0 && encoder.encode(value).length <= 1024)
 			|| !['subject', 'session'].includes(identity.fadenstackPrincipal.kind)
 			|| !Number.isSafeInteger(identity.agentVersion) || identity.agentVersion < 1) { throw new ScopeViolation('invalid_identity', 'A verified published agent and sign-in binding are required.') }
-		if (policy.version !== identity.policyVersion || origin(policy.gatewayOrigin, policy.developmentLoopback) !== identity.fadenstackOrigin
+		if (policy.version !== identity.policyVersion || origin(policy.gatewayOrigin, policy.developmentLoopback, false, relayed) !== identity.fadenstackOrigin
 			|| !policy.sources.length || policy.sources.length > 8 || policy.destinations.length > 8 || !policy.tools.length || !policy.sourceClasses.length
 			|| policy.sourceClasses.some((value) => !['standard', 'protected', 'unknown'].includes(value))
 			|| policy.destinationAudiences.some((value) => !['private', 'shared', 'public', 'unknown'].includes(value))
@@ -301,7 +308,7 @@ export class TurnScope {
 	/** Reauthorize cached/loaded sources before their disclosure. No assertion about the gateway's downstream provider. */
 	async assertEgress(destination: string, resources: readonly AuthorizedResource[], signal: AbortSignal): Promise<void> {
 		this.assertCurrent()
-		if (origin(destination, this.policy.developmentLoopback) !== this.policy.gatewayOrigin) {
+		if (origin(destination, this.policy.developmentLoopback, false, this.policy.aiMode === 'shared') !== this.policy.gatewayOrigin) {
 			throw new ScopeViolation('destination_forbidden', 'This processing destination is not configured.')
 		}
 		for (const resource of resources) {

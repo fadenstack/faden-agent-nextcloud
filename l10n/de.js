@@ -540,5 +540,8 @@ OC.L10N.register("fadenstack_agent", {
   "Connects the agent to an OpenAI-compatible AI service you run or rent. Nextcloud passes the requests on. The key stays in Nextcloud, and browsers do not get it.": "Verbindet den Agenten mit einem OpenAI-kompatiblen KI-Dienst, den Sie betreiben oder mieten. Nextcloud leitet die Anfragen weiter. Der Schlüssel bleibt in Nextcloud, Browser erhalten ihn nicht.",
   "Which AI the agent uses": "Welche KI der Agent verwendet",
   "Own AI service": "Eigener KI-Dienst",
-  "The agent switches when you save.": "Der Agent wechselt, sobald Sie speichern."
+  "The agent switches when you save.": "Der Agent wechselt, sobald Sie speichern.",
+  "Try again": "Erneut versuchen",
+  "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Eigenständig: eigener KI-Dienst unter {host}, ausgewählt von Ihrer Administration. Nextcloud leitet weiter, was Sie senden, ohne einen Fadenstack-Server.",
+  "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Diese Kopie hat keine KI-Kennzeichnung, weil dieser Browser sie nicht signieren konnte. Geben Sie dort, wo Sie den Text verwenden, an, dass er mit KI erstellt wurde."
 }, "nplurals=2; plural=(n != 1);");

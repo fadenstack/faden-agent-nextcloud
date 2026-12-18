@@ -10,6 +10,9 @@ import { SelectedContext } from '../integrations/nextcloud/context.ts'
 import { nativeProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import type { ProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import { markStringsFor, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
+import { relayEndpoint, relayFetch, relayReport } from '../integrations/nextcloud/relay.ts'
+import type { SharedAiPanelView } from '../integrations/nextcloud/relay.ts'
+import { SHARED_AI_INSTRUCTIONS, sharedAiDefinition, SharedAiMarks, sharedAiOf, unmarkedCopies } from './sharedAi.ts'
 import { nextcloudLanguages } from './strings.ts'
 import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
@@ -127,8 +130,15 @@ export function toolSection(name: string): string {
 export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentWithContacts {
 	readonly selection: SelectedContext
 	readonly discovery: NextcloudSearchService
-	readonly tokens: AgentTokenProvider
-	readonly #pairing: AgentPairing
+	/** The Fadenstack sign-in; none with shared AI, which has no sign-in, pairing or token. */
+	readonly tokens: AgentTokenProvider | undefined
+	readonly #pairing: AgentPairing | undefined
+	/** With shared AI: the administrator's AI service (its origin, host, model and kind; never the key). */
+	readonly sharedAi: SharedAiPanelView | undefined
+	/** With shared AI: the marks on copies, signed in this browser (review R1). */
+	readonly marks: SharedAiMarks | undefined
+	/** Copies that left the chat without their AI mark since the panel opened: the panel says so (Compliance, 17 Dec). */
+	readonly copyNotes = shallowReactive({ unmarked: 0 })
 	readonly agent: FadenstackAgent
 	readonly chat: AgentChatViewModel
 	/** "Stop everything" in the panel's header (release plan 8.11): every running turn, then the agent's grants. */
@@ -184,8 +194,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly #reportPlacement: PlacementReporter
 
 	constructor(readonly config: Identity, readonly files: FileApi, fetchImpl: FetchLike = globalThis.fetch.bind(globalThis), readonly workspace?: WorkspaceCoordinator) {
-		const url = new URL(config.serverUrl)
-		this.#developmentHttp = config.development && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+		const shared = sharedAiOf(config)
+		this.sharedAi = shared
+		// Shared AI: the panel talks only to the app's relay on this Nextcloud (relayFetch), never to the AI service itself.
+		const relay = shared ? relayFetch(config.binding, fetchImpl) : undefined
+		const url = new URL(shared ? location.origin : config.serverUrl)
+		this.#developmentHttp = !shared && config.development && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
 		this.selection = new SelectedContext(files)
 		this.discovery = new NextcloudSearchService(files)
 		this.#fetch = async (input, init) => {
@@ -195,7 +209,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			}
 			// SDK 0.3 revokes the device sign-in after local Stop/disposal. This one
 			// credential-cleanup route carries no native content and needs its own deadline.
-			if (destination.pathname === '/api/agent-tokens/revoke' && init?.method?.toUpperCase() === 'POST') {
+			if (!relay && destination.pathname === '/api/agent-tokens/revoke' && init?.method?.toUpperCase() === 'POST') {
 				return fetchImpl(input, {
 					...init,
 					credentials: 'omit',
@@ -221,6 +235,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				this.#sources.assertProcessing(config.scopePolicy)
 			}
 			signal.throwIfAborted()
+			if (relay) {
+				// The relay's own check: its routes only, with the Nextcloud session (cookie, request token, binding).
+				return relay(input, { ...init, signal })
+			}
 			return fetchImpl(input, {
 				...init,
 				credentials: 'omit',
@@ -228,13 +246,25 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				signal,
 			})
 		}
-		// Pairing and password sign-in share one ephemeral store. Neither native nor
-		// Fadenstack credentials are persisted in the browser or sent to a tool.
-		const tokenStore = new MemoryTokenStore()
-		this.tokens = new AgentTokenProvider({ apiUrl: config.serverUrl, agent: config.agent, store: tokenStore, fetch: this.#fetch, allowInsecureHttp: this.#developmentHttp })
-		this.#pairing = new AgentPairing({ apiUrl: config.serverUrl, store: tokenStore, fetch: this.#fetch, allowInsecureHttp: this.#developmentHttp })
-		const client = new FadenstackClient({ serverUrl: config.serverUrl, agent: config.agent, credentials: this.tokens, fetch: this.#fetch, allowInsecureHttp: this.#developmentHttp })
-		this.#reportPlacement = (report, signal) => client.agent!.provenance.reportPlacement(report, signal)
+		let client: FadenstackClient | undefined
+		if (shared) {
+			// No sign-in, pairing or token store: Nextcloud's own session is the person's (brief section 5 D).
+			this.tokens = undefined
+			this.#pairing = undefined
+			// Shared AI writes nothing (0.2.0), so there is no native placement to report; the gate refuses writes anyway.
+			this.#reportPlacement = () => Promise.reject(new Error('Shared AI does not write.'))
+			this.marks = new SharedAiMarks(config.userId, () => ({ name: 'Nextcloud Files', version: APP_VERSION }))
+		} else {
+			// Pairing and password sign-in share one ephemeral store. Neither native nor
+			// Fadenstack credentials are persisted in the browser or sent to a tool.
+			const tokenStore = new MemoryTokenStore()
+			this.tokens = new AgentTokenProvider({ apiUrl: config.serverUrl, agent: config.agent, store: tokenStore, fetch: this.#fetch, allowInsecureHttp: this.#developmentHttp })
+			this.#pairing = new AgentPairing({ apiUrl: config.serverUrl, store: tokenStore, fetch: this.#fetch, allowInsecureHttp: this.#developmentHttp })
+			const server = new FadenstackClient({ serverUrl: config.serverUrl, agent: config.agent, credentials: this.tokens, fetch: this.#fetch, allowInsecureHttp: this.#developmentHttp })
+			client = server
+			this.#reportPlacement = (report, signal) => server.agent!.provenance.reportPlacement(report, signal)
+			this.marks = undefined
+		}
 		const experimental = experimentalAdaptersAllowed(config)
 		// The server names the apps whose tools may be offered: on in the settings, and released (or the development
 		// option). Without the list (an older server), the development option and the read switch decide, as before.
@@ -582,8 +612,16 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			}
 			return request
 		}
-		this.agent = FadenstackAgent.createBuilder().useClient(client)
-			.requireHostToolPolicyChecks()
+		const builder = FadenstackAgent.createBuilder()
+		if (shared) {
+			// Standalone in the SDK's terms: the relay as the endpoint, the app's own definition with its read tools in place of a
+			// server's profile (sdk/51 F02, F03), and the administrator's last check for pictures, tools and context length.
+			builder.useEndpoint(relayEndpoint(shared.model, shared.kind, config.binding, this.#fetch), relayReport(shared.check))
+				.useLocalProfile(sharedAiDefinition(), SHARED_AI_INSTRUCTIONS)
+		} else {
+			builder.useClient(client!).requireHostToolPolicyChecks()
+		}
+		this.agent = builder
 			.useGrantHandler(this.approvals)
 			.useStepUpHandler(this.approvals)
 			// Routine native tool work needs prompt responses. The published SDK
@@ -693,6 +731,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			.useHostData({
 				localStoragePrefixes: [preferencePrefix(config.userId)],
 				perIdentity: (identity) => identity.isOwnAi ? undefined : { localStoragePrefixes: nextcloudUsersSignedInAs(identity).map(preferencePrefix) },
+				// Shared AI: this Nextcloud user's mark key, records and placement log, which the SDK does not name.
+				remove: async () => this.marks ? this.marks.forget() : 0,
 			})
 			// The SDK's own log in this browser (IndexedDB, at most 500 entries for 7 days): requests by route template,
 			// errors and timings, never a prompt, an answer, an argument or a result. "Copy details" in "Report a problem"
@@ -722,8 +762,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				}
 			} })
 			// The SDK's marking: what the person copies out of the chat carries the AI mark in its HTML, signed by the
-			// organisation's server, in the panel's language. Native writes keep their own marking below.
-			.use(provenanceModule({ strings: () => markStringsFor(this.chat.language === 'auto' ? language : this.chat.language) }))
+			// organisation's server, in the panel's language. Native writes keep their own marking below. With shared AI the
+			// record is signed in this browser (SharedAiMarks), and a copy that leaves without its mark gets the panel's note.
+			.use(provenanceModule({
+				strings: () => markStringsFor(this.chat.language === 'auto' ? language : this.chat.language),
+				...(this.marks ? { backend: this.marks, observers: [unmarkedCopies(() => this.#copyUnmarked())] } : {}),
+			}))
 			.useApprovals({
 				request: async (request, signal) => {
 					const prepared = this.#preparedApprovals.get(request.callId)
@@ -840,7 +884,26 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		this.myData.onSaveRequest((request) => browserSaveFile({ name: request.fileName, type: request.kind === 'audit' ? 'text/html' : 'application/json', content: request.text }))
 	}
 
+	/**
+	 * Shared AI: no sign-in. The chat starts with the app's own definition, so there is no published version to check, and the
+	 * Nextcloud session is the person's (every request checks it, `#fetch`).
+	 */
+	async connectShared(): Promise<void> {
+		if (!this.sharedAi) {
+			throw new Error('Sign in to Fadenstack first.')
+		}
+		this.history.items = []
+		this.history.availability = undefined
+		await this.chat.initialize()
+		if (!this.chat.isReady) {
+			throw new Error(this.chat.error || 'The agent could not be initialized.')
+		}
+	}
+
 	async signIn(email: string, password: string): Promise<void> {
+		if (!this.tokens) {
+			throw new Error('Shared AI has no sign-in.')
+		}
 		this.history.items = []
 		this.history.availability = undefined
 		const login = await loginWithPassword({ apiUrl: this.config.serverUrl, email, password, fetch: this.#fetch, signal: this.#stop.signal, allowInsecureHttp: this.#developmentHttp })
@@ -849,6 +912,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	}
 
 	startPairing(signal?: AbortSignal): Promise<PairingStart> {
+		if (!this.#pairing) {
+			return Promise.reject(new Error('Shared AI has no sign-in.'))
+		}
 		return this.#pairing.start(
 			this.config.agent,
 			'Nextcloud Files',
@@ -859,6 +925,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 
 	async completePairing(start: PairingStart, signal?: AbortSignal): Promise<void> {
 		const stop = signal ? AbortSignal.any([signal, this.#stop.signal]) : this.#stop.signal
+		if (!this.#pairing) {
+			throw new Error('Shared AI has no sign-in.')
+		}
 		await this.#pairing.wait(start, { signal: stop })
 		stop.throwIfAborted()
 		await this.finishSignIn()
@@ -866,7 +935,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 
 	private async finishSignIn(): Promise<void> {
 		if (this.config.historyEnabled || this.config.providerReadsEnabled || this.config.fileProvenanceEnabled) {
-			this.files.setCloudIdentity?.((signal) => this.tokens.getAccessToken(signal))
+			this.files.setCloudIdentity?.((signal) => this.tokens!.getAccessToken(signal))
 		}
 		await this.chat.initialize()
 		if (!this.chat.isReady) {
@@ -876,6 +945,21 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			throw new Error('Use a published agent version for the Nextcloud integration.')
 		}
 		recordSignedInAs(this.config.userId, this.agent.profile.principal)
+	}
+
+	/** Who the turn's scope is bound to: the Fadenstack sign-in's device, or with shared AI the Nextcloud session's binding. */
+	#scopePrincipal(): string {
+		return this.sharedAi ? this.config.binding : this.tokens?.deviceId ?? ''
+	}
+
+	/**
+	 * A copy left the chat without its AI mark (shared AI: this browser could not sign it). The panel shows a note, and the
+	 * browser's console gets one line without content: no text, record or key (ASVS 5.0 V16.2.5).
+	 */
+	#copyUnmarked(): void {
+		this.copyNotes.unmarked++
+		// eslint-disable-next-line no-console -- Compliance's condition: a failed signing is logged, without content.
+		console.warn('Fadenstack Agent: a copied answer left without its AI mark, because this browser could not sign it.')
 	}
 
 	context(): FileContext {
@@ -888,13 +972,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	/** The released apps' actions (the server's providerSections: Calendar, Tasks, Contacts, Mail, Talk) are listed without the development option. */
 	get #nativeActionsListed(): boolean { return this.config.development === true || (this.config.providerSections ?? []).length > 0 }
 
-	get historyAvailable(): boolean { return (this.config.historyEnabled === true && !!this.files.history) || (this.#nativeActionsListed && !!this.files.nativeProviders?.actions) || (this.config.development === true && !!this.files.fileOperations?.actions) }
+	/** Undo and the action journal stay server-mode features (NC-D2): never with shared AI. */
+	get historyAvailable(): boolean { return !this.sharedAi && ((this.config.historyEnabled === true && !!this.files.history) || (this.#nativeActionsListed && !!this.files.nativeProviders?.actions) || (this.config.development === true && !!this.files.fileOperations?.actions)) }
 	get historyCommandsAvailable(): boolean {
 		if (!this.config.historyEnabled || !this.files.history || !this.chat.isReady || !commandChat(this.chat)) {
 			return false
 		}
 		const profile = this.agent.profile
-		return !!profile.principal && profile.principal.agentId === profile.id && profile.principal.deviceId === this.tokens.deviceId
+		return !!profile.principal && !!this.tokens && profile.principal.agentId === profile.id && profile.principal.deviceId === this.tokens.deviceId
 	}
 
 	async refreshHistory(signal: AbortSignal): Promise<void> {
@@ -3640,10 +3725,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					nextcloudOrigin: location.origin,
 					nextcloudUser: this.config.userId,
 					nextcloudBinding: this.config.binding,
-					fadenstackOrigin: new URL(this.config.serverUrl).origin,
-					fadenstackPrincipal: { kind: 'session', id: this.tokens.deviceId ?? '' },
+					// With shared AI: the AI service's origin (the policy's gatewayOrigin), the Nextcloud session in place of a
+					// Fadenstack sign-in, and the app's own definition, which has no published version: it counts as 1.
+					fadenstackOrigin: this.sharedAi ? this.sharedAi.origin : new URL(this.config.serverUrl).origin,
+					fadenstackPrincipal: { kind: 'session', id: this.#scopePrincipal() },
 					agent: profile.id,
-					agentVersion: profile.version!,
+					agentVersion: this.sharedAi ? 1 : profile.version!,
 					schemaVersion: 'nextcloud-files-v1',
 					contractVersion: `${profile.id}:${profile.version}:${profile.instructionsSha256 ?? ''}`,
 					policyVersion: this.config.scopePolicy.version,
@@ -3666,7 +3753,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					identity,
 					this.config.scopePolicy,
 					published,
-					() => ({ ...identity, fadenstackPrincipal: { kind: 'session', id: this.tokens.deviceId ?? '' }, contractVersion: JSON.stringify(this.agent.profile) === frozen ? identity.contractVersion : 'changed' }),
+					() => ({ ...identity, fadenstackPrincipal: { kind: 'session', id: this.#scopePrincipal() }, contractVersion: JSON.stringify(this.agent.profile) === frozen ? identity.contractVersion : 'changed' }),
 					(reference, purpose, _scopes, innerSignal) => this.files.scopeResource!(reference, purpose, innerSignal),
 				)
 				this.#sources.assertProcessing(this.#scope.policy)
@@ -3897,7 +3984,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		this.#proposalViews.clear()
 		this.#proposalResources.clear()
 		this.#proposalParents.clear()
-		await this.tokens.signOut()
+		await this.tokens?.signOut()
 		await this.agent.dispose()
 	}
 

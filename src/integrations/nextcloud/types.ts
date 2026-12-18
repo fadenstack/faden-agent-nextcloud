@@ -2,6 +2,7 @@ import type { Passage } from './passages.ts'
 import type { DestinationAudience, NativeResource, ResourcePurpose, ScopePolicy } from '../../platform/scope.ts'
 import type { NativeProvidersApi, ProviderInspection } from '../../providers/client.ts'
 import type { ProviderResource } from '../../providers/scope.ts'
+import type { SharedAiPanelView } from './relay.ts'
 export interface AppConfig {
 	enabled: boolean
 	serverUrl: string
@@ -16,6 +17,10 @@ export interface Identity extends AppConfig {
 	/** The language of the panel's texts and marks when the person picks Automatic: the Nextcloud user's language. */
 	language?: string
 	scopePolicy?: ScopePolicy | null
+	/** Server mode or shared AI (Configuration::mode()). */
+	aiMode?: 'server' | 'shared'
+	/** With shared AI: the AI service the administrator chose, never its key; null while it is incomplete. */
+	sharedAi?: SharedAiPanelView | null
 	historyEnabled?: boolean
 	fileProvenanceEnabled?: boolean
 	filesReadsEnabled?: boolean

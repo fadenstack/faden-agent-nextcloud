@@ -64,6 +64,14 @@ describe('reviewed host capability inventory', () => {
 		expect(() => fixture({ developmentLoopback: true }, { nextcloudOrigin: 'http://nc.faden.localhost.example' })).toThrow('HTTPS origin')
 		expect(() => fixture({ developmentLoopback: true, gatewayOrigin: 'http://gateway.faden.localhost' }, { fadenstackOrigin: 'http://gateway.faden.localhost' })).toThrow('HTTPS origin')
 	})
+	it('accepts a plain-http AI service only with shared AI, where the browser reaches it through the relay alone', () => {
+		const lan = 'http://ai.lan:11434'
+		expect(() => fixture({ gatewayOrigin: lan, aiMode: 'shared' }, { fadenstackOrigin: lan })).not.toThrow()
+		expect(() => fixture({ gatewayOrigin: lan }, { fadenstackOrigin: lan })).toThrow('HTTPS origin')
+		expect(() => fixture({ gatewayOrigin: lan, aiMode: 'server' }, { fadenstackOrigin: lan })).toThrow('HTTPS origin')
+		expect(() => fixture({ gatewayOrigin: `${lan}/v1`, aiMode: 'shared' }, { fadenstackOrigin: `${lan}/v1` })).toThrow('HTTPS origin')
+		expect(() => fixture({ gatewayOrigin: lan, aiMode: 'shared' }, { nextcloudOrigin: 'http://cloud.lan', fadenstackOrigin: lan })).toThrow('HTTPS origin')
+	})
 	it('preserves the nine Files names and conservative mutation risks without enabling the research catalog', () => {
 		expect(FILE_CAPABILITIES).toHaveLength(9)
 		expect(new Set(FILE_CAPABILITIES.map(tool => tool.name)).size).toBe(9)

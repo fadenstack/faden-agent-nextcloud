@@ -1,0 +1,245 @@
+import { createHash } from 'node:crypto'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, markRaw, nextTick } from 'vue'
+import AgentChat from '../../src/components/AgentChat.vue'
+import { OpenAiFake } from '@fadenstack/testing'
+import { DeviceSigner } from '@fadenstack/provenance'
+import type { FetchLike } from '@fadenstack/client'
+import { NextcloudAgent } from '../../src/agent/createAgent.ts'
+import { SharedAiMarks, sharedAiDefinition, sharedAiOf } from '../../src/agent/sharedAi.ts'
+import { relayBase, relayFetch } from '../../src/integrations/nextcloud/relay.ts'
+import contract from '../../contracts/nextcloud-agent.json'
+import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
+import type { ScopePolicy } from '../../src/platform/scope.ts'
+
+// The relay's address on this Nextcloud, as a root install gives it (jsdom has no webroot).
+vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}/index.php${path}` }))
+
+/**
+ * Shared AI in the panel (brief section 5 C and D, review R1, Compliance's conditions of 17 Dec): the relay as the endpoint,
+ * the contract's read tools only, no sign-in, and the device's marks on what is copied out of the chat.
+ */
+
+const sharedAi = { origin: 'http://ai.lan:11434', host: 'ai.lan', model: 'qwen3:4b', kind: 'ollama', check: null }
+const identity: Identity = { userId: 'pilot-alice', binding: 'binding-1', enabled: true, serverUrl: '', agent: '', development: false, aiMode: 'shared', sharedAi }
+const selected: FileContext = { id: 'opaque-context', parentId: 1, expires: 9999999999, file: { id: 2, name: 'report.md', path: '/report.md', etag: 'revision-1', mime: 'text/markdown', size: 20, folder: false, permissions: 31, url: 'https://cloud.test/f/2' } }
+const READ_TOOLS = new Set(contract.version.host_tool_contract.filter((tool) => tool.risk === 'read').map((tool) => tool.name))
+
+function fixture(answers: ReturnType<typeof OpenAiFake.text>[], hostIdentity: Identity = identity, fileChanges: Partial<FileApi> = {}) {
+	const ai = new OpenAiFake()
+	ai.answers.push(...answers)
+	const sent: { url: string, init: RequestInit | undefined }[] = []
+	const fetchImpl: FetchLike = (input, init) => {
+		sent.push({ url: String(input), init })
+		return ai.fetch(input, init)
+	}
+	const files: FileApi = {
+		identity: vi.fn(async () => hostIdentity),
+		assertIdentity: vi.fn(async () => {}),
+		select: vi.fn(async () => selected),
+		read: vi.fn(async () => ({ file: selected.file, text: 'The report says 3 %.', partial: false, totalCharacters: 20, processedCharacters: 20 })),
+		pdf: vi.fn(async () => new Uint8Array()),
+		list: vi.fn(async () => ({ folder: { ...selected.file, folder: true }, files: [], partial: false })),
+		propose: vi.fn(),
+		approve: vi.fn(),
+		commit: vi.fn(),
+		...fileChanges,
+	}
+	return { ai, sent, files, host: new NextcloudAgent(hostIdentity, files, fetchImpl) }
+}
+
+/** The JWS header of a signature, base64url-decoded. */
+function header(jws: string): Record<string, unknown> {
+	const part = jws.split('.')[0]!.replace(/-/g, '+').replace(/_/g, '/')
+	return JSON.parse(atob(part + '='.repeat((4 - part.length % 4) % 4)))
+}
+
+afterEach(() => {
+	vi.restoreAllMocks()
+})
+
+describe('shared AI: the definition', () => {
+	it('offers the contract\'s read tools only, and no writing suggestion, in five languages', () => {
+		const definition = sharedAiDefinition()
+		expect(definition.hostToolContract.length).toBeGreaterThan(0)
+		expect(definition.hostToolContract.every((tool) => tool.risk === 'read')).toBe(true)
+		expect(definition.hostToolContract.map((tool) => tool.name)).toContain('nc_read_file')
+		expect(definition.hostToolContract.map((tool) => tool.name)).not.toContain('nc_create_text_file')
+		const ui = definition.ui as { suggestions: string[], languages: Record<string, { greeting: string, suggestions: string[] }> }
+		expect(ui.suggestions.some((text) => /write|note/i.test(text))).toBe(false)
+		expect(Object.keys(ui.languages).sort()).toEqual(['de', 'es', 'fr', 'zh-Hans'])
+		for (const own of Object.values(ui.languages)) {
+			expect(own.suggestions).toHaveLength(ui.suggestions.length)
+		}
+	})
+	it('is used only when the server says shared AI and names the service', () => {
+		expect(sharedAiOf(identity)).toBe(sharedAi)
+		expect(sharedAiOf({ ...identity, aiMode: 'server' })).toBeUndefined()
+		expect(sharedAiOf({ ...identity, sharedAi: null })).toBeUndefined()
+	})
+})
+
+describe('shared AI: the panel', () => {
+	it('starts without a sign-in, talks only to the relay with the Nextcloud session, and offers read tools only', async () => {
+		const { host, sent } = fixture([OpenAiFake.text('The report says 3 %.')])
+		try {
+			expect(host.tokens).toBeUndefined()
+			await host.connectShared()
+			expect(host.chat.isReady).toBe(true)
+			expect(host.agent.connection).toBe('standalone')
+			await expect(host.signIn('alice', 'x')).rejects.toThrow('no sign-in')
+			host.offerSelection(await host.selection.select(2))
+			await host.send('What does the report say?')
+			expect(sent.length).toBeGreaterThan(0)
+			for (const request of sent) {
+				expect(request.url.startsWith(relayBase() + '/')).toBe(true)
+				const headers = new Headers(request.init?.headers)
+				expect(headers.get('X-Fadenstack-Session')).toBe('binding-1')
+				expect(headers.has('requesttoken')).toBe(true)
+				expect(headers.has('authorization')).toBe(false)
+				expect(request.init?.credentials).toBe('same-origin')
+			}
+			const chat = sent.find((request) => request.url.endsWith('/chat/completions'))!
+			const body = JSON.parse(String(chat.init?.body))
+			expect(body.model).toBe('qwen3:4b')
+			const offered = (body.tools ?? []).map((tool: { function: { name: string } }) => tool.function.name).filter((name: string) => name.startsWith('nc_'))
+			expect(offered.length).toBeGreaterThan(0)
+			expect(offered.every((name: string) => READ_TOOLS.has(name))).toBe(true)
+			expect(host.historyAvailable).toBe(false)
+		} finally { host.stop(); await host.dispose() }
+	})
+	it('keeps the scope checks with a policy for a plain-http AI service behind the relay', async () => {
+		const policy: ScopePolicy = { version: 'shared-1', gatewayOrigin: sharedAi.origin, aiMode: 'shared', sources: [{ kind: 'user-files' }], destinations: [],
+			tools: ['nc_get_selected_file', 'nc_read_file'], sourceClasses: ['standard'], downstreamPolicy: 'unverified', destinationAudiences: [], movements: [], developmentLoopback: true }
+		const scopeResource = vi.fn(async (reference: string) => ({ resourceId: reference, revision: 'revision-1', sourceClass: 'standard' as const, audience: 'private' as const, scope: policy.sources[0]! }))
+		const { host, sent } = fixture([OpenAiFake.calls(['read', 'nc_read_file', JSON.stringify({ resource_id: 'nextcloud:files:2' })]), OpenAiFake.text('3 %.')],
+			{ ...identity, scopePolicy: policy }, { scopeResource })
+		try {
+			await host.connectShared()
+			host.offerSelection(await host.selection.select(2))
+			await host.send('What does the report say?')
+			expect(host.chat.error).toBeFalsy()
+			expect(scopeResource).toHaveBeenCalled()
+			expect(sent.filter((request) => request.url.endsWith('/chat/completions'))).toHaveLength(2)
+		} finally { host.stop(); await host.dispose() }
+	})
+	it('refuses a request anywhere but the relay\'s own routes', async () => {
+		const reached = vi.fn(async () => new Response('{}'))
+		const relay = relayFetch('binding-1', reached)
+		await expect(relay('http://ai.lan:11434/v1/chat/completions')).rejects.toThrow('only to the relay')
+		await expect(relay(`${location.origin}/index.php/apps/fadenstack_agent/config`)).rejects.toThrow('only to the relay')
+		await expect(relay(`${relayBase()}/models?all=1`)).rejects.toThrow('only to the relay')
+		expect(reached).not.toHaveBeenCalled()
+		await relay(`${relayBase()}/models`)
+		expect(reached).toHaveBeenCalledTimes(1)
+	})
+})
+
+describe('shared AI: marks on copied answers (review R1, Compliance conditions 2, 4 and 6)', () => {
+	it('an answer copied out of the chat carries a device mark that DeviceSigner.verify accepts, with a device: kid and no user id', async () => {
+		const answer = 'The report says 3 % of the budget went to travel, which is above the plan for this year.'
+		const { host } = fixture([OpenAiFake.text(answer)])
+		try {
+			await host.connectShared()
+			await host.send('What does the report say?')
+			const turn = host.chat.turns.at(-1)!
+			const copied = await host.agent.markCopy({ text: answer, html: `<p>${answer}</p>`, chat: host.chat.session?.id, turn: turn.id })
+			expect(copied.marked).toBe(true)
+			expect(copied.html).toContain(`data-ai-generated="${copied.recordId}"`)
+			expect(copied.text).toBe(answer)
+			const kept = await (await host.marks!.backend()).keptRecords()
+			const record = kept.find((entry) => entry.signed.record.id === copied.recordId)!
+			expect(record).toBeDefined()
+			expect(await DeviceSigner.verify(record.signed.signature)).not.toBeNull()
+			expect(String(header(record.signed.signature).kid).startsWith('device:')).toBe(true)
+			expect(record.signed.record.provider).toBe('standalone')
+			expect(record.timeSource).toBe('device-clock')
+			expect(record.signed.timestamp).toBeNull()
+			// Condition 2: neither the record nor the signature names the Nextcloud user, not even by the hash that names the key's database.
+			const hashed = createHash('sha256').update('pilot-alice').digest('hex')
+			const payload = atob(record.signed.signature.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))
+			for (const text of [JSON.stringify(record.signed), payload, JSON.stringify(header(record.signed.signature))]) {
+				expect(text).not.toContain('pilot-alice')
+				expect(text).not.toContain(hashed)
+				expect(text).not.toContain(hashed.slice(0, 16))
+			}
+			expect(host.copyNotes.unmarked).toBe(0)
+		} finally { host.stop(); await host.dispose() }
+	})
+	it('a copy this browser cannot sign is still offered, gets the panel\'s note, and is logged without content', async () => {
+		const answer = 'A confidential answer that must not reach any log line.'
+		const { host } = fixture([OpenAiFake.text(answer)])
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+		try {
+			await host.connectShared()
+			await host.send('Question')
+			vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new Error('WebCrypto unavailable'))
+			const copied = await host.agent.markCopy({ text: answer, html: `<p>${answer}</p>` })
+			expect(copied.marked).toBe(false)
+			expect(copied.text).toBe(answer)
+			expect(host.copyNotes.unmarked).toBe(1)
+			const ours = warn.mock.calls.filter((call) => String(call[0]).startsWith('Fadenstack Agent:'))
+			expect(ours).toHaveLength(1)
+			expect(JSON.stringify(warn.mock.calls)).not.toContain('confidential')
+		} finally { host.stop(); await host.dispose() }
+	})
+	it('keeps the key in a database named by the user id\'s hash, which "Remove my data" deletes', async () => {
+		const names: string[] = []
+		const factory = {
+			deleteDatabase(name: string) {
+				names.push(name)
+				const request = {} as IDBOpenDBRequest
+				queueMicrotask(() => request.onsuccess?.({ oldVersion: 1 } as unknown as Event))
+				return request
+			},
+		} as unknown as IDBFactory
+		const marks = new SharedAiMarks('pilot-alice', () => ({ name: 'Nextcloud Files', version: '0' }))
+		const hash = createHash('sha256').update('pilot-alice').digest('hex')
+		expect(await marks.principal()).toEqual({ tenantId: 'nextcloud', userId: hash })
+		expect(await marks.forget(factory)).toBe(1)
+		expect(names).toEqual([`fadenstack-provenance:nextcloud:${hash}`])
+		const { host } = fixture([])
+		try {
+			const forget = vi.spyOn(host.marks!, 'forget').mockResolvedValue(1)
+			await host.connectShared()
+			await host.agent.deleteMyData()
+			expect(forget).toHaveBeenCalled()
+		} finally { host.stop(); await host.dispose() }
+	})
+})
+
+describe('shared AI: the chat shows where the text goes', () => {
+	it('names the AI service and model, has no sign-out, and shows the copy note until it is closed', async () => {
+		const { host } = fixture([])
+		await host.connectShared()
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(AgentChat, { host: markRaw(host) })
+		app.mount(root)
+		try {
+			await nextTick()
+			const sign = root.querySelector<HTMLElement>('.fadenstack-own-ai')!
+			expect(sign.getAttribute('role')).toBe('note')
+			expect(sign.getAttribute('aria-label')).toMatch(/^Standalone: own AI service at ai.lan/)
+			expect(sign.getAttribute('aria-label')).toContain('without a Fadenstack server')
+			host.chat.setSettingsOpen(true)
+			await nextTick()
+			expect(root.textContent).toContain('ai.lan')
+			expect(root.textContent).toContain('qwen3:4b')
+			expect(root.textContent).not.toContain('Sign out')
+			host.chat.setSettingsOpen(false)
+			expect(root.querySelector('.fadenstack-copy-note')).toBeNull()
+			host.copyNotes.unmarked++
+			await nextTick()
+			const note = root.querySelector<HTMLElement>('.fadenstack-copy-note')!
+			expect(note.getAttribute('role')).toBe('alert')
+			expect(note.textContent).toContain('no AI mark')
+			note.querySelector<HTMLButtonElement>('button')!.click()
+			await nextTick()
+			expect(root.querySelector('.fadenstack-copy-note')).toBeNull()
+			host.copyNotes.unmarked++
+			await nextTick()
+			expect(root.querySelector('.fadenstack-copy-note')).not.toBeNull()
+		} finally { app.unmount(); root.remove(); host.stop(); await host.dispose() }
+	})
+})

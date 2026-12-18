@@ -539,7 +539,10 @@
     "Connects the agent to an OpenAI-compatible AI service you run or rent. Nextcloud passes the requests on. The key stays in Nextcloud, and browsers do not get it.": "将智能体连接到您运行或租用的兼容 OpenAI 的 AI 服务。Nextcloud 负责转发请求。密钥保留在 Nextcloud 中，浏览器不会获得它。",
     "Which AI the agent uses": "智能体使用哪种 AI",
     "Own AI service": "自有 AI 服务",
-    "The agent switches when you save.": "保存后智能体即会切换。"
+    "The agent switches when you save.": "保存后智能体即会切换。",
+    "Try again": "重试",
+    "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "独立模式：位于 {host} 的自有 AI 服务，由您的管理员选择。Nextcloud 会将您发送的内容转交给它，不经过 Fadenstack 服务器。",
+    "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "此副本没有 AI 标记，因为此浏览器无法对其签名。请在使用该文本的地方注明它是由 AI 生成的。"
   },
   "pluralForm": "nplurals=1; plural=0;"
 }

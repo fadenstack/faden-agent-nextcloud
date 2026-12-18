@@ -1,7 +1,7 @@
 import { getRequestToken } from '@nextcloud/auth'
 import { generateUrl } from '@nextcloud/router'
-import { EndpointDialect } from '@fadenstack/client'
-import type { EndpointReportData, ModelEndpoint } from '@fadenstack/client'
+import { EndpointDialect, EndpointReport } from '@fadenstack/client'
+import type { EndpointReportData, FetchLike, ModelEndpoint } from '@fadenstack/client'
 
 /**
  * Shared AI: the app's PHP relays every AI request to the service the administrator chose. The browser talks only to the
@@ -24,6 +24,15 @@ export interface SharedAiAdminView {
 	maxParallel: number
 }
 
+/** What the panel gets of shared AI (Settings::panelView): the service's origin and host, the model, the kind. Never the key. */
+export interface SharedAiPanelView {
+	origin: string
+	host: string
+	model: string
+	kind: string
+	check: Partial<EndpointReportData> | null
+}
+
 /** The relay's root on this Nextcloud: the three probes are under it, the OpenAI routes under its v1. */
 export function relayRoot(): URL {
 	return new URL(generateUrl('/apps/fadenstack_agent/ai/'), window.location.origin)
@@ -39,7 +48,7 @@ export function relayBase(): string {
  * relay's own routes. The SDK asks for no cookies (`credentials: "omit"`), which is right for any other address; the relay
  * is Nextcloud itself and needs them. Nothing here goes anywhere else.
  */
-export function relayFetch(binding: string): typeof fetch {
+export function relayFetch(binding: string, fetchImpl: FetchLike = (input, init) => fetch(input, init)): FetchLike {
 	const root = relayRoot()
 	return (input, init) => {
 		const url = new URL(input instanceof Request ? input.url : String(input), window.location.href)
@@ -49,18 +58,33 @@ export function relayFetch(binding: string): typeof fetch {
 		const headers = new Headers(init?.headers)
 		headers.set('requesttoken', getRequestToken() ?? '')
 		headers.set('X-Fadenstack-Session', binding)
-		return fetch(url, { ...init, headers, credentials: 'same-origin', redirect: 'manual' })
+		return fetchImpl(url, { ...init, headers, credentials: 'same-origin', redirect: 'manual' })
 	}
 }
 
-/** The SDK endpoint for the relay, in the dialect of the administrator's kind of server. No key: the relay adds it. */
-export function relayEndpoint(model: string, kind: string, binding: string): ModelEndpoint {
+/**
+ * The SDK endpoint for the relay, in the dialect of the administrator's kind of server. No key: the relay adds it. The panel
+ * passes its own fetch, which checks the turn's scope first and then goes through `relayFetch`.
+ */
+export function relayEndpoint(model: string, kind: string, binding: string, fetchImpl?: FetchLike): ModelEndpoint {
 	return {
 		baseUrl: relayBase(),
 		model,
 		dialect: EndpointDialect.named(kind),
-		fetch: relayFetch(binding),
+		fetch: (fetchImpl ?? relayFetch(binding)) as typeof fetch,
 		// The relay is this Nextcloud: a Nextcloud on plain http in the local network is already how the page came.
 		allowPlainHttpInLan: true,
+	}
+}
+
+/** The administrator's last check, for the panel (pictures, tools, context length); undefined when there is none. */
+export function relayReport(check: Partial<EndpointReportData> | null | undefined): EndpointReport | undefined {
+	if (!check) {
+		return undefined
+	}
+	try {
+		return EndpointReport.fromJson(JSON.stringify(check))
+	} catch {
+		return undefined
 	}
 }

@@ -5,6 +5,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import { AgentAvatar, Icon } from '@fadenstack/ui-vue'
 import type { FileContext } from '../integrations/nextcloud/types.ts'
+import type { SharedAiPanelView } from '../integrations/nextcloud/relay.ts'
 import type { WorkflowTarget } from '../workspace/engineSurface.ts'
 
 const props = defineProps<{
@@ -15,6 +16,8 @@ const props = defineProps<{
 	documentContext?: boolean
 	engineTarget?: WorkflowTarget
 	engineWorkspace?: boolean
+	/** Shared AI: the administrator's AI service in place of a Fadenstack server and its published agent. */
+	sharedAi?: SharedAiPanelView
 }>()
 const emit = defineEmits<{ close: [] }>()
 const open = ref(true)
@@ -55,10 +58,18 @@ const nativeLink = computed(() => {
 				</div>
 			</div>
 			<dl>
-				<dt>{{ t('fadenstack_agent', 'Fadenstack server') }}</dt>
-				<dd>{{ destination }}</dd>
-				<dt>{{ t('fadenstack_agent', 'Published agent') }}</dt>
-				<dd>{{ agent }}</dd>
+				<template v-if="sharedAi">
+					<dt>{{ t('fadenstack_agent', 'Own AI service') }}</dt>
+					<dd>{{ sharedAi.host }}</dd>
+					<dt>{{ t('fadenstack_agent', 'Model') }}</dt>
+					<dd>{{ sharedAi.model }}</dd>
+				</template>
+				<template v-else>
+					<dt>{{ t('fadenstack_agent', 'Fadenstack server') }}</dt>
+					<dd>{{ destination }}</dd>
+					<dt>{{ t('fadenstack_agent', 'Published agent') }}</dt>
+					<dd>{{ agent }}</dd>
+				</template>
 			</dl>
 			<section :aria-labelledby="contextHeading">
 				<h3 :id="contextHeading">

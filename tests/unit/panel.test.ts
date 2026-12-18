@@ -20,6 +20,9 @@ vi.mock('@nextcloud/vue/components/NcDialog', () => ({ default: defineComponent(
 	template: '<section v-if="open" role="dialog" :aria-label="name"><button aria-label="Close native dialog" @click="$emit(\'update:open\', false)">Close</button><slot /><slot name="actions" /></section>',
 }) }))
 
+// The chat itself has its own tests; here only whether the panel opens it.
+vi.mock('../../src/components/AgentChat.vue', () => ({ default: { template: '<div data-chat>chat</div>' } }))
+
 const mounted: App[] = []
 
 function fixture(signIn = vi.fn(async () => {})) {
@@ -102,6 +105,61 @@ describe('Fadenstack Agent connection panel', () => {
 		expect(runtime.clear).toHaveBeenCalledOnce()
 		expect(runtime.connected).not.toHaveBeenCalled()
 		expect(root.textContent).toContain('assistant.example.test')
+	})
+})
+
+describe('Fadenstack Agent panel with shared AI', () => {
+	const sharedAi = { origin: 'http://ai.lan:11434', host: 'ai.lan', model: 'qwen3:4b', kind: 'ollama', check: null }
+	function sharedFixture(connectShared: () => Promise<void>) {
+		const state = shallowReactive({ host: undefined as unknown, signedIn: false, checking: false, error: '' })
+		const host = { config: { binding: 'native-session' }, tokens: undefined, connectShared: vi.fn(connectShared), signIn: vi.fn(), offerSelection: vi.fn() }
+		const runtime = {
+			config: { userId: 'alice', binding: 'native-session', enabled: true, serverUrl: '', agent: '', development: false, aiMode: 'shared', sharedAi },
+			state,
+			ensure: vi.fn(() => { state.host = host; return host }),
+			verify: vi.fn(async () => {}),
+			connected: vi.fn(() => { state.signedIn = true }),
+			clear: vi.fn(() => { state.signedIn = false; state.host = undefined }),
+		} as unknown as Runtime
+		return { runtime, host }
+	}
+	it('starts the chat with the Nextcloud session and never asks for a Fadenstack sign-in', async () => {
+		const { runtime, host } = sharedFixture(async () => {})
+		const root = mountPanel(runtime)
+		await vi.waitFor(() => expect(runtime.connected).toHaveBeenCalledOnce())
+		await vi.waitFor(() => expect(root.querySelector('[data-chat]')).not.toBeNull())
+		expect(host.connectShared).toHaveBeenCalledOnce()
+		expect(host.signIn).not.toHaveBeenCalled()
+		expect(root.textContent).not.toContain('Sign in to Fadenstack')
+		expect(root.querySelector('input[type="password"], input[autocomplete="current-password"]')).toBeNull()
+	})
+	it('shows why the chat did not start and offers to try again', async () => {
+		let fail = true
+		const { runtime, host } = sharedFixture(async () => { if (fail) throw new Error('The AI service did not answer.') })
+		const root = mountPanel(runtime)
+		await vi.waitFor(() => expect(root.textContent).toContain('The AI service did not answer.'))
+		expect(runtime.clear).toHaveBeenCalled()
+		expect(runtime.connected).not.toHaveBeenCalled()
+		expect(root.querySelector('form')).toBeNull()
+		fail = false
+		const retry = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Try again'))!
+		retry.click()
+		await vi.waitFor(() => expect(runtime.connected).toHaveBeenCalledOnce())
+		expect(host.connectShared).toHaveBeenCalledTimes(2)
+	})
+	it('names the AI service and the model in the details, not a Fadenstack server or a published agent', async () => {
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(AssistantDetails, { title: 'Agent', serverUrl: '', agent: '', sharedAi, documentContext: true, onClose: vi.fn() })
+		app.mount(root)
+		mounted.push(app)
+		await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull())
+		const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!
+		expect(dialog.textContent).toContain('Own AI service')
+		expect(dialog.textContent).toContain('ai.lan')
+		expect(dialog.textContent).toContain('qwen3:4b')
+		expect(dialog.textContent).not.toContain('Fadenstack server')
+		expect(dialog.textContent).not.toContain('Published agent')
 	})
 })
 

@@ -6,12 +6,15 @@ import NcAppSidebarTab from '@nextcloud/vue/components/NcAppSidebarTab'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import AgentPanel from './AgentPanel.vue'
 import type { Runtime } from '../agent/runtime.ts'
+import { sharedAiOf } from '../agent/sharedAi.ts'
 const props = defineProps<{ state: { open: boolean, loading: boolean, error: string, runtime?: Runtime, fileId?: number, documentName?: string, selectionEpoch: number } }>()
 const emit = defineEmits<{ close: [] }>()
+// Configured: a Fadenstack server and its agent, or with shared AI the administrator's AI service.
+const configured = computed(() => !!props.state.runtime?.config.enabled
+	&& (sharedAiOf(props.state.runtime.config) ? true : !!props.state.runtime.config.serverUrl && !!props.state.runtime.config.agent))
 // Keep the native accessible heading/close control; the SDK owns the visible chat toolbar.
 const chatHeader = computed(() => !props.state.loading && !props.state.error
-	&& props.state.runtime?.config.enabled && props.state.runtime.config.serverUrl && props.state.runtime.config.agent
-	&& props.state.runtime.state.signedIn && !!props.state.runtime.state.host)
+	&& configured.value && props.state.runtime?.state.signedIn && !!props.state.runtime.state.host)
 </script>
 
 <template>
@@ -27,7 +30,7 @@ const chatHeader = computed(() => !props.state.loading && !props.state.error
 			<p v-else-if="state.error" class="fadenstack-drawer-message" role="alert">
 				{{ state.error }}
 			</p>
-			<AgentPanel v-else-if="state.runtime && state.runtime.config.enabled && state.runtime.config.serverUrl && state.runtime.config.agent"
+			<AgentPanel v-else-if="state.runtime && configured"
 				:runtime="state.runtime"
 				:file-id="state.fileId"
 				:document-name="state.documentName"

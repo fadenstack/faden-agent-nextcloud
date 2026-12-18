@@ -541,7 +541,10 @@
     "Connects the agent to an OpenAI-compatible AI service you run or rent. Nextcloud passes the requests on. The key stays in Nextcloud, and browsers do not get it.": "Relie l’agent à un service d’IA compatible OpenAI que vous exploitez ou louez. Nextcloud transmet les requêtes. La clé reste dans Nextcloud et les navigateurs ne la reçoivent pas.",
     "Which AI the agent uses": "L’IA utilisée par l’agent",
     "Own AI service": "Votre propre service d’IA",
-    "The agent switches when you save.": "L’agent change quand vous enregistrez."
+    "The agent switches when you save.": "L’agent change quand vous enregistrez.",
+    "Try again": "Réessayer",
+    "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Autonome : votre propre service d’IA sur {host}, choisi par votre administrateur. Nextcloud lui transmet ce que vous envoyez, sans serveur Fadenstack.",
+    "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Cette copie n’a pas de marquage IA, car ce navigateur n’a pas pu la signer. Indiquez que le texte a été créé avec l’IA là où vous l’utilisez."
   },
   "pluralForm": "nplurals=2; plural=(n > 1);"
 }

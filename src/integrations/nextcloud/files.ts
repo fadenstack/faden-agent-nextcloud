@@ -555,7 +555,9 @@ export class NextcloudFiles implements FileApi {
 			|| now.development !== this.initial.development
 			|| (['extendedFilesEnabled', 'tablesEnabled', 'deckEnabled', 'calendarEnabled', 'tasksEnabled', 'contactsEnabled', 'filesReadsEnabled', 'folderCreateEnabled', 'filesMutationsEnabled'] as const).some((key) => now[key] !== this.initial[key])
 			|| now.scopePolicy?.version !== this.initial.scopePolicy?.version
-			|| now.serverUrl !== this.initial.serverUrl || now.agent !== this.initial.agent || !now.enabled) {
+			|| now.serverUrl !== this.initial.serverUrl || now.agent !== this.initial.agent || !now.enabled
+			// Shared AI: another mode, AI service, model or kind of server starts the panel again.
+			|| (now.aiMode ?? 'server') !== (this.initial.aiMode ?? 'server') || sharedAiKey(now) !== sharedAiKey(this.initial)) {
 			throw new Error('The Nextcloud session or agent configuration changed. Reload and sign in again.')
 		}
 	}
@@ -1428,4 +1430,10 @@ function parseContactsXml(xmlText: string, bookTitle: string, expectedParentUrl?
 		}
 	}
 	return davCollection(result, complete)
+}
+
+/** What identifies shared AI's service for the panel: its origin, model and kind (the check result may change). */
+function sharedAiKey(identity: Identity): string {
+	const shared = identity.sharedAi
+	return shared ? JSON.stringify([shared.origin, shared.model, shared.kind]) : ''
 }

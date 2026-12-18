@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { PairingStart } from '@fadenstack/client'
 import { t } from '@nextcloud/l10n'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import { AgentAvatar } from '@fadenstack/ui-vue'
 import type { Runtime } from '../agent/runtime.ts'
+import { sharedAiOf } from '../agent/sharedAi.ts'
 import { errorMessage } from '../integrations/nextcloud/files.ts'
 import type { FileContext } from '../integrations/nextcloud/types.ts'
 import AgentChat from './AgentChat.vue'
@@ -20,6 +21,8 @@ const loadingContext = ref(false)
 const pairing = shallowRef<PairingStart>()
 let pairingStop: AbortController | undefined
 let selectionRevision = 0
+// Shared AI: no sign-in; the panel starts the chat with the Nextcloud session (brief section 5 C).
+const shared = computed(() => !!sharedAiOf(props.runtime.config))
 
 async function select(id?: number) {
 	const revision = ++selectionRevision
@@ -114,8 +117,33 @@ async function pair() {
 function cancelPairing() {
 	pairingStop?.abort(new DOMException('Pairing cancelled.', 'AbortError'))
 }
+async function connectShared() {
+	if (busy.value) {
+		return
+	}
+	busy.value = true
+	problem.value = ''
+	const host = props.runtime.ensure()
+	try {
+		await host.connectShared()
+		if (props.runtime.state.host !== host) {
+			throw new Error('The native session changed. Reload the page.')
+		}
+		props.runtime.connected()
+	} catch (error) {
+		problem.value = errorMessage(error)
+		if (props.runtime.state.host === host) {
+			props.runtime.clear()
+		}
+	} finally {
+		busy.value = false
+	}
+}
 onMounted(() => {
 	void props.runtime.verify()
+	if (shared.value && !props.runtime.state.signedIn) {
+		void connectShared()
+	}
 })
 onUnmounted(() => {
 	++selectionRevision
@@ -129,7 +157,17 @@ onUnmounted(() => {
 			<p v-if="!runtime.state.signedIn && (problem || runtime.state.error)" class="fadenstack-panel-message" role="alert">
 				{{ problem || runtime.state.error }}
 			</p>
-			<form v-if="!runtime.state.signedIn" class="fadenstack-signin" @submit.prevent="signIn">
+			<div v-if="!runtime.state.signedIn && shared" class="fadenstack-signin">
+				<AgentAvatar :size="40" />
+				<NcLoadingIcon v-if="busy" />
+				<NcButton v-else
+					type="button"
+					variant="primary"
+					@click="connectShared">
+					{{ t('fadenstack_agent', 'Try again') }}
+				</NcButton>
+			</div>
+			<form v-else-if="!runtime.state.signedIn" class="fadenstack-signin" @submit.prevent="signIn">
 				<AgentAvatar :size="40" />
 				<h2>{{ t('fadenstack_agent', 'Sign in to Fadenstack') }}</h2>
 				<p>{{ t('fadenstack_agent', 'Your Nextcloud session is active. Connect with your Fadenstack account to use the assistant.') }}</p>
@@ -174,7 +212,7 @@ onUnmounted(() => {
 				<NcLoadingIcon v-if="busy" />
 			</form>
 			<template v-else-if="runtime.state.host">
-				<AgentChat :key="runtime.state.host.config.binding + runtime.state.host.tokens.deviceId"
+				<AgentChat :key="runtime.state.host.config.binding + (runtime.state.host.tokens?.deviceId ?? '')"
 					:host="runtime.state.host"
 					:context="selected"
 					:loading-context="loadingContext"
