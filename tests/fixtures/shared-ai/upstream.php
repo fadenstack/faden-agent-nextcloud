@@ -85,8 +85,10 @@ switch ($case) {
 	case 'sglang-key':
 	case 'sglang-again':
 	case 'sglang-other':
+	case 'sglang-slow':
 		// SGLang 0.5.23 and the request for its mark: set up (marked), without --enable-watermark (flag), with it but no key
-		// (key), a second refusal after the relay left the request out (again), and another watermark error (other).
+		// (key), a second refusal after the relay left the request out (again), another watermark error (other), and a
+		// second request whose first byte comes after a long prefill (slow).
 		$body = json_decode((string)file_get_contents('php://input'), true);
 		// vLLM's field counts too, so a test can show that only SGLang gets a request without it.
 		$asked = ($body['watermark']['enabled'] ?? null) === true || ($body['watermarking'] ?? null) === true;
@@ -106,6 +108,9 @@ switch ($case) {
 		if ($case === 'sglang-again') {
 			$error('the second request was refused too');
 			break;
+		}
+		if ($case === 'sglang-slow') {
+			sleep(1);
 		}
 		header('Content-Type: text/event-stream');
 		// A service that claims a mark on any answer: the relay must not pass that claim on an answer sent without the request.

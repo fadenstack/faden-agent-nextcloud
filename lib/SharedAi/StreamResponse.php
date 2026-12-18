@@ -28,9 +28,10 @@ use Psr\Log\LoggerInterface;
  *
  * SGLang without its mark set up refuses the request for it (RequestBody::SGLANG_REFUSALS). The relay then sends the same
  * request once more without it (`unmarked`), and that answer says so: `X-Watermark: none`, which the SDK records as a mark
- * not applied, and `X-Fadenstack-Watermark-Missing` with the step left out (`flag` or `key`) for the settings page. A
- * refusal comes at once, before the first wait line; should a wait line have gone out already, the headers cannot follow,
- * and the answer claims no mark either.
+ * not applied, and `X-Fadenstack-Watermark-Missing` with the step left out (`flag` or `key`) for the settings page. Both
+ * are set as soon as the refusal is in, before the second request: a long prefill sends wait lines, and the first of them
+ * sends the headers. A refusal comes at once, before the first wait line; should a wait line have gone out already, the
+ * headers cannot follow, and the answer claims no mark either.
  */
 final class StreamResponse extends Response implements ICallbackResponse {
 	public const BEAT = 1.0;
@@ -108,6 +109,11 @@ final class StreamResponse extends Response implements ICallbackResponse {
 			$this->missing = $missing;
 			$this->status = 0;
 			$this->error = '';
+			if (!$this->committed) {
+				// Whatever the service says, this answer carries no mark (head() passes no claim of its own).
+				$output->setHeader('X-Watermark: none');
+				$output->setHeader(self::MISSING_HEADER . ': ' . $missing);
+			}
 			$errno = $this->transfer($output, [CURLOPT_POSTFIELDS => $this->unmarked] + $this->curl);
 			if ($errno === null) {
 				return;
@@ -195,11 +201,7 @@ final class StreamResponse extends Response implements ICallbackResponse {
 		if (!$this->committed) {
 			$json = str_starts_with($this->type, 'application/json') || !$this->sse;
 			$output->setHeader('Content-Type: ' . ($json ? 'application/json' : 'text/event-stream'));
-			if ($this->missing !== null) {
-				// Sent without the request for the mark: whatever the service says, this answer carries none.
-				$output->setHeader('X-Watermark: none');
-				$output->setHeader(self::MISSING_HEADER . ': ' . $this->missing);
-			} elseif ($this->watermark !== null) {
+			if ($this->missing === null && $this->watermark !== null) {
 				$output->setHeader('X-Watermark: ' . $this->watermark);
 			}
 			if ($this->status !== 200) {

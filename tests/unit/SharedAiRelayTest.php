@@ -256,6 +256,15 @@ final class SharedAiRelayTest extends TestCase {
 		self::assertStringContainsString('asked for the mark', $output->body);
 	}
 
+	public function testAnAnswerWithoutTheMarkSaysSoAlsoWhenWaitLinesComeFirst(): void {
+		// A long prefill on the second request: the first wait line sends the headers, and they must already say it.
+		$output = $this->stream('sglang-slow', true, 0.3, ['kind' => 'sglang']);
+		self::assertNull($output->status);
+		self::assertStringStartsWith(": wait\n\n", $output->body);
+		self::assertStringContainsString('sent without the request', $output->body);
+		self::assertSame(['X-Watermark: none', StreamResponse::MISSING_HEADER . ': flag'], self::watermarkHeaders($output));
+	}
+
 	public function testOnlySglangsTwoRefusalsLeadToTheRequestWithoutTheMark(): void {
 		// Another watermark error passes as it is, with nothing sent again.
 		$output = $this->stream('sglang-other', true, StreamResponse::BEAT, ['kind' => 'sglang']);
