@@ -14,6 +14,8 @@ import NcSettingsSection from '@nextcloud/vue/components/NcSettingsSection'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import type { AppConfig } from '../integrations/nextcloud/types.ts'
 import { errorMessage } from '../integrations/nextcloud/files.ts'
+import type { SharedAiAdminView } from '../integrations/nextcloud/relay.ts'
+import SharedAiSettings from './SharedAiSettings.vue'
 
 /** One released Nextcloud app as the settings page shows it (the server's provider_policy section). */
 interface ProviderApp {
@@ -37,10 +39,16 @@ interface Outcome { text: string, ok: boolean }
 const config = reactive(loadState<AppConfig>('fadenstack_agent', 'admin-config'))
 const outcome = ref<Outcome>({ text: '', ok: true })
 const saving = ref(false)
+// Which AI the agent uses: the Fadenstack server, or the administrator's own AI service through the app's relay.
+const sharedAi = ref(loadState<SharedAiAdminView | null>('fadenstack_agent', 'admin-shared-ai', null))
+const mode = ref<'server' | 'shared'>(sharedAi.value?.mode === 'shared' ? 'shared' : 'server')
 async function save() {
 	saving.value = true
 	try {
 		await axios.put(generateUrl('/apps/fadenstack_agent/config'), config)
+		if (sharedAi.value?.mode === 'shared') {
+			sharedAi.value = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai'), { mode: 'server' })).data
+		}
 		outcome.value = { text: t('fadenstack_agent', 'Saved. Reload Files to use the new configuration.'), ok: true }
 	} catch (error) {
 		outcome.value = { text: errorMessage(error), ok: false }
@@ -168,8 +176,21 @@ async function saveProviders() {
 <template>
 	<div class="fadenstack-admin">
 		<NcSettingsSection name="Fadenstack Agent"
-			:description="t('fadenstack_agent', 'Connects Nextcloud to an agent published on your Fadenstack server.')">
-			<form class="fadenstack-settings" @submit.prevent="save">
+			:description="mode === 'shared'
+				? t('fadenstack_agent', 'Connects the agent to an OpenAI-compatible AI service you run or rent. Nextcloud passes the requests on. The key stays in Nextcloud, and browsers do not get it.')
+				: t('fadenstack_agent', 'Connects Nextcloud to an agent published on your Fadenstack server.')">
+			<NcRadioGroup v-if="sharedAi"
+				v-model="mode"
+				class="fadenstack-settings__mode"
+				:label="t('fadenstack_agent', 'Which AI the agent uses')">
+				<NcRadioGroupButton value="server" :label="t('fadenstack_agent', 'Fadenstack server')" />
+				<NcRadioGroupButton value="shared" :label="t('fadenstack_agent', 'Own AI service')" />
+			</NcRadioGroup>
+			<NcNoteCard v-if="sharedAi && mode !== sharedAi.mode"
+				type="info"
+				:text="t('fadenstack_agent', 'The agent switches when you save.')" />
+			<SharedAiSettings v-if="sharedAi && mode === 'shared'" :initial="sharedAi" @saved="sharedAi = $event; config.enabled = $event.enabled" />
+			<form v-else class="fadenstack-settings" @submit.prevent="save">
 				<NcFormBox>
 					<NcFormBoxSwitch v-model="config.enabled" :label="t('fadenstack_agent', 'Enable integration')" />
 				</NcFormBox>
@@ -286,6 +307,8 @@ async function saveProviders() {
 .fadenstack-settings { display: flex; flex-direction: column; gap: 12px; max-width: 680px; }
 
 .fadenstack-settings__hint { margin: 0; color: var(--color-text-maxcontrast); }
+
+.fadenstack-settings__mode { margin-bottom: 12px; }
 
 .fadenstack-settings__experimental { display: flex; flex-direction: column; gap: 8px; }
 

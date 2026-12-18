@@ -1,0 +1,245 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { getLanguage, t } from '@nextcloud/l10n'
+import axios from '@nextcloud/axios'
+import { generateUrl } from '@nextcloud/router'
+import { EndpointCheck, EndpointDialect } from '@fadenstack/client'
+import type { EndpointReportData, EndpointWatermarkStatus } from '@fadenstack/client'
+import { builtInStrings } from '@fadenstack/ui'
+import NcButton from '@nextcloud/vue/components/NcButton'
+import NcFormBox from '@nextcloud/vue/components/NcFormBox'
+import NcFormBoxSwitch from '@nextcloud/vue/components/NcFormBoxSwitch'
+import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
+import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
+import NcSelect from '@nextcloud/vue/components/NcSelect'
+import NcTextField from '@nextcloud/vue/components/NcTextField'
+import { errorMessage } from '../integrations/nextcloud/files.ts'
+import { relayBase, relayEndpoint, relayFetch } from '../integrations/nextcloud/relay.ts'
+import type { SharedAiAdminView } from '../integrations/nextcloud/relay.ts'
+
+const props = defineProps<{ initial: SharedAiAdminView }>()
+const emit = defineEmits<{ saved: [view: SharedAiAdminView] }>()
+
+interface Outcome { text: string, ok: boolean }
+interface Option { id: string, label: string }
+
+const view = ref<SharedAiAdminView>(props.initial)
+const form = reactive({
+	enabled: props.initial.enabled,
+	url: props.initial.url,
+	model: props.initial.model,
+	kind: props.initial.kind,
+	parallel: String(props.initial.parallel),
+	local: props.initial.local,
+	plainHttp: props.initial.plainHttp,
+	key: '',
+})
+const outcome = ref<Outcome>({ text: '', ok: true })
+const busy = ref(false)
+const models = ref<Option[]>([])
+const checking = ref(false)
+
+// The SDK's own texts for the check and the watermark, in the administrator's language.
+const language = getLanguage().replaceAll('_', '-')
+const sdk = builtInStrings[language] ?? builtInStrings[language.startsWith('zh') ? 'zh-Hans' : language.split('-')[0]!] ?? builtInStrings.en!
+
+// Product names stay as they are; only the catch-all is translated.
+const KIND_NAMES: Record<string, string> = {
+	'openai-compatible': t('fadenstack_agent', 'OpenAI-compatible (other)'),
+	openai: 'OpenAI',
+	'azure-openai': 'Azure OpenAI',
+	ollama: 'Ollama',
+	'lm-studio': 'LM Studio',
+	vllm: 'vLLM',
+	sglang: 'SGLang',
+	'llama.cpp': 'llama.cpp',
+	litellm: 'LiteLLM',
+	openrouter: 'OpenRouter',
+	mistral: 'Mistral',
+}
+const kinds = computed<Option[]>(() => view.value.kinds.map((id) => ({ id, label: KIND_NAMES[id] ?? id })))
+
+/** Whether the form differs from what is saved: the model list and the check use the saved settings. */
+const changed = computed(() => form.key !== '' || form.url.trim() !== view.value.url || form.model.trim() !== view.value.model || form.kind !== view.value.kind
+	|| form.local !== view.value.local || form.plainHttp !== view.value.plainHttp || view.value.mode !== 'shared')
+const plainHttp = computed(() => /^http:/i.test(form.url.trim()))
+
+/** The last check's result while the form shows the kind of server it ran with (the server deletes it on any change). */
+const check = computed<Partial<EndpointReportData> | null>(() => view.value.kind === form.kind ? view.value.check : null)
+/** The watermark status: the last check's, else the SDK's table for this kind of server. */
+const watermark = computed<EndpointWatermarkStatus>(() => check.value?.watermark
+	?? EndpointCheck.watermarkOf({ baseUrl: relayBase(), dialect: EndpointDialect.named(form.kind) }))
+
+async function save(extra: Record<string, unknown> = {}) {
+	busy.value = true
+	try {
+		const body: Record<string, unknown> = { mode: 'shared', enabled: form.enabled, url: form.url.trim(), model: form.model.trim(), kind: form.kind, parallel: Number(form.parallel), local: form.local, plainHttp: form.plainHttp, ...extra }
+		if (form.key.trim() !== '') {
+			body.key = form.key.trim()
+		}
+		view.value = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai'), body)).data
+		form.key = ''
+		emit('saved', view.value)
+		outcome.value = { text: t('fadenstack_agent', 'Saved. People see the change after they reload Files.'), ok: true }
+	} catch (error) {
+		outcome.value = { text: errorMessage(error), ok: false }
+	} finally {
+		busy.value = false
+	}
+}
+
+/** The panel's session binding, which every relay request carries (as the panel's own requests do). */
+async function binding(): Promise<string> {
+	return (await axios.get<{ binding: string }>(generateUrl('/apps/fadenstack_agent/config'))).data.binding
+}
+
+async function loadModels() {
+	busy.value = true
+	try {
+		const response = await relayFetch(await binding())(`${relayBase()}/models`, { headers: { Accept: 'application/json' } })
+		const body = await response.json() as { data?: { id?: unknown }[], error?: { message?: string } }
+		if (!response.ok) {
+			throw new Error(body.error?.message ?? String(response.status))
+		}
+		models.value = (body.data ?? []).flatMap((entry) => typeof entry.id === 'string' ? [{ id: entry.id, label: entry.id }] : [])
+		outcome.value = { text: models.value.length ? '' : t('fadenstack_agent', 'The service lists no models. Enter the model\'s name.'), ok: models.value.length > 0 }
+	} catch (error) {
+		outcome.value = { text: errorMessage(error), ok: false }
+	} finally {
+		busy.value = false
+	}
+}
+
+/** The SDK's endpoint check, through the relay, as the panel will talk to the service; its result is kept for the panel. */
+async function runCheck() {
+	checking.value = true
+	outcome.value = { text: sdk.wizardOwnChecking, ok: true }
+	try {
+		const report = await new EndpointCheck(relayEndpoint(view.value.model, view.value.kind, await binding())).run({ probeVision: true })
+		const saved = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai/check'), { report: JSON.parse(report.toJson()) })).data
+		view.value = saved
+		emit('saved', saved)
+		outcome.value = report.usable ? { text: sdk.wizardOwnWorks, ok: true } : { text: problems(report.problems)[0] ?? sdk.wizardProblem.Failed, ok: false }
+	} catch (error) {
+		outcome.value = { text: errorMessage(error), ok: false }
+	} finally {
+		checking.value = false
+	}
+}
+
+function problems(list: unknown): string[] {
+	return Array.isArray(list) ? list.flatMap((name) => typeof name === 'string' && name in sdk.wizardProblem ? [sdk.wizardProblem[name as keyof typeof sdk.wizardProblem]] : []) : []
+}
+</script>
+
+<template>
+	<form class="fadenstack-settings" @submit.prevent="save()">
+		<NcNoteCard type="info" :text="t('fadenstack_agent', 'People\'s questions, and the file contents, mails and chats the agent reads for them, go to this service. Name it in your privacy policy.')" />
+		<NcFormBox>
+			<NcFormBoxSwitch v-model="form.enabled" :label="t('fadenstack_agent', 'Enable integration')" />
+		</NcFormBox>
+		<NcTextField v-model="form.url"
+			type="url"
+			required
+			placeholder="https://ai.example.com/v1"
+			:label="t('fadenstack_agent', 'AI service address')"
+			:helper-text="t('fadenstack_agent', 'The OpenAI-compatible address, usually ending in /v1.')" />
+		<NcSelect :model-value="kinds.find((option) => option.id === form.kind)"
+			:options="kinds"
+			:clearable="false"
+			:input-label="t('fadenstack_agent', 'Kind of server')"
+			@update:model-value="form.kind = ($event as Option | null)?.id ?? form.kind" />
+		<p class="fadenstack-settings__hint">
+			{{ t('fadenstack_agent', 'It decides the details of each request, such as the request for a watermark.') }}
+		</p>
+		<NcPasswordField v-model="form.key"
+			as-text
+			autocomplete="off"
+			:label="t('fadenstack_agent', 'API key')"
+			:helper-text="view.keySaved
+				? t('fadenstack_agent', 'A key is saved. It is never shown. Enter a new one to replace it.')
+				: t('fadenstack_agent', 'Leave it empty if the service needs no key. The key is kept encrypted and never shown.')" />
+		<div v-if="view.keySaved" class="fadenstack-settings__inline">
+			<NcButton :disabled="busy" @click="save({ removeKey: true })">
+				{{ t('fadenstack_agent', 'Remove key') }}
+			</NcButton>
+		</div>
+		<div class="fadenstack-settings__model">
+			<NcTextField v-model="form.model"
+				required
+				:label="t('fadenstack_agent', 'Model')"
+				:helper-text="t('fadenstack_agent', 'The model\'s name as the service lists it, for example qwen3:4b.')" />
+			<NcButton :disabled="busy || changed || !view.url" @click="loadModels">
+				{{ t('fadenstack_agent', 'Load models') }}
+			</NcButton>
+		</div>
+		<NcSelect v-if="models.length"
+			:model-value="models.find((option) => option.id === form.model) ?? null"
+			:options="models"
+			:input-label="t('fadenstack_agent', 'Models on the service')"
+			@update:model-value="form.model = ($event as Option | null)?.id ?? form.model" />
+		<NcTextField v-model="form.parallel"
+			type="number"
+			min="1"
+			:max="String(view.maxParallel)"
+			required
+			:label="t('fadenstack_agent', 'Answers at the same time')"
+			:helper-text="t('fadenstack_agent', 'For all people together. Each running answer keeps one PHP worker busy. Keep this number well below PHP-FPM\'s pm.max_children.')" />
+		<NcFormBox>
+			<NcFormBoxSwitch v-model="form.local"
+				:label="t('fadenstack_agent', 'Allow local addresses')"
+				:description="t('fadenstack_agent', 'Lets Nextcloud reach a service in your local network or on this computer.')" />
+			<NcFormBoxSwitch v-model="form.plainHttp"
+				:label="t('fadenstack_agent', 'Allow plain http')"
+				:description="t('fadenstack_agent', 'Only to this computer or, with local addresses allowed, to your local network.')" />
+		</NcFormBox>
+		<NcNoteCard v-if="form.plainHttp && plainHttp"
+			type="warning"
+			:text="t('fadenstack_agent', 'Plain http sends the key and every question unencrypted. Use it only in a network you trust.')" />
+		<NcNoteCard :type="watermark.status === 'Never' || watermark.status === 'Unknown' ? 'warning' : 'info'">
+			<p>{{ sdk.wizardWatermark[watermark.status] }}</p>
+			<p v-if="watermark.requested">
+				{{ t('fadenstack_agent', 'The agent asks the server for its watermark.') }}
+			</p>
+			<p v-if="watermark.confirmed === true">
+				{{ sdk.wizardWatermarkConfirmed }}
+			</p>
+		</NcNoteCard>
+		<ul v-if="check" class="fadenstack-settings__check">
+			<li v-if="typeof check.contextLength === 'number'">
+				{{ t('fadenstack_agent', 'Context length: {length} tokens', { length: check.contextLength.toLocaleString() }) }}
+			</li>
+			<li v-if="check.toolCalls === true">
+				{{ t('fadenstack_agent', 'The model can use tools.') }}
+			</li>
+			<li v-if="check.vision !== null && check.vision !== undefined">
+				{{ check.vision ? t('fadenstack_agent', 'The model can see pictures.') : t('fadenstack_agent', 'The model cannot see pictures.') }}
+			</li>
+			<li v-for="text in problems(check.problems)" :key="text">
+				{{ text }}
+			</li>
+		</ul>
+		<div class="fadenstack-settings__actions">
+			<NcButton type="submit" variant="primary" :disabled="busy || checking">
+				{{ t('fadenstack_agent', 'Save') }}
+			</NcButton>
+			<NcButton :disabled="busy || checking || changed || !view.url || !view.model" @click="runCheck">
+				{{ t('fadenstack_agent', 'Check the connection') }}
+			</NcButton>
+			<p role="status" class="fadenstack-settings__status" :class="{ 'fadenstack-settings__status--error': !outcome.ok }">
+				{{ outcome.text }}
+			</p>
+		</div>
+		<p v-if="changed && view.url" class="fadenstack-settings__hint">
+			{{ t('fadenstack_agent', 'Save your changes first. Loading models and the check use the saved settings.') }}
+		</p>
+	</form>
+</template>
+
+<style>
+.fadenstack-settings__inline { display: flex; gap: 12px; }
+
+.fadenstack-settings__model { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+
+.fadenstack-settings__check { margin: 0; padding-inline-start: 20px; list-style: disc; }
+</style>
