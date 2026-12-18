@@ -531,6 +531,8 @@ OC.L10N.register("fadenstack_agent", {
   "Only to this computer or, with local addresses allowed, to your local network.": "仅限本机；如果允许本地地址，也可用于您的本地网络。",
   "Plain http sends the key and every question unencrypted. Use it only in a network you trust.": "未加密的 http 会以明文发送密钥和每个问题。请仅在您信任的网络中使用。",
   "The agent asks the server for its watermark.": "智能体会向服务器请求其水印。",
+  "SGLang adds no text watermark, because it was started without {flag}. Start SGLang with {flag} and {config}. For {config}, give a JSON file path or inline JSON. Its \"{field}\" field needs 1 to 16 hexadecimal digits. Then click \"{button}\" again.": "SGLang 不会添加文本水印，因为它启动时没有使用 {flag}。请使用 {flag} 和 {config} 启动 SGLang。{config} 可以是 JSON 文件的路径，也可以直接是 JSON。其中的“{field}”字段需要 1 到 16 位十六进制数字。然后再次点击“{button}”。",
+  "SGLang adds no text watermark, because it runs with {flag} but without a key. Start SGLang with {flag} and {config}. For {config}, give a JSON file path or inline JSON. Its \"{field}\" field needs 1 to 16 hexadecimal digits. Then click \"{button}\" again.": "SGLang 不会添加文本水印，因为它虽然使用 {flag} 运行，但没有密钥。请使用 {flag} 和 {config} 启动 SGLang。{config} 可以是 JSON 文件的路径，也可以直接是 JSON。其中的“{field}”字段需要 1 到 16 位十六进制数字。然后再次点击“{button}”。",
   "Context length: {length} tokens": "上下文长度：{length} 个 token",
   "The model can use tools.": "该模型可以使用工具。",
   "The model can see pictures.": "该模型可以看图片。",

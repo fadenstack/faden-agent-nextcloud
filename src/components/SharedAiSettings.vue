@@ -78,6 +78,10 @@ const RELAY_ASKS_WATERMARK = ['sglang', 'vllm']
  * request, that is not what happens for these kinds. Where the relay sends an answer without the request, it says so itself.
  */
 const RELAY_HIDES = (kind: string) => RELAY_ASKS_WATERMARK.includes(kind) ? ['WatermarkRequestRefused'] : []
+/** The step SGLang's operator left out for its mark, as the last check found it, while the form shows SGLang. */
+const watermarkMissing = computed(() => form.kind === 'sglang' && view.value.kind === form.kind ? view.value.watermarkMissing ?? null : null)
+/** SGLang's own options and field name stay as they are; the button's label is the one this page shows. */
+const watermarkSteps = computed(() => ({ flag: '--enable-watermark', config: '--watermark-config', field: 'key', button: t('fadenstack_agent', 'Check the connection') }))
 
 async function save(extra: Record<string, unknown> = {}) {
 	busy.value = true
@@ -232,10 +236,16 @@ function problems(list: unknown): string[] {
 		<NcNoteCard v-if="form.plainHttp && plainHttp"
 			type="warning"
 			:text="t('fadenstack_agent', 'Plain http sends the key and every question unencrypted. Use it only in a network you trust.')" />
-		<NcNoteCard :type="watermark.status === 'Never' || watermark.status === 'Unknown' ? 'warning' : 'info'">
+		<NcNoteCard :type="watermark.status === 'Never' || watermark.status === 'Unknown' || watermarkMissing ? 'warning' : 'info'">
 			<p>{{ sdk.wizardWatermark[watermark.status] }}</p>
 			<p v-if="RELAY_ASKS_WATERMARK.includes(form.kind)">
 				{{ t('fadenstack_agent', 'The agent asks the server for its watermark.') }}
+			</p>
+			<p v-if="watermarkMissing === 'flag'">
+				{{ t('fadenstack_agent', 'SGLang adds no text watermark, because it was started without {flag}. Start SGLang with {flag} and {config}. For {config}, give a JSON file path or inline JSON. Its "{field}" field needs 1 to 16 hexadecimal digits. Then click "{button}" again.', watermarkSteps) }}
+			</p>
+			<p v-else-if="watermarkMissing === 'key'">
+				{{ t('fadenstack_agent', 'SGLang adds no text watermark, because it runs with {flag} but without a key. Start SGLang with {flag} and {config}. For {config}, give a JSON file path or inline JSON. Its "{field}" field needs 1 to 16 hexadecimal digits. Then click "{button}" again.', watermarkSteps) }}
 			</p>
 			<p v-if="watermark.confirmed === true">
 				{{ sdk.wizardWatermarkConfirmed }}

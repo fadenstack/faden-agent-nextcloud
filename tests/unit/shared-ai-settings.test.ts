@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createApp } from 'vue'
+import { readFileSync } from 'node:fs'
+import { createApp, nextTick } from 'vue'
+import { register, unregister } from '@nextcloud/l10n'
 import { builtInStrings } from '@fadenstack/ui'
 import type * as Client from '@fadenstack/client'
 import SharedAiSettings from '../../src/components/SharedAiSettings.vue'
@@ -117,5 +119,44 @@ describe('shared AI: the check and SGLang\'s watermark (Compliance, 18 Dec)', ()
 		expect(put).toHaveBeenCalledWith('/index.php/apps/fadenstack_agent/config/shared-ai/check', { report: refused })
 		// Where the relay asks for no mark, the SDK's own line stays.
 		expect(await check(null, 'openai-compatible', refused)).toBe(sdk.wizardProblem.WatermarkRequestRefused)
+	})
+	/** The watermark card's text for a saved setup, as the page shows it after a check. */
+	async function card(view: Partial<SharedAiAdminView>): Promise<string> {
+		vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(SharedAiSettings, { initial: { ...initial, ...view } })
+		try {
+			app.mount(root)
+			await nextTick()
+			return [...root.querySelectorAll('.notecard, [class*="notecard"]')].map((note) => note.textContent ?? '').join(' ').replace(/\s+/g, ' ')
+		} finally {
+			app.unmount()
+			root.remove()
+		}
+	}
+	it.each([
+		['flag', 'because it was started without --enable-watermark.'],
+		['key', 'because it runs with --enable-watermark but without a key.'],
+	] as const)('names the step the last check found missing (%s), with SGLang\'s options as they are', async (missing, why) => {
+		const text = await card({ kind: 'sglang', watermarkMissing: missing })
+		expect(text).toContain(`SGLang adds no text watermark, ${why}`)
+		expect(text).toContain('Start SGLang with --enable-watermark and --watermark-config. For --watermark-config, give a JSON file path or inline JSON.')
+		expect(text).toContain('Its "key" field needs 1 to 16 hexadecimal digits. Then click "Check the connection" again.')
+	})
+	it('names no step without a check that found one, or for another kind of server', async () => {
+		expect(await card({ kind: 'sglang', watermarkMissing: null })).not.toContain('SGLang adds no text watermark')
+		expect(await card({ kind: 'vllm', watermarkMissing: 'flag' })).not.toContain('SGLang adds no text watermark')
+	})
+	it('takes the button\'s label in the page\'s language and keeps the options as they are', async () => {
+		const german = JSON.parse(readFileSync('l10n/de.json', 'utf8')) as { translations: Record<string, string> }
+		register('fadenstack_agent', german.translations)
+		try {
+			const text = await card({ kind: 'sglang', watermarkMissing: 'key' })
+			expect(text).toContain('SGLang fügt kein Text-Wasserzeichen ein, weil es zwar mit --enable-watermark läuft, aber ohne Schlüssel.')
+			expect(text).toContain('Darin braucht das Feld „key“ 1 bis 16 Hexadezimalziffern. Klicken Sie danach erneut auf „Verbindung prüfen“.')
+		} finally {
+			unregister('fadenstack_agent')
+		}
 	})
 })
