@@ -126,6 +126,23 @@ describe('shared AI: the panel', () => {
 			expect(sent.filter((request) => request.url.endsWith('/chat/completions'))).toHaveLength(2)
 		} finally { host.stop(); await host.dispose() }
 	})
+	// The stored check as the administrator's check saves it (Settings::storeCheck keeps every field but models and baseUrl).
+	// SDK 0.3.3 adds effortLevels; a check saved before has none, and the panel keeps every level then.
+	it.each([
+		['offers only Auto and Off where the stored check found no thinking levels (qwen3 on Ollama)', { effortLevels: false }, ['auto', 'off'], 'always'],
+		['keeps every level where the stored check is older than that field', {}, ['auto', 'off', 'low', 'medium', 'high'], 'lowest'],
+	])('%s', async (_name, fields, levels, thinksWhenOff) => {
+		const check = { model: 'qwen3:4b', server: 'Ollama', dialect: 'ollama', reachable: true, chat: true, usage: true, toolCalls: true, vision: false, thinksWhenOff: true, contextLength: 40960, watermark: { status: 'Never' }, problems: [], ...fields }
+		const { host } = fixture([], { ...identity, sharedAi: { ...sharedAi, check } })
+		try {
+			await host.connectShared()
+			expect([...host.agent.reasoningChoices.levels]).toEqual(levels)
+			expect(host.agent.reasoningChoices.thinksWhenOff).toBe(thinksWhenOff)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
 	it('says what is missing, and who can set it up, where the scope refuses the Nextcloud address', async () => {
 		// The jsdom page is plain http on localhost: without the development switch, the panel's scope refuses it.
 		expect(location.origin).toBe('http://localhost:3000')
