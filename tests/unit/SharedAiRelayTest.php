@@ -48,6 +48,10 @@ final class SharedAiOutput implements IOutput {
 
 	public function setHeader($header) {
 		$this->headers[] = $header;
+		// As PHP does: a status line header sets the status.
+		if (preg_match('#^HTTP/\S+ (\d{3})#', $header, $match) === 1) {
+			$this->status = (int)$match[1];
+		}
 	}
 
 	public function getHttpResponseCode() {
@@ -55,7 +59,7 @@ final class SharedAiOutput implements IOutput {
 	}
 
 	public function setHttpResponseCode($code) {
-		$this->status = $code;
+		throw new \LogicException('Nextcloud has sent its status line already: http_response_code() has no effect (PHP 8.5 warns).');
 	}
 
 	public function setCookie($name, $value, $expire, $path, $domain, $secure, $httpOnly, $sameSite = 'Lax') {

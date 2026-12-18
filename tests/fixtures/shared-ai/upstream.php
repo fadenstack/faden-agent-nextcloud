@@ -10,6 +10,9 @@ if (preg_match('#^/s/([a-z0-9-]+)(/.*)$#D', $path, $match) !== 1) {
 	return;
 }
 [, $case, $route] = $match;
+if ($case === 'scripted' && $route !== '/v1/chat/completions' && $route !== '/active') {
+	$case = 'probe';
+}
 $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
 $key = str_starts_with($auth, 'Bearer ') ? substr($auth, 7) : '';
 $event = static function (array $data): void {
@@ -92,6 +95,37 @@ switch ($case) {
 				['name' => 'secret-other:1b', 'model' => 'secret-other:1b', 'context_length' => 2048]]],
 			default => ['route' => $route],
 		});
+		break;
+	case 'scripted':
+		// For tests/integration/shared-ai.mjs: the last message says what to do ("fast", "drip 30", "quiet 75"), so one
+		// saved address serves every step. Streams that run are listed under the temp folder until they end.
+		$active = sys_get_temp_dir() . '/shared-ai-upstream';
+		if ($route === '/active') {
+			header('Content-Type: application/json');
+			echo json_encode(['active' => count(glob($active . '/*') ?: [])]);
+			break;
+		}
+		$messages = json_decode((string)file_get_contents('php://input'), true)['messages'] ?? [];
+		[$command, $seconds] = explode(' ', (string)(end($messages)['content'] ?? 'fast') . ' 0');
+		ignore_user_abort(true);
+		@mkdir($active);
+		$mine = $active . '/' . getmypid() . '-' . bin2hex(random_bytes(4));
+		touch($mine);
+		register_shutdown_function(static fn () => @unlink($mine));
+		header('Content-Type: text/event-stream');
+		$end = microtime(true) + (float)$seconds;
+		if ($command === 'drip') {
+			while (microtime(true) < $end && connection_status() === CONNECTION_NORMAL) {
+				$event($chunk('.'));
+				usleep(200000);
+			}
+		} elseif ($command === 'quiet') {
+			while (microtime(true) < $end) {
+				usleep(250000);
+			}
+		}
+		$event($chunk('done'));
+		echo "data: [DONE]\n\n";
 		break;
 	default:
 		http_response_code(404);

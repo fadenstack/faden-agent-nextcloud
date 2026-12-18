@@ -17,7 +17,9 @@ use Psr\Log\LoggerInterface;
  * - ignore_user_abort first, or PHP ends inside curl and the request to the AI goes on;
  * - callbacks never throw: they set a flag and return 0;
  * - a closed browser shows only after a write, so a comment line (`: wait`) goes out every BEAT seconds of silence. It
- *   also keeps nginx from ending a silent request after 60 s. The SDK ignores comment lines;
+ *   also keeps nginx from ending a silent request after 60 s. The SDK ignores comment lines. The second write after the
+ *   browser closed is the one that fails: with 1 s, a stopped silent answer ended within 1.8 s on Apache and 3.4 s behind
+ *   nginx (2 s took up to 3.7 s and, behind one more proxy, 7.9 s; measured 18 Dec 2026);
  * - the status goes as a header line, which PHP-FPM needs; `X-Accel-Buffering: no` stops nginx from buffering.
  *
  * The answer's type is the relay's own (text/event-stream or application/json), never the service's, so a service cannot
@@ -25,7 +27,7 @@ use Psr\Log\LoggerInterface;
  * sent anything, a later error comes as one SSE event `data: {"error": …}`.
  */
 final class StreamResponse extends Response implements ICallbackResponse {
-	public const BEAT = 2.0;
+	public const BEAT = 1.0;
 	public const MAX_BYTES = 33554432;
 	public const TIMEOUT = 600;
 	private int $status = 0;
@@ -258,9 +260,12 @@ final class StreamResponse extends Response implements ICallbackResponse {
 		$this->committed = true;
 	}
 
-	/** PHP-FPM needs the status line itself; http_response_code() alone answers 200 there (brief, fact 7). */
+	/**
+	 * The status as a status line header, which sets it with mod_php and PHP-FPM alike. Nextcloud has already sent its own
+	 * status line (AppFramework App::main), after which http_response_code() has no effect: PHP-FPM answers 200 (brief, fact
+	 * 7), and PHP 8.5 logs a warning.
+	 */
 	private function statusLine(IOutput $output, int $status): void {
-		$output->setHttpResponseCode($status);
 		$output->setHeader('HTTP/1.1 ' . $status . ' ' . ($status < 400 ? 'OK' : 'AI service error'));
 	}
 }
