@@ -20,7 +20,7 @@ server and the models your organisation offers there.
 | Page | What it covers |
 |---|---|
 | [Get started](get-started.md) | What you need, installing the app, the licence |
-| [Your own AI](own-ai.md) | Why this agent works only with your organisation's server |
+| [Your own AI](own-ai.md) | Which AI the agent uses, and how an administrator connects an own AI service |
 | [Sign in](sign-in.md) | Connecting the panel to your Fadenstack account |
 | [Ask and approve](ask-and-approve.md) | Including a file, asking, the approval card, Stop and Stop everything |
 | [What it can do](what-it-can-do.md) | Its tools, and the limits |

@@ -64,6 +64,8 @@ Verlangt Ihre Organisation die Kennzeichnung und lässt sie sich nicht anbringen
 sagt **Nicht kopiert: Diese Antwort konnte nicht als KI-generiert gekennzeichnet werden, und Ihre Organisation
 verlangt das.**
 
+Mit einem eigenen KI-Dienst signiert Ihr Browser den Nachweis, nicht ein Fadenstack-Server. Schlägt das fehl, wird die Kopie trotzdem angeboten, und das Panel weist darauf hin, dass sie keine KI-Kennzeichnung hat. Siehe [Kennzeichnung kopierter Antworten](own-ai.md#marks-on-copied-answers).
+
 ## In den experimentellen Apps {#in-the-experimental-apps}
 
 In den Apps, die die experimentelle Einstellung eines Administrators öffnet, nur zum Testen gedacht, liest der Agent

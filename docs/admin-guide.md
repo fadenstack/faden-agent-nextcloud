@@ -6,6 +6,8 @@ published agent identifier in Additional settings. Give employees individual
 Fadenstack access to that agent. Nextcloud access always comes from each user's
 own authenticated session; no administrator search credentials are configured.
 
+Instead of a Fadenstack server, you can connect an own, OpenAI-compatible AI service. The agent then only reads and keeps no action journal or undo history. The two sections below apply to the Fadenstack server. For the setup, the limits and the PHP workers, see [Your own AI](help/pages/own-ai.md).
+
 ## The action journal (always written)
 
 The app writes an action journal into Nextcloud's database for **every approved
@@ -148,6 +150,8 @@ behavior. Cached parsed documents stay only in an identity-bound page runtime
 and are reauthorized on every retrieval. See [search limits](search.md).
 
 ## Hinweise auf Deutsch
+
+Statt eines Fadenstack-Servers können Sie einen eigenen, OpenAI-kompatiblen KI-Dienst anbinden. Der Agent liest dann nur und führt weder ein Aktionsjournal noch einen Verlauf zum Rückgängigmachen. Einrichtung, Grenzen und PHP-Worker: siehe [Eine eigene KI](help/pages-de/own-ai.md).
 
 Es werden keine administrativen Suchzugangsdaten benötigt. Jeder Zugriff verwendet
 die aktuelle Nextcloud-Sitzung des Mitarbeiters. Die neun Werkzeuge werden in

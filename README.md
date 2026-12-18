@@ -15,6 +15,8 @@ index remain separately documented; this is not an App Store publication. See
 Phase 1 (native interface and connection) is complete for the Nextcloud 35 pilot,
 including a user-tested real-server conversation from the full-screen Text editor.
 
+**Own AI service (0.2.0):** an administrator can connect the agent to an OpenAI-compatible AI service instead of a Fadenstack server. The agent then only reads. See [Your own AI](docs/help/pages/own-ai.md).
+
 ## Features
 
 - Header mascot and app-menu entry open a Vue 3 right drawer without leaving Files.

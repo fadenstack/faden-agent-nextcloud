@@ -513,7 +513,7 @@
     "{app} {version} is installed, and this release of Fadenstack Agent does not support it. The agent cannot work in {app} until you update one of the two. Supported versions: {supported}.": "{app} {version} ist installiert und wird von dieser Version von Fadenstack Agent nicht unterstützt. Der Agent kann in {app} erst arbeiten, wenn Sie eines von beiden aktualisieren. Unterstützte Versionen: {supported}.",
     "OpenAI-compatible (other)": "OpenAI-kompatibel (andere)",
     "The service lists no models. Enter the model's name.": "Der Dienst listet keine Modelle. Geben Sie den Namen des Modells ein.",
-    "People's questions, and the file contents, mails and chats the agent reads for them, go to this service. Name it in your privacy policy.": "Die Fragen der Personen gehen an diesen Dienst, ebenso die Dateiinhalte, E-Mails und Chats, die der Agent für sie liest. Nennen Sie ihn in Ihrer Datenschutzerklärung.",
+    "People's questions go to this service. So do the names of files and folders that the agent finds or lists for them. The same goes for the file contents, mails, chats, calendar entries, contacts and tasks it reads for them. Name the service in your privacy policy.": "Die Fragen der Personen gehen an diesen Dienst. Ebenso gehen die Namen von Dateien und Ordnern dorthin, die der Agent für sie findet oder auflistet. Das gilt auch für die Dateiinhalte, E-Mails, Chats, Kalendereinträge, Kontakte und Aufgaben, die er für sie liest. Nennen Sie den Dienst in Ihrer Datenschutzerklärung.",
     "AI service address": "Adresse des KI-Dienstes",
     "The OpenAI-compatible address, usually ending in /v1.": "Die OpenAI-kompatible Adresse, meist mit /v1 am Ende.",
     "Kind of server": "Art des Servers",

@@ -174,7 +174,7 @@ function problems(list: unknown): string[] {
 
 <template>
 	<form class="fadenstack-settings" @submit.prevent="save()">
-		<NcNoteCard type="info" :text="t('fadenstack_agent', 'People\'s questions, and the file contents, mails and chats the agent reads for them, go to this service. Name it in your privacy policy.')" />
+		<NcNoteCard type="info" :text="t('fadenstack_agent', 'People\'s questions go to this service. So do the names of files and folders that the agent finds or lists for them. The same goes for the file contents, mails, chats, calendar entries, contacts and tasks it reads for them. Name the service in your privacy policy.')" />
 		<NcFormBox>
 			<NcFormBoxSwitch v-model="form.enabled" :label="t('fadenstack_agent', 'Enable integration')" />
 		</NcFormBox>

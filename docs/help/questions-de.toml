@@ -15,8 +15,14 @@
 
 ["own-ai.md"]
 "Kann ich in Nextcloud meine eigene KI nutzen?" = ""
-"Funktioniert der Fadenstack Agent für Nextcloud ohne Fadenstack-Server?" = "why"
-"Welche Agenten funktionieren mit meiner eigenen KI?" = "what-you-can-do-instead"
+"Funktioniert der Fadenstack Agent für Nextcloud ohne Fadenstack-Server?" = "what-an-own-ai-service-is"
+"Welche Agenten funktionieren mit meiner eigenen KI?" = "if-you-use-the-agent"
+"Wie verbinde ich Nextcloud mit unserem eigenen KI-Dienst?" = "set-up-an-own-ai-service"
+"Was geht an unseren eigenen KI-Dienst?" = "what-goes-to-the-service"
+"Kann der Agent mit unserem eigenen KI-Dienst Dateien ändern?" = "the-agent-only-reads"
+"Was beweist die KI-Kennzeichnung einer kopierten Antwort?" = "what-a-mark-proves"
+"Warum fügt SGLang kein Text-Wasserzeichen ein?" = "text-watermark-with-sglang"
+"Wie lösche ich den API-Schlüssel?" = "remove-the-key-or-the-app"
 
 ["sign-in.md"]
 "Wie melde ich mich in Nextcloud beim Agenten an?" = "sign-in-with-a-code"

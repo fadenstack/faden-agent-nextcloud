@@ -59,6 +59,8 @@ drop it; Word and the Outlook app are not tested. Do not rely on the mark after 
 If your organisation requires the mark and it cannot be added, nothing is copied and the panel says **Not copied:
 this answer could not be marked as AI-generated, and your organisation requires it.**
 
+With an own AI service, your browser signs the record, not a Fadenstack server. If that fails, the copy is still offered, and the panel notes that it has no AI mark. See [Marks on copied answers](own-ai.md#marks-on-copied-answers).
+
 ## In the experimental apps
 
 In the apps an administrator's experimental setting opens, meant for testing only, the agent only reads. In a workflow

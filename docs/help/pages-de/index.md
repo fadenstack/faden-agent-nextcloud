@@ -22,7 +22,7 @@ dem Fadenstack-Server Ihrer Organisation und den Modellen, die Ihre Organisation
 | Seite | Worum es geht |
 |---|---|
 | [Erste Schritte](get-started.md) | Was Sie brauchen, die App installieren, die Lizenz |
-| [Eine eigene KI](own-ai.md) | Warum dieser Agent nur mit dem Server Ihrer Organisation arbeitet |
+| [Eine eigene KI](own-ai.md) | Welche KI der Agent verwendet und wie ein Administrator einen eigenen KI-Dienst anbindet |
 | [Anmelden](sign-in.md) | Das Panel mit Ihrem Fadenstack-Konto verbinden |
 | [Fragen und freigeben](ask-and-approve.md) | Eine Datei aufnehmen, fragen, die Freigabekarte, Stoppen und Alles stoppen |
 | [Was er kann](what-it-can-do.md) | Seine Tools und die Grenzen |

@@ -148,6 +148,10 @@ describe('shared AI: the check and SGLang\'s watermark (Compliance, 18 Dec)', ()
 		expect(await card({ kind: 'sglang', watermarkMissing: null })).not.toContain('SGLang adds no text watermark')
 		expect(await card({ kind: 'vllm', watermarkMissing: 'flag' })).not.toContain('SGLang adds no text watermark')
 	})
+	it('names everything the agent sends to the service in the privacy line (Compliance, 18 Dec)', async () => {
+		const text = await card({ kind: 'vllm' })
+		expect(text).toContain('People\'s questions go to this service. So do the names of files and folders that the agent finds or lists for them. The same goes for the file contents, mails, chats, calendar entries, contacts and tasks it reads for them. Name the service in your privacy policy.')
+	})
 	it('takes the button\'s label in the page\'s language and keeps the options as they are', async () => {
 		const german = JSON.parse(readFileSync('l10n/de.json', 'utf8')) as { translations: Record<string, string> }
 		register('fadenstack_agent', german.translations)

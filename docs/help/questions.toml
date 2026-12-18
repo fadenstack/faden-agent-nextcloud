@@ -15,8 +15,14 @@
 
 ["own-ai.md"]
 "Can I use my own AI in Nextcloud?" = ""
-"Can the Fadenstack Agent for Nextcloud work without a Fadenstack server?" = "why"
-"Which agents work with my own AI?" = "what-you-can-do-instead"
+"Can the Fadenstack Agent for Nextcloud work without a Fadenstack server?" = "what-an-own-ai-service-is"
+"Which agents work with my own AI?" = "if-you-use-the-agent"
+"How do I connect Nextcloud to our own AI service?" = "set-up-an-own-ai-service"
+"What goes to our own AI service?" = "what-goes-to-the-service"
+"Can the agent change files with our own AI service?" = "the-agent-only-reads"
+"What does the AI mark on a copied answer prove?" = "what-a-mark-proves"
+"Why does SGLang add no text watermark?" = "text-watermark-with-sglang"
+"How do I delete the API key?" = "remove-the-key-or-the-app"
 
 ["sign-in.md"]
 "How do I sign in to the agent in Nextcloud?" = "sign-in-with-a-code"
