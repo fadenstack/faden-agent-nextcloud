@@ -11,6 +11,7 @@ import { relayBase, relayFetch } from '../../src/integrations/nextcloud/relay.ts
 import contract from '../../contracts/nextcloud-agent.json'
 import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
+import type { NativeProvidersApi } from '../../src/providers/client.ts'
 import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
 // These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
@@ -323,5 +324,96 @@ describe('shared AI: the chat shows where the text goes', () => {
 			await nextTick()
 			expect(root.querySelector('.fadenstack-copy-note')).not.toBeNull()
 		} finally { app.unmount(); root.remove(); host.stop(); await host.dispose() }
+	})
+})
+
+describe('shared AI: the instructions name only the tools of each request', () => {
+	/** Each chat request's system message, and the names of the tools it offers. */
+	function chatRequests(sent: { url: string, init: RequestInit | undefined }[]) {
+		return sent.filter((request) => request.url.endsWith('/chat/completions')).map((request) => {
+			const body = JSON.parse(String(request.init?.body)) as { messages: { role: string, content: string }[], tools?: { function: { name: string } }[] }
+			return { system: body.messages.find((message) => message.role === 'system')?.content ?? '', tools: (body.tools ?? []).map((tool) => tool.function.name) }
+		})
+	}
+	/** No tool the request does not offer, and nothing only a write needs (drafts, sends, ETag updates, approval cards). */
+	function expectOnlyOffered(request: { system: string, tools: string[] }) {
+		expect(request.system).toContain('In this Nextcloud you only read.')
+		expect((request.system.match(/\bnc_\w+/g) ?? []).filter((name) => !request.tools.includes(name))).toEqual([])
+		expect(request.system).not.toMatch(/ETag|edit_kind|Allow|Post in Talk|read before you change/)
+	}
+	const fileTools = ['nc_get_selected_file', 'nc_get_file_metadata', 'nc_search_files', 'nc_search_in_file', 'nc_read_file', 'nc_list_folder']
+	const calendarPolicy: ScopePolicy = {
+		version: 'shared-calendar-1',
+		gatewayOrigin: sharedAi.origin,
+		aiMode: 'shared',
+		sources: [{ kind: 'user-files' }],
+		destinations: [],
+		tools: [...fileTools, 'nc_calendar_list', 'nc_calendar_read'],
+		sourceClasses: ['standard'],
+		downstreamPolicy: 'unverified',
+		destinationAudiences: [],
+		movements: [],
+		developmentLoopback: true,
+	}
+	const twoTools: ScopePolicy = { ...calendarPolicy, version: 'shared-two-1', tools: ['nc_get_selected_file', 'nc_read_file'] }
+	const scopeResource = (policy: ScopePolicy) => vi.fn(async (reference: string) => ({ resourceId: reference, revision: 'revision-1', sourceClass: 'standard' as const, audience: 'private' as const, scope: policy.sources[0]! }))
+	const calendarCapability = { provider: 'calendar', apiVersion: 'caldav-v1', policyVersion: 'native-1', enabled: true, tools: ['nc_calendar_list', 'nc_calendar_read'], conflict: 'conditional', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }
+	const calendar = (): NativeProvidersApi => ({
+		capabilities: vi.fn(async () => [calendarCapability]),
+		calendarCollections: vi.fn(async () => []),
+		calendarEvents: vi.fn(async () => []),
+		calendarEvent: vi.fn(),
+	}) as unknown as NativeProvidersApi
+
+	it('the definition\'s instructions name only the contract\'s read tools, and none of its write lines', () => {
+		const text = sharedAiDefinition().instructions
+		expect((text.match(/\bnc_\w+/g) ?? []).filter((name) => !READ_TOOLS.has(name))).toEqual([])
+		expect(text).not.toMatch(/ETag|edit_kind|Allow|draft|Post in Talk|read before you change/)
+	})
+
+	it.each([
+		['every other app off, without a policy', identity, {}, ['nc_search_files', 'nc_search_in_file', 'nc_read_file']],
+		['every other app off, with a policy of two file tools', { ...identity, scopePolicy: twoTools }, { scopeResource: scopeResource(twoTools) }, ['nc_read_file']],
+	] as const)('names files only: %s', async (_name, hostIdentity, fileChanges, expected) => {
+		const { host, sent } = fixture([OpenAiFake.text('The agent reads only here.')], hostIdentity, fileChanges)
+		try {
+			await host.connectShared()
+			await host.send('Rename report.md to final.md')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining([...expected]))
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('In this chat you can read files.')
+			expect(request!.system).not.toMatch(/calendar|tasks|contacts|mail|talk/i)
+			if (hostIdentity.scopePolicy === twoTools) {
+				expect(request!.tools.filter((name) => name.startsWith('nc_')).sort()).toEqual(['nc_get_selected_file', 'nc_read_file'])
+				expect(request!.system).not.toMatch(/nc_search_files|nc_search_in_file/)
+			} else {
+				expect(request!.system).toContain('nc_search_files')
+			}
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
+
+	it('names the calendar read and no other app when only Calendar is on', async () => {
+		const hostIdentity: Identity = { ...identity, providerSections: ['calendar'], scopePolicy: calendarPolicy }
+		const { host, sent } = fixture([OpenAiFake.text('Nothing is planned today.')], hostIdentity, { scopeResource: scopeResource(calendarPolicy), nativeProviders: calendar() })
+		try {
+			await host.connectShared()
+			await host.send('What is on my calendar today?')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining(['nc_calendar_read', 'nc_read_file']))
+			expect(request!.tools.filter((name) => /^nc_(tasks|contacts|mail|talk)_/.test(name))).toEqual([])
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('nc_calendar_read reads a date window')
+			expect(request!.system).toContain('In this chat you can read files and calendar events.')
+			expect(request!.system).not.toMatch(/tasks|contacts|mail|talk/i)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
 	})
 })

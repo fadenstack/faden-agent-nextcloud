@@ -12,7 +12,7 @@ import type { ProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import { markStringsFor, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
 import { relayEndpoint, relayFetch, relayReport } from '../integrations/nextcloud/relay.ts'
 import type { SharedAiPanelView } from '../integrations/nextcloud/relay.ts'
-import { SHARED_AI_INSTRUCTIONS, sharedAiDefinition, SharedAiMarks, sharedAiOf, unmarkedCopies } from './sharedAi.ts'
+import { SHARED_AI_INSTRUCTIONS, sharedAiDefinition, SharedAiMarks, sharedAiOf, sharedAiRequestInstructions, unmarkedCopies } from './sharedAi.ts'
 import { nextcloudLanguages } from './strings.ts'
 import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
@@ -677,14 +677,16 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						this.#timeNote = { turn, text: timeNote(this.config.timeZone) }
 					}
 					const timed = withTimeNote(messages, this.#timeNote.text)
-					return inner.stream(timed, available
+					const narrowed = available
 						? {
 								...options,
 								// The SDK's read_result reads this chat's own transcript, so the narrowing keeps it (transcriptTools.ts).
 								tools: scopedModelTools(options.tools, (name) => available.some((offered) => offered === name)
 									&& (this.#providerReads?.filesWritable !== false || fileCapability(name)?.subsystem !== 'files' || fileCapability(name)?.risk === 'read')),
 							}
-						: options)
+						: options
+					// Shared AI: the instructions name only the tools this request offers (sharedAi.ts); a server adds its own.
+					return inner.stream(timed, shared ? { ...narrowed, instructions: sharedAiRequestInstructions(narrowed.instructions, narrowed.tools) } : narrowed)
 				},
 			}))
 			.addToolStage(StageOrder.custom, {
