@@ -4,7 +4,8 @@ import { createApp, markRaw, nextTick } from 'vue'
 import AgentChat from '../../src/components/AgentChat.vue'
 import { OpenAiFake } from '@fadenstack/testing'
 import { DeviceSigner } from '@fadenstack/provenance'
-import type { FetchLike } from '@fadenstack/client'
+import { DEFAULT_PROVENANCE_POLICY } from '@fadenstack/client'
+import type { FetchLike, PlacementReport } from '@fadenstack/client'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { SharedAiMarks, sharedAiDefinition, sharedAiOf } from '../../src/agent/sharedAi.ts'
 import { relayBase, relayFetch } from '../../src/integrations/nextcloud/relay.ts'
@@ -415,5 +416,53 @@ describe('shared AI: the instructions name only the tools of each request', () =
 			host.stop()
 			await host.dispose()
 		}
+	})
+})
+
+describe('shared AI: an answer SGLang sent without its mark (Compliance, 18 Dec)', () => {
+	// Long enough to need the watermark layer (the policy's short_text_tokens is 200).
+	const answer = 'The report says 3 % of the budget went to travel, which is above the plan for this year. '.repeat(30).trim()
+	const sglang = { ...sharedAi, kind: 'sglang' }
+
+	/** Copies the answer of one turn, with what the relay said of the mark; the placement's watermark layer and the copy. */
+	async function copied(relaySaid: Record<string, string>, onMissing: 'record' | 'refuse') {
+		const { ai, host } = fixture([OpenAiFake.text(answer)], { ...identity, sharedAi: sglang })
+		Object.assign(ai.chatHeaders, relaySaid)
+		try {
+			await host.connectShared()
+			vi.spyOn(host.marks!, 'policy').mockResolvedValue({ ...DEFAULT_PROVENANCE_POLICY, on_missing: onMissing })
+			const reports: PlacementReport[] = []
+			vi.spyOn(host.marks!, 'reportPlacement').mockImplementation(async (report) => {
+				reports.push(report)
+			})
+			await host.send('What does the report say?')
+			const copy = await host.agent.markCopy({ text: answer, html: `<p>${answer}</p>`, chat: host.chat.session?.id, turn: host.chat.turns.at(-1)!.id })
+			return { copy, watermark: reports.flatMap((report) => report.layers).find((layer) => layer.layer === 'watermark') }
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	}
+
+	it.each([
+		['no --enable-watermark', 'flag'],
+		['no key in --watermark-config', 'key'],
+	])('the record says the watermark was not applied, and why, after the relay sent the request without it (%s)', async (_case, missing) => {
+		// What the relay sends on that answer (lib/SharedAi/StreamResponse.php).
+		const { copy, watermark } = await copied({ 'x-watermark': 'none', 'x-fadenstack-watermark-missing': missing }, 'record')
+		expect(copy.marked).toBe(true)
+		expect(watermark).toMatchObject({ layer: 'watermark', method: 'endpoint-sglang', applied: false, reason: 'no-watermark-remote-model' })
+	})
+	it('a policy that requires the watermark still refuses that copy', async () => {
+		const { copy } = await copied({ 'x-watermark': 'none', 'x-fadenstack-watermark-missing': 'flag' }, 'refuse')
+		expect(copy.refused).toBe(true)
+		expect(copy.marked).toBe(false)
+		expect(copy.html).toBeUndefined()
+	})
+	it('an answer SGLang confirms as marked keeps its mark, under the same policy', async () => {
+		const { copy, watermark } = await copied({ 'x-watermark': 'true' }, 'refuse')
+		expect(watermark).toMatchObject({ layer: 'watermark', applied: true })
+		expect(copy.refused).toBeFalsy()
+		expect(copy.marked).toBe(true)
 	})
 })

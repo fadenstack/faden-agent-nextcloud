@@ -35,6 +35,8 @@ final class Settings {
 		'nc_tasks_read', 'nc_contacts_list', 'nc_contacts_find', 'nc_contacts_read', 'nc_mail_read', 'nc_talk_read'];
 	private const DOMAIN = 'fadenstack-shared-ai-key-v1';
 	private const MAX_CHECK_BYTES = 16384;
+	/** The steps SGLang's operator can leave out for its mark (RequestBody::SGLANG_REFUSALS), or none. */
+	private const WATERMARK_STEPS = [null, 'flag', 'key'];
 
 	public function __construct(
 		private IAppConfig $config,
@@ -127,7 +129,8 @@ final class Settings {
 	public function adminView(): array {
 		return ['mode' => $this->mode(), 'url' => $this->get(self::URL_KEY), 'model' => $this->model(), 'kind' => $this->kind(),
 			'parallel' => $this->parallel(), 'local' => $this->localAllowed(), 'plainHttp' => $this->plainHttpAllowed(),
-			'keySaved' => $this->keySaved(), 'check' => $this->check(), 'kinds' => self::KINDS, 'maxParallel' => self::MAX_PARALLEL];
+			'keySaved' => $this->keySaved(), 'check' => $this->check(), 'watermarkMissing' => $this->watermarkMissing(), 'kinds' => self::KINDS,
+			'maxParallel' => self::MAX_PARALLEL];
 	}
 
 	/** What the panel needs in shared mode: where the text goes (for the person to read) and how to talk to the relay. */
@@ -220,16 +223,19 @@ final class Settings {
 	/**
 	 * Keeps the administrator's last check result for the panel (pictures, tool calls, context length): the SDK's report,
 	 * without the models list. It holds no secret. A later change of mode, address, model or kind deletes it.
+	 * `watermarkMissing` is what the relay said during the check: the step SGLang's operator left out for its mark (`flag` or
+	 * `key`, StreamResponse::MISSING_HEADER), for the settings page; null when the relay said nothing.
 	 */
-	public function storeCheck(mixed $report): array {
+	public function storeCheck(mixed $report, mixed $watermarkMissing = null): array {
 		if (!$this->shared() || $this->address() === null || $this->model() === '') {
 			throw new Problem('Save own AI with an address and a model first.', 409);
 		}
-		if (!is_array($report) || array_is_list($report)) {
+		if (!is_array($report) || array_is_list($report) || !in_array($watermarkMissing, self::WATERMARK_STEPS, true)) {
 			throw new Problem('The check result is invalid.', 400);
 		}
 		unset($report['models'], $report['baseUrl']);
-		$raw = json_encode(['stamp' => $this->stamp(), 'report' => $report], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
+		$raw = json_encode(['stamp' => $this->stamp(), 'report' => $report, 'watermarkMissing' => $watermarkMissing],
+			JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION);
 		if ($raw === false || strlen($raw) > self::MAX_CHECK_BYTES) {
 			throw new Problem('The check result is too large.', 400);
 		}
@@ -239,6 +245,18 @@ final class Settings {
 
 	/** The stored check result while it still fits the settings; null otherwise. */
 	public function check(): ?array {
+		$stored = $this->stored();
+		return is_array($stored['report'] ?? null) ? $stored['report'] : null;
+	}
+
+	/** The step SGLang's operator left out for its mark, as the last check found it while it still fits the settings. */
+	public function watermarkMissing(): ?string {
+		$missing = $this->stored()['watermarkMissing'] ?? null;
+		return in_array($missing, self::WATERMARK_STEPS, true) ? $missing : null;
+	}
+
+	/** What storeCheck kept, while it still fits the settings; null otherwise. */
+	private function stored(): ?array {
 		$raw = $this->config->getValueString(Application::APP_ID, self::CHECK_KEY, '', true);
 		if ($raw === '' || strlen($raw) > self::MAX_CHECK_BYTES) {
 			return null;
@@ -248,6 +266,6 @@ final class Settings {
 		} catch (\JsonException) {
 			return null;
 		}
-		return is_array($value) && ($value['stamp'] ?? null) === $this->stamp() && is_array($value['report'] ?? null) ? $value['report'] : null;
+		return is_array($value) && ($value['stamp'] ?? null) === $this->stamp() ? $value : null;
 	}
 }

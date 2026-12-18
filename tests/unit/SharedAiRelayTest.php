@@ -128,13 +128,14 @@ final class SharedAiRelayTest extends TestCase {
 		return $logger;
 	}
 
-	private function stream(string $case, bool $sse = true, float $beat = StreamResponse::BEAT): SharedAiOutput {
-		[, $settings, $upstream, $address] = $this->service($case);
+	private function stream(string $case, bool $sse = true, float $beat = StreamResponse::BEAT, array $more = []): SharedAiOutput {
+		[, $settings, $upstream, $address] = $this->service($case, $more);
 		$request = RequestBody::chat(json_encode(['model' => 'browser', 'messages' => [['role' => 'user', 'content' => 'Hi']], 'stream' => $sse]), $settings->model(), $settings->kind());
 		$prepared = $upstream->prepare($address, $address->route('chat/completions'), $request['body'], $sse);
 		$leases = $this->createMock(Leases::class);
 		$leases->expects(self::once())->method('release');
-		$response = new StreamResponse($prepared['curl'], $sse, $leases, new Lease(0, 'lease', time()), $prepared['key'], $this->logger(), $beat);
+		$response = new StreamResponse($prepared['curl'], $sse, $leases, new Lease(0, 'lease', time()), $prepared['key'], $this->logger(), $beat,
+			$request['unmarked']);
 		$output = new SharedAiOutput();
 		foreach (self::headers($response) as $name => $value) {
 			$output->headers[] = $name . ': ' . $value;
@@ -219,6 +220,57 @@ final class SharedAiRelayTest extends TestCase {
 		$output = $this->stream('huge-error');
 		self::assertSame(500, $output->status);
 		self::assertSame(RelayProblem::ERROR, json_decode($output->body, true)['error']['code']);
+	}
+
+	/** @return list<string> the relay's watermark headers on this answer */
+	private static function watermarkHeaders(SharedAiOutput $output): array {
+		return array_values(array_filter($output->headers, static fn (string $h): bool => stripos($h, 'watermark') !== false));
+	}
+
+	public function testSglangIsAskedForItsMarkOnEveryRequestAndTheServicesConfirmationPasses(): void {
+		foreach ([true, false] as $sse) {
+			$output = $this->stream('sglang-marked', $sse, StreamResponse::BEAT, ['kind' => 'sglang']);
+			self::assertNull($output->status);
+			self::assertStringContainsString('asked for the mark', $output->body);
+			self::assertSame(['X-Watermark: true'], self::watermarkHeaders($output));
+		}
+	}
+
+	/** SGLang 0.5.23's two refusals: without --enable-watermark, and with it but without a key in --watermark-config. */
+	public static function sglangRefusals(): array {
+		return ['no --enable-watermark' => ['sglang-flag', 'flag'], 'no key in --watermark-config' => ['sglang-key', 'key']];
+	}
+
+	/** @dataProvider sglangRefusals */
+	public function testAfterSglangRefusesTheMarkTheSameRequestGoesOnceWithoutItAndTheAnswerSaysSo(string $case, string $missing): void {
+		foreach ([true, false] as $sse) {
+			$output = $this->stream($case, $sse, StreamResponse::BEAT, ['kind' => 'sglang']);
+			self::assertNull($output->status, 'The answer passes with 200.');
+			self::assertStringContainsString('sent without the request', $output->body);
+			self::assertStringNotContainsString('--enable-watermark', $output->body);
+			// The service's own claim does not pass: this answer carries no mark, and the settings page learns the step.
+			self::assertSame(['X-Watermark: none', StreamResponse::MISSING_HEADER . ': ' . $missing], self::watermarkHeaders($output));
+		}
+		// The next request asks again: the mark comes back once SGLang's operator turns it on (sglang-marked above).
+		$output = $this->stream('sglang-marked', true, StreamResponse::BEAT, ['kind' => 'sglang']);
+		self::assertStringContainsString('asked for the mark', $output->body);
+	}
+
+	public function testOnlySglangsTwoRefusalsLeadToTheRequestWithoutTheMark(): void {
+		// Another watermark error passes as it is, with nothing sent again.
+		$output = $this->stream('sglang-other', true, StreamResponse::BEAT, ['kind' => 'sglang']);
+		self::assertSame(400, $output->status);
+		self::assertStringContainsString('watermark key must be 1 to 16 hex digits', $output->body);
+		self::assertSame([], self::watermarkHeaders($output));
+		// One request without the mark at most: its own error passes.
+		$output = $this->stream('sglang-again', true, StreamResponse::BEAT, ['kind' => 'sglang']);
+		self::assertSame(400, $output->status);
+		self::assertStringContainsString('the second request was refused too', $output->body);
+		// Only SGLang: vLLM keeps its request for the mark even where the same refusal comes back.
+		$output = $this->stream('sglang-flag', true, StreamResponse::BEAT, ['kind' => 'vllm']);
+		self::assertSame(400, $output->status);
+		self::assertStringContainsString('requires the server to enable --enable-watermark', $output->body);
+		self::assertSame([], self::watermarkHeaders($output));
 	}
 
 	public function testARedirectIsNotFollowed(): void {

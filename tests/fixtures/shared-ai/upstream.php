@@ -80,6 +80,39 @@ switch ($case) {
 		echo json_encode(['key' => $key !== '' ? 'present' : 'absent', 'agent' => $_SERVER['HTTP_USER_AGENT'] ?? '',
 			'body' => json_decode((string)file_get_contents('php://input')), 'route' => $route, 'method' => $_SERVER['REQUEST_METHOD']]);
 		break;
+	case 'sglang-marked':
+	case 'sglang-flag':
+	case 'sglang-key':
+	case 'sglang-again':
+	case 'sglang-other':
+		// SGLang 0.5.23 and the request for its mark: set up (marked), without --enable-watermark (flag), with it but no key
+		// (key), a second refusal after the relay left the request out (again), and another watermark error (other).
+		$body = json_decode((string)file_get_contents('php://input'), true);
+		// vLLM's field counts too, so a test can show that only SGLang gets a request without it.
+		$asked = ($body['watermark']['enabled'] ?? null) === true || ($body['watermarking'] ?? null) === true;
+		$error = static function (string $message): void {
+			http_response_code(400);
+			header('Content-Type: application/json');
+			echo json_encode(['object' => 'error', 'message' => $message, 'type' => 'BadRequestError', 'param' => null, 'code' => 400]);
+		};
+		if ($asked && $case !== 'sglang-marked') {
+			$error(match ($case) {
+				'sglang-key' => 'request watermark enabled=true requires a server default key or request key',
+				'sglang-other' => 'watermark key must be 1 to 16 hex digits',
+				default => 'request watermarking requires the server to enable --enable-watermark',
+			});
+			break;
+		}
+		if ($case === 'sglang-again') {
+			$error('the second request was refused too');
+			break;
+		}
+		header('Content-Type: text/event-stream');
+		// A service that claims a mark on any answer: the relay must not pass that claim on an answer sent without the request.
+		header('X-Watermark: true');
+		$event($chunk($asked ? 'asked for the mark' : 'sent without the request'));
+		echo "data: [DONE]\n\n";
+		break;
 	case 'probe':
 		header('Content-Type: application/json');
 		echo json_encode(match ($route) {

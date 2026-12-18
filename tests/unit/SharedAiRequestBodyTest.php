@@ -77,6 +77,36 @@ final class SharedAiRequestBodyTest extends TestCase {
 		}
 	}
 
+	/**
+	 * Compliance, 18 Dec: SGLang without its mark set up refuses the request for it. The relay then sends the same body once
+	 * without it (StreamResponse); every request asks first.
+	 */
+	public function testSglangsBodyWithoutTheMarkIsTheSameBodyAndOnlyTwoRefusalsCount(): void {
+		$sglang = 0;
+		foreach (self::requests() as $request) {
+			$result = RequestBody::chat(json_encode($request->body, JSON_THROW_ON_ERROR), self::MODEL, $request->dialect);
+			$label = $request->dialect . ' ' . $request->case;
+			if ($request->dialect !== 'sglang') {
+				self::assertNull($result['unmarked'], $label);
+				continue;
+			}
+			$sglang++;
+			$expected = json_decode($result['body'], false, 64, JSON_THROW_ON_ERROR);
+			unset($expected->watermark);
+			self::assertEquals($expected, json_decode((string)$result['unmarked'], false, 64, JSON_THROW_ON_ERROR), $label);
+			self::assertStringNotContainsString('watermark', (string)$result['unmarked'], $label);
+		}
+		self::assertGreaterThan(0, $sglang);
+		$error = static fn (string $message): string => json_encode(['object' => 'error', 'message' => $message, 'type' => 'BadRequestError', 'param' => null, 'code' => 400]);
+		self::assertSame('flag', RequestBody::sglangRefusal(400, $error('request watermarking requires the server to enable --enable-watermark')));
+		self::assertSame('key', RequestBody::sglangRefusal(400, $error('request watermark enabled=true requires a server default key or request key')));
+		self::assertNull(RequestBody::sglangRefusal(422, $error('request watermarking requires the server to enable --enable-watermark')));
+		self::assertNull(RequestBody::sglangRefusal(500, $error('request watermark enabled=true requires a server default key or request key')));
+		foreach (['watermark key must be 1 to 16 hex digits', 'request watermarking is not supported', ''] as $other) {
+			self::assertNull(RequestBody::sglangRefusal(400, $error($other)), $other);
+		}
+	}
+
 	public static function refused(): array {
 		$messages = '"messages":[{"role":"user","content":"Hi"}]';
 		return [

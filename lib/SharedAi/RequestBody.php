@@ -17,6 +17,14 @@ final class RequestBody {
 		'seed', 'stop', 'reasoning_effort', 'response_format', 'tools', 'tool_choice', 'chat_template_kwargs', 'watermark', 'watermarking',
 		'top_k', 'min_p', 'repetition_penalty', 'parallel_tool_calls'];
 	private const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
+	/**
+	 * SGLang's two refusals of a request for its mark, word for word (SGLang 0.5.23), by the step its operator left out: the
+	 * flag `--enable-watermark`, or a key in `--watermark-config`. SGLang cannot mark without either.
+	 */
+	public const SGLANG_REFUSALS = [
+		'flag' => 'request watermarking requires the server to enable --enable-watermark',
+		'key' => 'request watermark enabled=true requires a server default key or request key',
+	];
 
 	/**
 	 * The watermark fields are the relay's own, by the administrator's kind of server: SGLang is asked for its mark
@@ -24,7 +32,11 @@ final class RequestBody {
 	 * (`--watermark-config`). A browser's switch-off never reaches the service, for no kind: nothing in the panel marks a
 	 * call unread (SDK 0.3.2), and the people read every answer (EU AI Act Art. 50(2); ASVS 5.0 V2.2.1, V2.2.2).
 	 *
-	 * @return array{body: string, stream: bool} the body to send, with the saved model
+	 * For SGLang, `unmarked` is the same body without the request: the relay sends it once, only after one of SGLang's
+	 * refusals (`SGLANG_REFUSALS`), and that answer says it carries no mark (StreamResponse). Every request asks again, so
+	 * the mark comes back as soon as SGLang's operator turns it on.
+	 *
+	 * @return array{body: string, stream: bool, unmarked: ?string} the body to send, with the saved model
 	 * @throws RelayProblem
 	 */
 	public static function chat(string $raw, string $model, string $kind): array {
@@ -69,12 +81,30 @@ final class RequestBody {
 		}
 		$body->model = $model;
 		unset($body->watermark, $body->watermarking);
+		$unmarked = null;
 		if ($kind === 'sglang') {
+			$unmarked = self::encode($body);
 			$body->watermark = (object)['enabled' => true];
 		} elseif ($kind === 'vllm') {
 			$body->watermarking = true;
 		}
-		return ['body' => self::encode($body), 'stream' => $stream];
+		return ['body' => self::encode($body), 'stream' => $stream, 'unmarked' => $unmarked];
+	}
+
+	/**
+	 * The step SGLang's operator left out (`flag` or `key`) when an error answer is one of SGLang's refusals of the
+	 * request for its mark; null for every other answer, which passes to the browser as it is.
+	 */
+	public static function sglangRefusal(int $status, string $error): ?string {
+		if ($status !== 400) {
+			return null;
+		}
+		foreach (self::SGLANG_REFUSALS as $missing => $text) {
+			if (str_contains($error, $text)) {
+				return $missing;
+			}
+		}
+		return null;
 	}
 
 	/** Ollama's api/show takes the model only: the browser's body is ignored. */

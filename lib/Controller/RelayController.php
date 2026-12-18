@@ -62,7 +62,8 @@ final class RelayController extends Controller {
 			$request = RequestBody::chat($this->body(), $this->settings->model(), $this->settings->kind());
 			$prepared = $this->upstream->prepare($address, $address->route('chat/completions'), $request['body'], $request['stream']);
 			$lease = $this->leases->claim($uid, $this->settings->parallel());
-			return new StreamResponse($prepared['curl'], $request['stream'], $this->leases, $lease, $prepared['key'], $this->logger);
+			return new StreamResponse($prepared['curl'], $request['stream'], $this->leases, $lease, $prepared['key'], $this->logger,
+				unmarked: $request['unmarked']);
 		});
 	}
 

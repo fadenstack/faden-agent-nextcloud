@@ -20,8 +20,23 @@ export interface SharedAiAdminView {
 	plainHttp: boolean
 	keySaved: boolean
 	check: Partial<EndpointReportData> | null
+	/** What the relay said of SGLang's mark during the last check: the step its operator left out (Settings::watermarkMissing). */
+	watermarkMissing?: WatermarkStep | null
 	kinds: string[]
 	maxParallel: number
+}
+
+/**
+ * The step SGLang's operator left out for its mark: the flag `--enable-watermark`, or a key in `--watermark-config`. The relay
+ * names it on an answer it sent without the request for the mark, after SGLang refused that request (lib/SharedAi).
+ */
+export type WatermarkStep = 'flag' | 'key'
+const MISSING_HEADER = 'X-Fadenstack-Watermark-Missing'
+
+/** The step the relay names on this answer; null on every other answer. */
+export function watermarkMissingOf(response: Response): WatermarkStep | null {
+	const value = response.headers.get(MISSING_HEADER)
+	return value === 'flag' || value === 'key' ? value : null
 }
 
 /** What the panel gets of shared AI (Settings::panelView): the service's origin and host, the model, the kind. Never the key. */

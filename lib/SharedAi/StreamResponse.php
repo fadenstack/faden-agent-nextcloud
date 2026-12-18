@@ -25,12 +25,21 @@ use Psr\Log\LoggerInterface;
  * The answer's type is the relay's own (text/event-stream or application/json), never the service's, so a service cannot
  * serve a page on Nextcloud's origin. Errors 401, 403 and 429 and redirects get the relay's own text. After the relay has
  * sent anything, a later error comes as one SSE event `data: {"error": …}`.
+ *
+ * SGLang without its mark set up refuses the request for it (RequestBody::SGLANG_REFUSALS). The relay then sends the same
+ * request once more without it (`unmarked`), and that answer says so: `X-Watermark: none`, which the SDK records as a mark
+ * not applied, and `X-Fadenstack-Watermark-Missing` with the step left out (`flag` or `key`) for the settings page. A
+ * refusal comes at once, before the first wait line; should a wait line have gone out already, the headers cannot follow,
+ * and the answer claims no mark either.
  */
 final class StreamResponse extends Response implements ICallbackResponse {
 	public const BEAT = 1.0;
 	public const MAX_BYTES = 33554432;
 	public const TIMEOUT = 600;
+	public const MISSING_HEADER = 'X-Fadenstack-Watermark-Missing';
 	private int $status = 0;
+	/** `flag` or `key` while the answer is the one sent without the request for SGLang's mark. */
+	private ?string $missing = null;
 	private string $type = '';
 	private ?string $watermark = null;
 	private ?int $retryAfter = null;
@@ -52,6 +61,7 @@ final class StreamResponse extends Response implements ICallbackResponse {
 		private ?string $key,
 		private LoggerInterface $logger,
 		private float $beat = self::BEAT,
+		private ?string $unmarked = null,
 	) {
 		parent::__construct();
 		$this->addHeader('Content-Type', $sse ? 'text/event-stream' : 'application/json');
@@ -87,8 +97,35 @@ final class StreamResponse extends Response implements ICallbackResponse {
 	}
 
 	private function loop(IOutput $output): void {
+		$errno = $this->transfer($output, $this->curl);
+		if ($errno === null) {
+			return;
+		}
+		$missing = $this->unmarked !== null && $errno === CURLE_OK && !$this->passing && !$this->errorTooLarge
+			? RequestBody::sglangRefusal($this->status, $this->error) : null;
+		if ($missing !== null) {
+			// Once, and only for this answer: the next request asks for the mark again.
+			$this->missing = $missing;
+			$this->status = 0;
+			$this->error = '';
+			$errno = $this->transfer($output, [CURLOPT_POSTFIELDS => $this->unmarked] + $this->curl);
+			if ($errno === null) {
+				return;
+			}
+		}
+		if ($this->status >= 300 && !$this->passing) {
+			$this->complete($output);
+		} elseif ($errno !== CURLE_OK && $this->late === null) {
+			$this->late = Upstream::transport($errno);
+		} elseif ($this->status === 0 && $this->late === null) {
+			$this->late = new RelayProblem(RelayProblem::INVALID_ANSWER, 502, 'The AI service gave no answer.');
+		}
+	}
+
+	/** One request to the service, passed on as it comes; its curl result, or null when the relay stopped it. */
+	private function transfer(IOutput $output, array $curl): ?int {
 		$handle = curl_init();
-		curl_setopt_array($handle, $this->curl + [
+		curl_setopt_array($handle, $curl + [
 			CURLOPT_TIMEOUT => self::TIMEOUT,
 			CURLOPT_HEADERFUNCTION => fn ($curl, string $line): int => $this->header($output, $line),
 			CURLOPT_WRITEFUNCTION => fn ($curl, string $data): int => $this->body($output, $data),
@@ -99,7 +136,7 @@ final class StreamResponse extends Response implements ICallbackResponse {
 			do {
 				$code = curl_multi_exec($multi, $running);
 				if ($this->stop || !$this->wait($output)) {
-					return;
+					return null;
 				}
 				$this->renew();
 				if ($running) {
@@ -107,14 +144,7 @@ final class StreamResponse extends Response implements ICallbackResponse {
 				}
 			} while ($running && $code === CURLM_OK);
 			$info = curl_multi_info_read($multi);
-			$errno = is_array($info) ? (int)$info['result'] : CURLE_OK;
-			if ($this->status >= 300 && !$this->passing) {
-				$this->complete($output);
-			} elseif ($errno !== CURLE_OK && $this->late === null) {
-				$this->late = Upstream::transport($errno);
-			} elseif ($this->status === 0 && $this->late === null) {
-				$this->late = new RelayProblem(RelayProblem::INVALID_ANSWER, 502, 'The AI service gave no answer.');
-			}
+			return is_array($info) ? (int)$info['result'] : CURLE_OK;
 		} finally {
 			curl_multi_remove_handle($multi, $handle);
 			curl_multi_close($multi);
@@ -165,7 +195,11 @@ final class StreamResponse extends Response implements ICallbackResponse {
 		if (!$this->committed) {
 			$json = str_starts_with($this->type, 'application/json') || !$this->sse;
 			$output->setHeader('Content-Type: ' . ($json ? 'application/json' : 'text/event-stream'));
-			if ($this->watermark !== null) {
+			if ($this->missing !== null) {
+				// Sent without the request for the mark: whatever the service says, this answer carries none.
+				$output->setHeader('X-Watermark: none');
+				$output->setHeader(self::MISSING_HEADER . ': ' . $this->missing);
+			} elseif ($this->watermark !== null) {
 				$output->setHeader('X-Watermark: ' . $this->watermark);
 			}
 			if ($this->status !== 200) {

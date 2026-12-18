@@ -14,8 +14,8 @@ import NcPasswordField from '@nextcloud/vue/components/NcPasswordField'
 import NcSelect from '@nextcloud/vue/components/NcSelect'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { errorMessage } from '../integrations/nextcloud/files.ts'
-import { relayBase, relayEndpoint, relayFetch } from '../integrations/nextcloud/relay.ts'
-import type { SharedAiAdminView } from '../integrations/nextcloud/relay.ts'
+import { relayBase, relayEndpoint, relayFetch, watermarkMissingOf } from '../integrations/nextcloud/relay.ts'
+import type { SharedAiAdminView, WatermarkStep } from '../integrations/nextcloud/relay.ts'
 import { isNextcloudOriginRefused, nextcloudOrigin } from '../platform/scope.ts'
 import type { ScopePolicy } from '../platform/scope.ts'
 
@@ -73,6 +73,11 @@ const watermark = computed<EndpointWatermarkStatus>(() => check.value?.watermark
 	?? EndpointCheck.watermarkOf({ baseUrl: relayBase(), dialect: EndpointDialect.named(form.kind) }))
 /** The relay asks these kinds for their watermark with every request (lib/SharedAi/RequestBody.php). */
 const RELAY_ASKS_WATERMARK = ['sglang', 'vllm']
+/**
+ * The SDK's "requests go without it" after a refused request for the mark: through the relay, which asks again on every
+ * request, that is not what happens for these kinds. Where the relay sends an answer without the request, it says so itself.
+ */
+const RELAY_HIDES = (kind: string) => RELAY_ASKS_WATERMARK.includes(kind) ? ['WatermarkRequestRefused'] : []
 
 async function save(extra: Record<string, unknown> = {}) {
 	busy.value = true
@@ -129,8 +134,17 @@ async function runCheck() {
 		if (config.scopePolicy) {
 			nextcloudOrigin(window.location.origin, config.scopePolicy.developmentLoopback)
 		}
-		const report = await new EndpointCheck(relayEndpoint(view.value.model, view.value.kind, config.binding)).run({ probeVision: true })
-		const saved = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai/check'), { report: JSON.parse(report.toJson()) })).data
+		// What the relay says of SGLang's mark on the check's answers (lib/SharedAi/StreamResponse.php).
+		let watermarkMissing: WatermarkStep | null = null
+		const relay = relayFetch(config.binding)
+		const observed: typeof relay = async (input, init) => {
+			const response = await relay(input, init)
+			watermarkMissing = watermarkMissingOf(response) ?? watermarkMissing
+			return response
+		}
+		const report = await new EndpointCheck(relayEndpoint(view.value.model, view.value.kind, config.binding, observed)).run({ probeVision: true })
+		const stored = { report: JSON.parse(report.toJson()), ...(watermarkMissing ? { watermarkMissing } : {}) }
+		const saved = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai/check'), stored)).data
 		view.value = saved
 		emit('saved', saved)
 		outcome.value = report.usable ? { text: sdk.wizardOwnWorks, ok: true } : { text: problems(report.problems)[0] ?? sdk.wizardProblem.Failed, ok: false }
@@ -147,7 +161,10 @@ function originRefused(): string {
 }
 
 function problems(list: unknown): string[] {
-	return Array.isArray(list) ? list.flatMap((name) => typeof name === 'string' && name in sdk.wizardProblem ? [sdk.wizardProblem[name as keyof typeof sdk.wizardProblem]] : []) : []
+	const hidden = RELAY_HIDES(view.value.kind)
+	return Array.isArray(list)
+		? list.flatMap((name) => typeof name === 'string' && name in sdk.wizardProblem && !hidden.includes(name) ? [sdk.wizardProblem[name as keyof typeof sdk.wizardProblem]] : [])
+		: []
 }
 </script>
 

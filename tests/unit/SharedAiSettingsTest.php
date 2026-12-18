@@ -117,6 +117,30 @@ final class SharedAiSettingsTest extends TestCase {
 		}
 	}
 
+	public function testTheCheckKeepsTheStepSglangsOperatorLeftOutUntilTheNextCheckOrChange(): void {
+		$this->shared();
+		self::assertNull($this->settings->adminView()['watermarkMissing']);
+		foreach (['flag', 'key'] as $missing) {
+			$this->settings->storeCheck(['contextLength' => 1], $missing);
+			self::assertSame($missing, $this->settings->adminView()['watermarkMissing']);
+			self::assertSame(['contextLength' => 1], $this->settings->check());
+		}
+		// The next check without the relay's word, after the operator turned the mark on.
+		$this->settings->storeCheck(['contextLength' => 1]);
+		self::assertNull($this->settings->watermarkMissing());
+		$this->settings->storeCheck(['contextLength' => 1], 'key');
+		$this->settings->save(['model' => 'qwen3:8b']);
+		self::assertNull($this->settings->watermarkMissing());
+		foreach (['both', true, ['flag']] as $invalid) {
+			try {
+				$this->settings->storeCheck(['contextLength' => 1], $invalid);
+				self::fail('Stored an invalid step: ' . json_encode($invalid));
+			} catch (Problem $problem) {
+				self::assertSame(400, $problem->status);
+			}
+		}
+	}
+
 	public function testTheCheckResultIsBoundedAndOnlyForACompleteSharedSetup(): void {
 		try {
 			$this->settings->storeCheck(['contextLength' => 1]);

@@ -93,11 +93,14 @@ class ConfigController extends Controller {
 		return $r;
 	}
 
-	/** Keeps the result of the settings page's check for the panel. Administrators only, as above. */
+	/**
+	 * Keeps the result of the settings page's check for the panel, and what the relay said of SGLang's mark during it.
+	 * Administrators only, as above.
+	 */
 	#[SharedAiRoute]
-	public function saveSharedAiCheck(mixed $report = null): DataResponse {
+	public function saveSharedAiCheck(mixed $report = null, mixed $watermarkMissing = null): DataResponse {
 		try {
-			$this->sharedAi()->storeCheck($report);
+			$this->sharedAi()->storeCheck($report, $watermarkMissing);
 			$r = new DataResponse($this->sharedAiView());
 		} catch (Problem $e) {
 			$r = new DataResponse(['message' => $e->getMessage()], $e->status);
