@@ -299,7 +299,7 @@ function openSourceCode() {
 				<div v-else class="fdn-menu-note">
 					{{ host.config.serverUrl }}<br>{{ host.config.agent }} · {{ t('fadenstack_agent', 'Connected') }}
 				</div>
-				<button v-if="host.files.nativeProviders?.engineConnections"
+				<button v-if="!shared && host.files.nativeProviders?.engineConnections"
 					type="button"
 					role="menuitem"
 					class="fdn-menu-item"
@@ -415,7 +415,7 @@ function openSourceCode() {
 			:api="host.files.sendForMe"
 			:initial="host.config.sendForMe"
 			@close="sendForMeOpen = false; chat.requestComposerFocus()" />
-		<EngineConnections v-if="engineConnectionsOpen && host.files.nativeProviders"
+		<EngineConnections v-if="!shared && engineConnectionsOpen && host.files.nativeProviders"
 			:api="host.files.nativeProviders"
 			@close="engineConnectionsOpen = false; chat.requestComposerFocus()" />
 		<AssistantDetails v-if="detailsOpen"

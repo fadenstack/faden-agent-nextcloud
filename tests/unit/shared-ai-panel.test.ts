@@ -209,8 +209,8 @@ describe('shared AI: marks on copied answers (review R1, Compliance conditions 2
 })
 
 describe('shared AI: the chat shows where the text goes', () => {
-	it('names the AI service and model, has no sign-out, and shows the copy note until it is closed', async () => {
-		const { host } = fixture([])
+	it('names the AI service and model, has no sign-out or workflow connections, and shows the copy note until it is closed', async () => {
+		const { host } = fixture([], identity, { nativeProviders: { engineConnections: vi.fn(async () => []) } as unknown as FileApi['nativeProviders'] })
 		await host.connectShared()
 		const root = document.createElement('div')
 		document.body.append(root)
@@ -227,6 +227,8 @@ describe('shared AI: the chat shows where the text goes', () => {
 			expect(root.textContent).toContain('ai.lan')
 			expect(root.textContent).toContain('qwen3:4b')
 			expect(root.textContent).not.toContain('Sign out')
+			// Workflow connections are a server-mode feature: the server refuses their routes in shared mode, so no entry leads there.
+			expect(root.textContent).not.toContain('Workflow connections')
 			host.chat.setSettingsOpen(false)
 			expect(root.querySelector('.fadenstack-copy-note')).toBeNull()
 			host.copyNotes.unmarked++
