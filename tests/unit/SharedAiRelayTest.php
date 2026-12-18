@@ -130,7 +130,7 @@ final class SharedAiRelayTest extends TestCase {
 
 	private function stream(string $case, bool $sse = true, float $beat = StreamResponse::BEAT): SharedAiOutput {
 		[, $settings, $upstream, $address] = $this->service($case);
-		$request = RequestBody::chat(json_encode(['model' => 'browser', 'messages' => [['role' => 'user', 'content' => 'Hi']], 'stream' => $sse]), $settings->model());
+		$request = RequestBody::chat(json_encode(['model' => 'browser', 'messages' => [['role' => 'user', 'content' => 'Hi']], 'stream' => $sse]), $settings->model(), $settings->kind());
 		$prepared = $upstream->prepare($address, $address->route('chat/completions'), $request['body'], $sse);
 		$leases = $this->createMock(Leases::class);
 		$leases->expects(self::once())->method('release');

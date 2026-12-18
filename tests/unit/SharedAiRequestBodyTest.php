@@ -6,12 +6,14 @@ namespace OCA\FadenstackAgent\Tests\Unit;
 
 use OCA\FadenstackAgent\SharedAi\RelayProblem;
 use OCA\FadenstackAgent\SharedAi\RequestBody;
+use OCA\FadenstackAgent\SharedAi\Settings;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The relay's check of a chat body. Every request the SDK builds, in every dialect (tests/fixtures/shared-ai/requests.json,
- * kept current by tests/unit/shared-ai.test.ts), passes unchanged apart from the model; anything else is refused.
+ * kept current by tests/unit/shared-ai.test.ts), passes unchanged apart from the model and the watermark fields, which
+ * the relay sets by the kind of server; anything else is refused.
  */
 final class SharedAiRequestBodyTest extends TestCase {
 	private const MODEL = 'qwen3:4b';
@@ -27,9 +29,16 @@ final class SharedAiRequestBodyTest extends TestCase {
 		$dialects = [];
 		foreach ($requests as $request) {
 			$raw = json_encode($request->body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
-			$result = RequestBody::chat($raw, self::MODEL);
+			$result = RequestBody::chat($raw, self::MODEL, $request->dialect);
 			$expected = clone $request->body;
 			$expected->model = self::MODEL;
+			// The watermark fields are the relay's own (see the next test).
+			unset($expected->watermark, $expected->watermarking);
+			if ($request->dialect === 'sglang') {
+				$expected->watermark = (object)['enabled' => true];
+			} elseif ($request->dialect === 'vllm') {
+				$expected->watermarking = true;
+			}
 			self::assertEquals($expected, json_decode($result['body'], false, 64, JSON_THROW_ON_ERROR), $request->dialect . ' ' . $request->case);
 			self::assertSame($request->stream, $result['stream']);
 			$dialects[$request->dialect] = true;
@@ -37,19 +46,34 @@ final class SharedAiRequestBodyTest extends TestCase {
 		self::assertCount(12, $dialects);
 	}
 
-	public function testTheWatermarkRequestAndAnEmptySchemaPassAsTheSdkWroteThem(): void {
+	/**
+	 * Compliance condition 3: the relay asks SGLang and vLLM for their mark on every request, and a browser cannot switch it
+	 * off, also not with a hand-made request (the SDK's own `unread` switch-off included: nothing in the panel sends it).
+	 */
+	public function testTheWatermarkRequestIsTheRelaysByKindAndNoSwitchOffPasses(): void {
 		foreach (self::requests() as $request) {
-			$body = RequestBody::chat(json_encode($request->body, JSON_THROW_ON_ERROR), self::MODEL)['body'];
-			if ($request->dialect === 'sglang' && $request->case === 'plain') {
-				self::assertStringContainsString('"watermark":{"enabled":true}', $body);
-			}
-			if ($request->dialect === 'vllm' && $request->case === 'unread') {
-				self::assertStringContainsString('"watermarking":false', $body);
+			$body = RequestBody::chat(json_encode($request->body, JSON_THROW_ON_ERROR), self::MODEL, $request->dialect)['body'];
+			$sent = json_decode($body, false, 64, JSON_THROW_ON_ERROR);
+			$label = $request->dialect . ' ' . $request->case;
+			if ($request->dialect === 'sglang') {
+				self::assertEquals((object)['enabled' => true], $sent->watermark, $label);
+				self::assertObjectNotHasProperty('watermarking', $sent, $label);
+			} elseif ($request->dialect === 'vllm') {
+				self::assertTrue($sent->watermarking, $label);
+				self::assertObjectNotHasProperty('watermark', $sent, $label);
+			} else {
+				self::assertObjectNotHasProperty('watermark', $sent, $label);
+				self::assertObjectNotHasProperty('watermarking', $sent, $label);
 			}
 			if ($request->case === 'schema') {
 				// An empty JSON schema stays an object; PHP's arrays would turn it into [].
 				self::assertStringContainsString('"schema":{}', $body);
 			}
+		}
+		$messages = '"messages":[{"role":"user","content":"Hi"}]';
+		foreach (Settings::KINDS as $kind) {
+			$body = RequestBody::chat('{' . $messages . ',"watermarking":false,"watermark":{"enabled":false}}', self::MODEL, $kind)['body'];
+			self::assertStringNotContainsString('false', $body, $kind);
 		}
 	}
 
@@ -82,7 +106,7 @@ final class SharedAiRequestBodyTest extends TestCase {
 	#[DataProvider('refused')]
 	public function testAnythingElseIsRefusedWithAStableCode(string $raw, string $code): void {
 		try {
-			RequestBody::chat($raw, self::MODEL);
+			RequestBody::chat($raw, self::MODEL, 'vllm');
 			self::fail('The request passed.');
 		} catch (RelayProblem $problem) {
 			self::assertSame($code, $problem->reason);
@@ -91,7 +115,7 @@ final class SharedAiRequestBodyTest extends TestCase {
 	}
 
 	public function testTheBrowsersModelNeverReachesTheService(): void {
-		$body = RequestBody::chat('{"model":"gpt-5-expensive","messages":[{"role":"user","content":"Hi"}]}', self::MODEL)['body'];
+		$body = RequestBody::chat('{"model":"gpt-5-expensive","messages":[{"role":"user","content":"Hi"}]}', self::MODEL, 'ollama')['body'];
 		self::assertStringNotContainsString('gpt-5-expensive', $body);
 		self::assertSame('{"model":"qwen3:4b"}', RequestBody::show(self::MODEL));
 	}

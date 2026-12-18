@@ -69,6 +69,8 @@ const check = computed<Partial<EndpointReportData> | null>(() => view.value.kind
 /** The watermark status: the last check's, else the SDK's table for this kind of server. */
 const watermark = computed<EndpointWatermarkStatus>(() => check.value?.watermark
 	?? EndpointCheck.watermarkOf({ baseUrl: relayBase(), dialect: EndpointDialect.named(form.kind) }))
+/** The relay asks these kinds for their watermark with every request (lib/SharedAi/RequestBody.php). */
+const RELAY_ASKS_WATERMARK = ['sglang', 'vllm']
 
 async function save(extra: Record<string, unknown> = {}) {
 	busy.value = true
@@ -198,7 +200,7 @@ function problems(list: unknown): string[] {
 			:text="t('fadenstack_agent', 'Plain http sends the key and every question unencrypted. Use it only in a network you trust.')" />
 		<NcNoteCard :type="watermark.status === 'Never' || watermark.status === 'Unknown' ? 'warning' : 'info'">
 			<p>{{ sdk.wizardWatermark[watermark.status] }}</p>
-			<p v-if="watermark.requested">
+			<p v-if="RELAY_ASKS_WATERMARK.includes(form.kind)">
 				{{ t('fadenstack_agent', 'The agent asks the server for its watermark.') }}
 			</p>
 			<p v-if="watermark.confirmed === true">

@@ -19,10 +19,15 @@ final class RequestBody {
 	private const EFFORTS = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh'];
 
 	/**
+	 * The watermark fields are the relay's own, by the administrator's kind of server: SGLang is asked for its mark
+	 * (`watermark: {"enabled": true}`), vLLM gets `watermarking: true`, which keeps the mark its operator turned on
+	 * (`--watermark-config`). A browser's switch-off never reaches the service, for no kind: nothing in the panel marks a
+	 * call unread (SDK 0.3.2), and the people read every answer (EU AI Act Art. 50(2); ASVS 5.0 V2.2.1, V2.2.2).
+	 *
 	 * @return array{body: string, stream: bool} the body to send, with the saved model
 	 * @throws RelayProblem
 	 */
-	public static function chat(string $raw, string $model): array {
+	public static function chat(string $raw, string $model, string $kind): array {
 		$body = self::decode($raw);
 		foreach (array_keys(get_object_vars($body)) as $field) {
 			if (!in_array($field, self::FIELDS, true)) {
@@ -63,6 +68,12 @@ final class RequestBody {
 			}
 		}
 		$body->model = $model;
+		unset($body->watermark, $body->watermarking);
+		if ($kind === 'sglang') {
+			$body->watermark = (object)['enabled' => true];
+		} elseif ($kind === 'vllm') {
+			$body->watermarking = true;
+		}
 		return ['body' => self::encode($body), 'stream' => $stream];
 	}
 
