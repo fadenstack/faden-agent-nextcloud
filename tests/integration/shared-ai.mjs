@@ -269,8 +269,24 @@ const refused = await alice.request(`${app}/ai/v1/chat/completions`, { method: '
 const refusedBody = await json(refused)
 assert.equal(refused.status, 401)
 assert.equal(refusedBody.error?.code, 'shared_ai_key_refused')
-await saveShared(admin, {})
 checks++
+
+// 9b. The watermark request follows the kind of server, and a switch-off from the browser does not reach the service.
+const watermarks = {}
+for (const kind of ['sglang', 'vllm', 'ollama']) {
+	await saveShared(admin, { url: upstream.replace('/s/scripted/', '/s/echo/'), kind })
+	const echoed = await alice.request(`${app}/ai/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Fadenstack-Session': alice.binding },
+		body: JSON.stringify({ model: 'x', messages: [{ role: 'user', content: 'fast' }], watermark: { enabled: false }, watermarking: false }) })
+	assert.equal(echoed.status, 200)
+	const sent = (await json(echoed)).body
+	assert.equal(sent.model, 'qwen3:4b')
+	assert.deepEqual(sent.watermark, kind === 'sglang' ? { enabled: true } : undefined)
+	assert.equal(sent.watermarking, kind === 'vllm' ? true : undefined)
+	watermarks[kind] = { watermark: sent.watermark ?? null, watermarking: sent.watermarking ?? null }
+	checks++
+}
+results.watermarkRequest = watermarks
+await saveShared(admin, {})
 
 // 10. A long silence: the answer still arrives, also behind nginx (which ends silent requests after 60 s).
 const silentStart = Date.now()
