@@ -37,18 +37,19 @@ class ShellListener implements IEventListener {
 	}
 
 	/**
-	 * What the panel adds to the page's policy, or null. With a Fadenstack server the panel connects to the server's
-	 * origin. With shared AI it talks only to this Nextcloud's relay. A server address saved before then stays out of
-	 * connect-src. worker-src 'self' is for the panel's own PDF worker (pdf.ts) and is added as before.
+	 * What the panel adds to the page's policy, or null while the integration is off. With a Fadenstack server the panel
+	 * connects to the server's origin. With shared AI it talks only to this Nextcloud's relay. A server address saved
+	 * before then stays out of connect-src. worker-src 'self' is for the panel's own PDF worker (pdf.ts) in both modes.
+	 * Nextcloud's page sets no worker-src of its own, so without it the browser blocked the worker with shared AI.
 	 *
 	 * @param array{enabled: bool, serverUrl: string, development: bool} $config
 	 */
 	public static function policy(array $config, bool $shared): ?ContentSecurityPolicy {
-		if (!$config['enabled'] || !$config['serverUrl']) {
+		if (!$config['enabled']) {
 			return null;
 		}
 		$policy = new ContentSecurityPolicy();
-		if (!$shared) {
+		if (!$shared && $config['serverUrl']) {
 			$policy->addAllowedConnectDomain(Configuration::origin($config['serverUrl'], $config['development']));
 		}
 		$policy->addAllowedWorkerSrcDomain("'self'");
