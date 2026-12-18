@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { getDocument } from 'pdfjs-dist'
 import { extractPdfWith, type OwnPdfWorker } from '../../src/integrations/nextcloud/pdf-core.ts'
+import type * as PdfEntry from '../../src/integrations/nextcloud/pdf.ts'
 
 // A stand-in for PDF.js and its worker, and a stand-in clock. No real PDF and no real worker runs here.
 const ports = vi.hoisted(() => ({ workers: [] as StandInWorker[], documents: [] as { worker: unknown }[], answer: undefined as undefined | (() => Promise<unknown>) }))
@@ -159,6 +160,14 @@ describe('reading a PDF: its own worker, ended at Stop and at the limit', () => 
 })
 
 describe('the browser\'s entry', () => {
+	// The first import transforms pdf.ts and its imports, which takes seconds on a busy machine. It happens once, with its
+	// own time, so each test's 5 s is for the test itself: a test cut off while importing went on and reset `ports` under
+	// the next one. The module keeps no state between calls.
+	let extractPdf: typeof PdfEntry.extractPdf
+	beforeAll(async () => {
+		({ extractPdf } = await import('../../src/integrations/nextcloud/pdf.ts'))
+	}, 30_000)
+
 	function stubWorker() {
 		ports.workers.length = 0
 		ports.documents.length = 0
@@ -174,7 +183,6 @@ describe('the browser\'s entry', () => {
 	it('gives PDF.js the app\'s own worker and terminates it at Stop', async () => {
 		stubWorker()
 		ports.answer = never
-		const { extractPdf } = await import('../../src/integrations/nextcloud/pdf.ts')
 		const stop = new AbortController()
 		const call = watch(extractPdf(bytes(), stop.signal))
 		await tick()
@@ -191,7 +199,6 @@ describe('the browser\'s entry', () => {
 	it.each(['error', 'messageerror'])('ends with a clear message when the worker reports "%s"', async type => {
 		stubWorker()
 		ports.answer = never
-		const { extractPdf } = await import('../../src/integrations/nextcloud/pdf.ts')
 		const call = watch(extractPdf(bytes(), new AbortController().signal))
 		await tick()
 		ports.workers[0]!.emit(type)
@@ -202,7 +209,6 @@ describe('the browser\'s entry', () => {
 
 	it('ends with the same message when the browser refuses the worker', async () => {
 		vi.stubGlobal('Worker', class { constructor() { throw new DOMException('refused', 'SecurityError') } })
-		const { extractPdf } = await import('../../src/integrations/nextcloud/pdf.ts')
 		await expect(extractPdf(bytes(), new AbortController().signal)).rejects.toThrow('the browser\'s PDF worker failed')
 	})
 })
