@@ -421,6 +421,8 @@
     "Inherited": "Hérité",
     "Expires": "Expire",
     "Your organisation turned this agent off.": "Votre organisation a éteint cet agent.",
+    "The agent does not work on this Nextcloud address because it does not use HTTPS. Ask your administrator to set up HTTPS for Nextcloud.": "L’agent ne fonctionne pas à cette adresse Nextcloud, car elle n’utilise pas HTTPS. Demandez à votre administrateur de configurer HTTPS pour Nextcloud.",
+    "The agent's panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. For a test on this computer, the experimental development mode also allows http on a localhost address: {command}": "Le panneau de l’agent a besoin de Nextcloud à une adresse HTTPS. Il refuse toutes les questions à cette adresse, la connexion n’a donc pas été vérifiée. Pour un test sur cet ordinateur, le mode développement expérimental autorise aussi http à une adresse localhost : {command}",
     "Ask Fadenstack": "Demander à Fadenstack",
     "The native view did not finish loading. Nothing was changed. Try again.": "La vue de l’application n’a pas fini de se charger. Rien n’a été modifié. Réessayez.",
     "Calendar": "Agenda",

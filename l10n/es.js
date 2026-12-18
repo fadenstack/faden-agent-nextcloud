@@ -420,6 +420,8 @@ OC.L10N.register("fadenstack_agent", {
   "Inherited": "Heredado",
   "Expires": "Caduca",
   "Your organisation turned this agent off.": "Su organización apagó este agente.",
+  "The agent does not work on this Nextcloud address because it does not use HTTPS. Ask your administrator to set up HTTPS for Nextcloud.": "El agente no funciona en esta dirección de Nextcloud porque no usa HTTPS. Pida a su administrador que configure HTTPS para Nextcloud.",
+  "The agent's panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. For a test on this computer, the experimental development mode also allows http on a localhost address: {command}": "El panel del agente necesita Nextcloud en una dirección HTTPS. En esta dirección rechaza todas las preguntas, así que no se comprobó la conexión. Para una prueba en este ordenador, el modo de desarrollo experimental también permite http en una dirección localhost: {command}",
   "Ask Fadenstack": "Preguntar a Fadenstack",
   "The native view did not finish loading. Nothing was changed. Try again.": "La vista de la aplicación no terminó de cargarse. No se cambió nada. Inténtelo de nuevo.",
   "Calendar": "Calendario",

@@ -16,6 +16,8 @@ import NcTextField from '@nextcloud/vue/components/NcTextField'
 import { errorMessage } from '../integrations/nextcloud/files.ts'
 import { relayBase, relayEndpoint, relayFetch } from '../integrations/nextcloud/relay.ts'
 import type { SharedAiAdminView } from '../integrations/nextcloud/relay.ts'
+import { isNextcloudOriginRefused, nextcloudOrigin } from '../platform/scope.ts'
+import type { ScopePolicy } from '../platform/scope.ts'
 
 const props = defineProps<{ initial: SharedAiAdminView }>()
 const emit = defineEmits<{ saved: [view: SharedAiAdminView] }>()
@@ -90,15 +92,18 @@ async function save(extra: Record<string, unknown> = {}) {
 	}
 }
 
-/** The panel's session binding, which every relay request carries (as the panel's own requests do). */
-async function binding(): Promise<string> {
-	return (await axios.get<{ binding: string }>(generateUrl('/apps/fadenstack_agent/config'))).data.binding
+/**
+ * What the panel loads (FileService::identity): its session binding, which every relay request carries, and its scope
+ * policy, with which the panel judges the address Nextcloud is opened on.
+ */
+async function panelConfig(): Promise<{ binding: string, scopePolicy: ScopePolicy | null }> {
+	return (await axios.get<{ binding: string, scopePolicy: ScopePolicy | null }>(generateUrl('/apps/fadenstack_agent/config'))).data
 }
 
 async function loadModels() {
 	busy.value = true
 	try {
-		const response = await relayFetch(await binding())(`${relayBase()}/models`, { headers: { Accept: 'application/json' } })
+		const response = await relayFetch((await panelConfig()).binding)(`${relayBase()}/models`, { headers: { Accept: 'application/json' } })
 		const body = await response.json() as { data?: { id?: unknown }[], error?: { message?: string } }
 		if (!response.ok) {
 			throw new Error(body.error?.message ?? String(response.status))
@@ -117,16 +122,28 @@ async function runCheck() {
 	checking.value = true
 	outcome.value = { text: sdk.wizardOwnChecking, ok: true }
 	try {
-		const report = await new EndpointCheck(relayEndpoint(view.value.model, view.value.kind, await binding())).run({ probeVision: true })
+		const config = await panelConfig()
+		// First the panel's own rule for this address, under the same condition (src/agent/createAgent.ts, #prepare). Where
+		// the panel would refuse, the check stops and the stored result stays: the address belongs to this browser, the
+		// result to the service, and people who open Nextcloud on HTTPS still get it.
+		if (config.scopePolicy) {
+			nextcloudOrigin(window.location.origin, config.scopePolicy.developmentLoopback)
+		}
+		const report = await new EndpointCheck(relayEndpoint(view.value.model, view.value.kind, config.binding)).run({ probeVision: true })
 		const saved = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai/check'), { report: JSON.parse(report.toJson()) })).data
 		view.value = saved
 		emit('saved', saved)
 		outcome.value = report.usable ? { text: sdk.wizardOwnWorks, ok: true } : { text: problems(report.problems)[0] ?? sdk.wizardProblem.Failed, ok: false }
 	} catch (error) {
-		outcome.value = { text: errorMessage(error), ok: false }
+		outcome.value = { text: isNextcloudOriginRefused(error) ? originRefused() : errorMessage(error), ok: false }
 	} finally {
 		checking.value = false
 	}
+}
+
+/** Why the panel refuses on this address, and the two ways out; the command is the one the Help names. */
+function originRefused(): string {
+	return t('fadenstack_agent', 'The agent\'s panel needs Nextcloud on an HTTPS address. It refuses every question on this address, so the connection was not checked. For a test on this computer, the experimental development mode also allows http on a localhost address: {command}', { command: 'occ config:app:set fadenstack_agent development --value=1' })
 }
 
 function problems(list: unknown): string[] {

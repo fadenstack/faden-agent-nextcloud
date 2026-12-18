@@ -97,7 +97,7 @@ import {
 import type { DeckCard, FileApi, FileContext, FolderCreateProposal, HistoryAvailability, HistoryDirection, HistoryItem, HistoryPreview, Identity, Proposal, TableReadResult, TableSnapshot, ToolViewResults, WriteArguments } from '../integrations/nextcloud/types.ts'
 import { fileResource, NextcloudSearchService, resourceId } from '../integrations/nextcloud/search.ts'
 import type { MutationBinding, WorkspaceCoordinator } from '../workspace/coordinator.ts'
-import { fileReference, TurnScope } from '../platform/scope.ts'
+import { fileReference, isNextcloudOriginRefused, TurnScope } from '../platform/scope.ts'
 import type { ScopeIdentity } from '../platform/scope.ts'
 import { fileCapability } from '../platform/catalog.ts'
 import type { ToolRisk } from '../platform/catalog.ts'
@@ -3843,6 +3843,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	async #refused(error: unknown, signal: AbortSignal): Promise<never> {
 		if (isAgentDisabled(error) && await this.agent.checkAgain(signal).catch(() => false)) {
 			this.chat.stop()
+		}
+		// The scope refuses the address Nextcloud is opened on: what is missing and who can set it up.
+		if (isNextcloudOriginRefused(error)) {
+			throw new Error(t('fadenstack_agent', 'The agent does not work on this Nextcloud address because it does not use HTTPS. Ask your administrator to set up HTTPS for Nextcloud.'))
 		}
 		throw error
 	}

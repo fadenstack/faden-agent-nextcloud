@@ -105,6 +105,27 @@ function origin(value: string, development = false, browser = false, relayed = f
 	} catch { throw new ScopeViolation('invalid_origin', 'A configured HTTPS origin is required.') }
 }
 
+/** The code of a refused Nextcloud address: the panel tells the person what is missing (src/agent/createAgent.ts). */
+export const NEXTCLOUD_ORIGIN_REFUSED = 'nextcloud_origin'
+
+/**
+ * The address Nextcloud is opened on, as the panel accepts it: HTTPS, or with the development switch plain http on this
+ * computer (localhost, 127.0.0.1, [::1] or a .localhost name). The panel's scope and the administrator's connection check
+ * both use it, so the two cannot disagree (ASVS 5.0 V12.2.1).
+ */
+export function nextcloudOrigin(value: string, developmentLoopback = false): string {
+	try {
+		return origin(value, developmentLoopback, true)
+	} catch {
+		throw new ScopeViolation(NEXTCLOUD_ORIGIN_REFUSED, 'A configured HTTPS origin is required.')
+	}
+}
+
+/** Whether an error is nextcloudOrigin's refusal. */
+export function isNextcloudOriginRefused(error: unknown): boolean {
+	return error instanceof ScopeViolation && error.code === NEXTCLOUD_ORIGIN_REFUSED
+}
+
 function validateScope(value: FileSourceScope): FileSourceScope {
 	if (value.kind === 'user-files') {
 		return Object.freeze({ kind: 'user-files' })
@@ -145,7 +166,7 @@ export class TurnScope {
 		readonly resolve: ResourceResolver,
 		now = Date.now,
 	) {
-		origin(identity.nextcloudOrigin, policy.developmentLoopback, true)
+		nextcloudOrigin(identity.nextcloudOrigin, policy.developmentLoopback)
 		const relayed = policy.aiMode === 'shared'
 		origin(identity.fadenstackOrigin, policy.developmentLoopback, false, relayed)
 		if (![identity.nextcloudUser, identity.nextcloudBinding, identity.fadenstackPrincipal.id, identity.agent, identity.schemaVersion, identity.contractVersion, identity.policyVersion].every((value) => typeof value === 'string' && value.length > 0 && encoder.encode(value).length <= 1024)

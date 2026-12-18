@@ -126,6 +126,25 @@ describe('shared AI: the panel', () => {
 			expect(sent.filter((request) => request.url.endsWith('/chat/completions'))).toHaveLength(2)
 		} finally { host.stop(); await host.dispose() }
 	})
+	it('says what is missing, and who can set it up, where the scope refuses the Nextcloud address', async () => {
+		// The jsdom page is plain http on localhost: without the development switch, the panel's scope refuses it.
+		expect(location.origin).toBe('http://localhost:3000')
+		const policy: ScopePolicy = { version: 'shared-1', gatewayOrigin: sharedAi.origin, aiMode: 'shared', sources: [{ kind: 'user-files' }], destinations: [], tools: ['nc_get_selected_file', 'nc_read_file'], sourceClasses: ['standard'], downstreamPolicy: 'unverified', destinationAudiences: [], movements: [], developmentLoopback: false }
+		const scopeResource = vi.fn(async (reference: string) => ({ resourceId: reference, revision: 'revision-1', sourceClass: 'standard' as const, audience: 'private' as const, scope: policy.sources[0]! }))
+		const { host, sent } = fixture([OpenAiFake.text('3 %.')], { ...identity, scopePolicy: policy }, { scopeResource })
+		try {
+			await host.connectShared()
+			host.offerSelection(await host.selection.select(2))
+			// The programmatic send keeps the scope's own refusal; the person reads the chat's text.
+			await expect(host.send('What does the report say?')).rejects.toMatchObject({ code: 'nextcloud_origin' })
+			expect(host.chat.error).toBe('The agent does not work on this Nextcloud address because it does not use HTTPS. Ask your administrator to set up HTTPS for Nextcloud.')
+			expect(scopeResource).not.toHaveBeenCalled()
+			expect(sent.filter((request) => request.url.endsWith('/chat/completions'))).toHaveLength(0)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
 	it('refuses a request anywhere but the relay\'s own routes', async () => {
 		const reached = vi.fn(async () => new Response('{}'))
 		const relay = relayFetch('binding-1', reached)
