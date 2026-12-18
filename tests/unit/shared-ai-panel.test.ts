@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, markRaw, nextTick } from 'vue'
+import { register, unregister } from '@nextcloud/l10n'
 import AgentChat from '../../src/components/AgentChat.vue'
 import { OpenAiFake } from '@fadenstack/testing'
 import { DeviceSigner } from '@fadenstack/provenance'
@@ -8,7 +10,7 @@ import { DEFAULT_PROVENANCE_POLICY } from '@fadenstack/client'
 import type { FetchLike, PlacementReport } from '@fadenstack/client'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { SharedAiMarks, sharedAiDefinition, sharedAiOf } from '../../src/agent/sharedAi.ts'
-import { relayBase, relayFetch } from '../../src/integrations/nextcloud/relay.ts'
+import { relayBase, relayBusyOf, relayFetch } from '../../src/integrations/nextcloud/relay.ts'
 import contract from '../../contracts/nextcloud-agent.json'
 import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
@@ -464,5 +466,82 @@ describe('shared AI: an answer SGLang sent without its mark (Compliance, 18 Dec)
 		expect(watermark).toMatchObject({ layer: 'watermark', applied: true })
 		expect(copy.refused).toBeFalsy()
 		expect(copy.marked).toBe(true)
+	})
+})
+
+describe('shared AI: the busy notice in the panel\'s words (18 Dec)', () => {
+	const SENTENCE = {
+		shared_ai_busy: 'Your question was not sent, because as many answers are already running as your administrator allows at one time.',
+		shared_ai_busy_self: 'One of your answers is still running in another tab or window, or on another device, so wait for it or stop it there.',
+	}
+	const vllm: Identity = { ...identity, sharedAi: { ...sharedAi, kind: 'vllm' } }
+	/** A panel whose relay answers every chat with Nextcloud's 429 and this code (lib/SharedAi/Leases.php, RelayProblem.php). */
+	function busy(code: string) {
+		const { files } = fixture([], vllm)
+		const ai = new OpenAiFake()
+		const fetchImpl: FetchLike = async (input, init) => String(input).endsWith('/chat/completions')
+			? new Response(JSON.stringify({ error: { message: 'The relay\'s own English words.', type: 'fadenstack_relay', code } }), { status: 429, headers: { 'Content-Type': 'application/json', 'Retry-After': '5' } })
+			: ai.fetch(input, init)
+		return new NextcloudAgent(vllm, files, fetchImpl)
+	}
+	/** The notice the panel shows after one question, and after `then` (a reload of the chat, say). */
+	async function notice(code: string, then?: (host: NextcloudAgent) => Promise<void>): Promise<HTMLElement> {
+		const host = busy(code)
+		await host.connectShared()
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(AgentChat, { host: markRaw(host) })
+		app.mount(root)
+		try {
+			await host.send('What does the report say?')
+			await then?.(host)
+			await nextTick()
+			const shown = root.querySelector<HTMLElement>('.fdn-notice')!
+			expect(shown).not.toBeNull()
+			return shown.cloneNode(true) as HTMLElement
+		} finally {
+			app.unmount()
+			root.remove()
+			host.stop()
+			await host.dispose()
+		}
+	}
+
+	// Also the check on the SDK: should it word its 429 line differently, the renderer no longer matches and these fail.
+	it.each(['shared_ai_busy', 'shared_ai_busy_self'] as const)('%s: the SDK\'s warning with the panel\'s sentence, not its technical line', async (code) => {
+		const shown = await notice(code)
+		expect(shown.className).toContain('fdn-notice-warning')
+		expect(shown.getAttribute('role')).toBe('alert')
+		expect(shown.querySelector('strong')?.textContent).toBe('Too many requests')
+		expect(shown.textContent).toContain(`${SENTENCE[code]} Try again in 5 s.`)
+		for (const technical of ['endpoint', '429', code, 'The relay\'s own English words.']) {
+			expect(shown.textContent).not.toContain(technical)
+		}
+	})
+	it('keeps the sentence when the chat is opened again, without the wait the SDK does not keep', async () => {
+		const shown = await notice('shared_ai_busy', async (host) => {
+			await host.chat.openSession(host.chat.session!.id)
+		})
+		expect(shown.textContent).toContain(SENTENCE.shared_ai_busy)
+		expect(shown.textContent).not.toContain('endpoint')
+	})
+	it('shows the sentence in the page\'s language', async () => {
+		const german = JSON.parse(readFileSync('l10n/de.json', 'utf8')) as { translations: Record<string, string> }
+		register('fadenstack_agent', german.translations)
+		try {
+			expect((await notice('shared_ai_busy_self')).textContent).toContain(german.translations[SENTENCE.shared_ai_busy_self])
+		} finally {
+			unregister('fadenstack_agent')
+		}
+	})
+	it('leaves every other 429 in the SDK\'s words', async () => {
+		expect((await notice('rate_limit_exceeded')).textContent).toContain('The endpoint\'s rate limit applied (429): rate_limit_exceeded')
+	})
+	it('matches only the relay\'s two codes at the start of the SDK\'s line', () => {
+		expect(relayBusyOf('The endpoint\'s rate limit applied (429): shared_ai_busy Try again in 5 s.')).toEqual({ code: 'shared_ai_busy', rest: 'Try again in 5 s.' })
+		expect(relayBusyOf('The endpoint\'s rate limit applied (429): shared_ai_busy_self')).toEqual({ code: 'shared_ai_busy_self', rest: '' })
+		expect(relayBusyOf('The endpoint\'s rate limit applied (429): shared_ai_busy_selfish')).toBeNull()
+		expect(relayBusyOf('Quoted: The endpoint\'s rate limit applied (429): shared_ai_busy')).toBeNull()
+		expect(relayBusyOf('The server\'s rate limit applied (429): shared_ai_busy')).toBeNull()
 	})
 })

@@ -39,6 +39,22 @@ export function watermarkMissingOf(response: Response): WatermarkStep | null {
 	return value === 'flag' || value === 'key' ? value : null
 }
 
+/** The relay's two refusals when every place for a running answer is taken (lib/SharedAi/RelayProblem.php, Leases.php). */
+export type RelayBusy = 'shared_ai_busy' | 'shared_ai_busy_self'
+/**
+ * The SDK's line for an endpoint's 429 (@fadenstack/client 0.3.3 endpointTransport.js), with the relay's code: it never
+ * passes the relay's own words on. The panel shows its own sentence in its place; the SDK's translated "Try again in N s."
+ * that may follow stays. Should a later SDK word the line differently, nothing matches and its own line shows again (the
+ * panel test fails then); the match can go once the SDK hands the code over itself.
+ */
+const SDK_BUSY_LINE = /^The endpoint's rate limit applied \(429\): (shared_ai_busy(?:_self)?)(?=\s|$)/
+
+/** The relay's busy code in a notice's text, and what follows it; null for every other notice. */
+export function relayBusyOf(message: string): { code: RelayBusy, rest: string } | null {
+	const found = SDK_BUSY_LINE.exec(message)
+	return found ? { code: found[1] as RelayBusy, rest: message.slice(found[0].length).trim() } : null
+}
+
 /** What the panel gets of shared AI (Settings::panelView): the service's origin and host, the model, the kind. Never the key. */
 export interface SharedAiPanelView {
 	origin: string

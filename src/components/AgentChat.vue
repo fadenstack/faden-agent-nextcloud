@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, h, nextTick, ref, watch } from 'vue'
 import { t } from '@nextcloud/l10n'
-import { ApprovalPart, ToolCallPart } from '@fadenstack/ui'
-import { AgentAvatar, ChatPanel, Icon, MyDataSettings, StopEverythingButton, ToolCallView } from '@fadenstack/ui-vue'
+import { ApprovalPart, NoticePart, ToolCallPart } from '@fadenstack/ui'
+import { AgentAvatar, ChatPanel, Icon, MyDataSettings, NoticeView, StopEverythingButton, ToolCallView } from '@fadenstack/ui-vue'
 import type { ChatTheme, PartRenderer } from '@fadenstack/ui-vue'
 import NcDialog from '@nextcloud/vue/components/NcDialog'
 import '@fadenstack/ui-web/styles.css'
@@ -15,6 +15,7 @@ import { TABLES_MUTATIONS } from '../integrations/nextcloud/tables.ts'
 import { DECK_MUTATIONS } from '../integrations/nextcloud/deck.ts'
 import { MAIL_MUTATIONS, TALK_MUTATIONS } from '../integrations/nextcloud/mailTalk.ts'
 import type { FileContext, SearchViewResults } from '../integrations/nextcloud/types.ts'
+import { relayBusyOf } from '../integrations/nextcloud/relay.ts'
 import NextcloudApproval from './NextcloudApproval.vue'
 import ProvenanceNote from './ProvenanceNote.vue'
 import { CONTENT_MUTATIONS } from '../providers/contentTools.ts'
@@ -172,6 +173,18 @@ const theme = 'nextcloud' as ChatTheme
 // Nextcloud's parts of an answer: a file write shows the exact proposal and is registered before it is
 // allowed; a search shows its results as cards above the tool line. Everything else is the SDK's own view.
 const renderers: PartRenderer[] = [
+	// Shared AI is busy: the SDK's notice, with the panel's own sentence for the relay's code in place of its technical line.
+	(part, strings) => {
+		const busy = part instanceof NoticePart ? relayBusyOf(part.message) : null
+		if (!busy) {
+			return undefined
+		}
+		const own = busy.code === 'shared_ai_busy'
+			? t('fadenstack_agent', 'Your question was not sent, because as many answers are already running as your administrator allows at one time.')
+			: t('fadenstack_agent', 'One of your answers is still running in another tab or window, or on another device, so wait for it or stop it there.')
+		const notice = part as NoticePart
+		return h(NoticeView, { part: new NoticePart(notice.severity, notice.title, busy.rest ? `${own} ${busy.rest}` : own, notice.detail), strings })
+	},
 	(part, strings) => {
 		if (part instanceof ApprovalPart && (((WRITE_TOOLS.has(part.toolName) || EXTENDED_FILES_MUTATIONS.has(part.toolName) || CALENDAR_MUTATIONS.has(part.toolName) || TASKS_MUTATIONS.has(part.toolName) || CONTACTS_MUTATIONS.has(part.toolName) || TABLES_MUTATIONS.has(part.toolName) || DECK_MUTATIONS.has(part.toolName) || MAIL_MUTATIONS.has(part.toolName) || TALK_MUTATIONS.has(part.toolName) || CONTENT_MUTATIONS.has(part.toolName)) && part.request.arguments.proposalId) || (HISTORY_TOOLS.has(part.toolName) && part.request.arguments.historyPreviewId))) {
 			return h(NextcloudApproval, { part, strings, host: props.host })
