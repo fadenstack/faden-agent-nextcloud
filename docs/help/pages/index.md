@@ -31,4 +31,4 @@ server and the models your organisation offers there.
 | [Product information](product-information.md) | Purpose, limits, known risks, what is logged, settings, support |
 
 !!! note "A preview"
-    This version is a preview. It works only with a Fadenstack server that your organisation runs.
+    This version is a preview. It works with a Fadenstack server that your organisation runs, or with an own AI service. With an own AI service, the agent only reads: see [Your own AI](own-ai.md).

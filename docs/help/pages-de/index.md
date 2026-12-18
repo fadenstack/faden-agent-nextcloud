@@ -33,5 +33,4 @@ dem Fadenstack-Server Ihrer Organisation und den Modellen, die Ihre Organisation
 | [Produktinformationen](product-information.md) | Zweck, Grenzen, bekannte Risiken, was protokolliert wird, Einstellungen, Support |
 
 !!! note "Eine Vorschau"
-    Diese Version ist eine Vorschau. Sie funktioniert nur mit einem Fadenstack-Server, den Ihre Organisation
-    betreibt.
+    Diese Version ist eine Vorschau. Sie funktioniert mit einem Fadenstack-Server, den Ihre Organisation betreibt, oder mit einem eigenen KI-Dienst. Mit einem eigenen KI-Dienst liest der Agent nur: siehe [Eine eigene KI](own-ai.md).

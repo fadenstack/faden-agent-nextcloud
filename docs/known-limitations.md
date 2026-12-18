@@ -2,7 +2,7 @@
 
 ## The 0.2 preview (December 2026)
 
-This is a preview. It works only with a Fadenstack server (governed mode). Two acceptance gates are not done
+This is a preview. It works with a Fadenstack server (governed mode) or with an own AI service, where the agent only reads: see [Your own AI](help/pages/own-ai.md). Two acceptance gates are not done
 for it:
 
 - **No adversarial test across the tools yet.** The full fault-injection suite (concurrency, races, network
