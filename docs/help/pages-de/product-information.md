@@ -151,8 +151,9 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
 - **In Nextcloud** halten Ihre Benutzereinstellungen fest, wenn Sie **Für mich senden (Vorschau)**
   einschalten: dass es an ist, wann Sie es eingeschaltet haben und welche Fassung des Textes Sie gesehen haben.
   Ausschalten oder das Löschen Ihres Kontos löscht das.
-- **Was das Journal löscht:** Löschen Sie Ihr Nextcloud-Konto, werden Ihre Einträge sofort gelöscht (schlägt das fehl,
-  laufen sie wie oben ab); wird die App deaktiviert oder entfernt, werden das ganze Journal, alle offenen Freigaben und
+- **Was das Journal löscht:** Löschen Sie Ihr Nextcloud-Konto, werden Ihre Einträge sofort gelöscht. Schlägt das fehl,
+  versucht es ein Hintergrundauftrag jede Stunde erneut, bis sie gelöscht sind. Kann Nextcloud diesen Auftrag nicht
+  einplanen, laufen sie wie oben ab. Wird die App deaktiviert oder entfernt, werden das ganze Journal, alle offenen Freigaben und
   die gespeicherten Schlüssel für externe Workflow-Dienste gelöscht, außer der Administrator entfernt die App mit
   `occ app:remove --keep-data`. Dateien, die der Agent geschrieben hat, bleiben mit ihrer Kennzeichnung in Ihren
   Dateien.

@@ -133,8 +133,9 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   with any recipients, encrypted, for 7 days, and the record without it for 30 more days. It is a record only, kept as evidence and to check a change whose result is unclear: the agent cannot undo these changes.
 - **In Nextcloud,** if you turn on **Send for me (preview)**, your user settings keep that it is on, when you
   turned it on and which version of its text you saw. Turning it off, or deleting your account, deletes that.
-- **What erases the journal:** deleting your Nextcloud account erases your rows at once (if that fails, they expire as
-  above); disabling or removing the app erases the whole journal, all open approvals and the keys people stored for
+- **What erases the journal:** deleting your Nextcloud account erases your rows at once. If that fails, a background job
+  tries again every hour until they are erased. If Nextcloud cannot schedule that job, they expire as above.
+  Disabling or removing the app erases the whole journal, all open approvals and the keys people stored for
   outside workflow services, unless the administrator removes the app with `occ app:remove --keep-data`. Files the agent
   wrote stay in your Files, with their marks.
 - Content is not written to any log, and there is no switch for it. See [Your data](your-data.md) for the rest, and for

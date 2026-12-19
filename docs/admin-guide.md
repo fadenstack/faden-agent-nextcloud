@@ -74,8 +74,10 @@ conversion needs its own migration acceptance.
 **Deleted accounts.** When a Nextcloud account is deleted, the app erases that
 account's journal entries, snapshots and open approvals at once; Nextcloud deletes
 its preferences, which hold the person's workflow-engine keys. If the erasure fails,
-Nextcloud's log says so, the deletion still goes ahead, and the entries expire as
-above.
+Nextcloud's log says so and the deletion still goes ahead. A background job then
+tries again every hour until the entries are erased. Until then, the job shows in
+Nextcloud's background-job list with its class name and a hash of the account. If
+the job cannot be queued, the entries expire as above.
 
 **Disabling or removing the app.** Nextcloud runs the same uninstall step for both,
 so both erase the whole journal with its snapshots, all open approvals, and every
