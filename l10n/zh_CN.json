@@ -524,6 +524,7 @@
     "Remove key": "删除密钥",
     "Model": "模型",
     "The model's name as the service lists it, for example qwen3:4b.": "服务列出的模型名称，例如 qwen3:4b。",
+    "A name entered here overrides the list.": "此处输入的名称优先于列表。",
     "Load models": "加载模型",
     "Models on the service": "该服务上的模型",
     "Answers at the same time": "同时进行的回答数",

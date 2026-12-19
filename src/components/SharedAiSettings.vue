@@ -205,19 +205,22 @@ function problems(list: unknown): string[] {
 			</NcButton>
 		</div>
 		<div class="fadenstack-settings__model">
-			<NcTextField v-model="form.model"
-				required
-				:label="t('fadenstack_agent', 'Model')"
-				:helper-text="t('fadenstack_agent', 'The model\'s name as the service lists it, for example qwen3:4b.')" />
+			<NcSelect :model-value="models.find((option) => option.id === form.model) ?? null"
+				:options="models"
+				:disabled="!models.length"
+				:input-label="t('fadenstack_agent', 'Models on the service')"
+				@update:model-value="form.model = ($event as Option | null)?.id ?? form.model" />
 			<NcButton :disabled="busy || changed || !view.url" @click="loadModels">
 				{{ t('fadenstack_agent', 'Load models') }}
 			</NcButton>
 		</div>
-		<NcSelect v-if="models.length"
-			:model-value="models.find((option) => option.id === form.model) ?? null"
-			:options="models"
-			:input-label="t('fadenstack_agent', 'Models on the service')"
-			@update:model-value="form.model = ($event as Option | null)?.id ?? form.model" />
+		<NcTextField v-model="form.model"
+			required
+			:label="t('fadenstack_agent', 'Model')"
+			:helper-text="t('fadenstack_agent', 'The model\'s name as the service lists it, for example qwen3:4b.')" />
+		<p class="fadenstack-settings__hint">
+			{{ t('fadenstack_agent', 'A name entered here overrides the list.') }}
+		</p>
 		<NcTextField v-model="form.parallel"
 			type="number"
 			min="1"
@@ -285,7 +288,7 @@ function problems(list: unknown): string[] {
 <style>
 .fadenstack-settings__inline { display: flex; gap: 12px; }
 
-.fadenstack-settings__model { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.fadenstack-settings__model { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
 
 .fadenstack-settings__check { margin: 0; padding-inline-start: 20px; list-style: disc; }
 </style>

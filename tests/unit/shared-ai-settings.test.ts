@@ -135,6 +135,31 @@ describe('shared AI: the check and SGLang\'s watermark (Compliance, 18 Dec)', ()
 			root.remove()
 		}
 	}
+	it('puts the service\'s model list beside "Load models", and the Model field with its hint below it', async () => {
+		vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(SharedAiSettings, { initial })
+		try {
+			app.mount(root)
+			await nextTick()
+			const row = root.querySelector('.fadenstack-settings__model')!
+			const inRow = (row.textContent ?? '').replace(/\s+/g, ' ')
+			expect(inRow).toContain('Models on the service')
+			expect(inRow).toContain('Load models')
+			expect(inRow).not.toContain('The model\'s name as the service lists it')
+			// Before "Load models" the list is there but greyed out, so the button keeps its place.
+			expect(row.querySelector('.vs--disabled')).not.toBeNull()
+			const text = (root.textContent ?? '').replace(/\s+/g, ' ')
+			const order = ['Models on the service', 'Load models', 'The model\'s name as the service lists it, for example qwen3:4b.',
+				'A name entered here overrides the list.', 'Answers at the same time'].map((part) => text.indexOf(part))
+			expect(order.every((at) => at >= 0)).toBe(true)
+			expect([...order].sort((a, b) => a - b)).toEqual(order)
+		} finally {
+			app.unmount()
+			root.remove()
+		}
+	})
 	it.each([
 		['flag', 'because it was started without --enable-watermark.'],
 		['key', 'because it runs with --enable-watermark but without a key.'],

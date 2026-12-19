@@ -526,6 +526,7 @@
     "Remove key": "Schlüssel entfernen",
     "Model": "Modell",
     "The model's name as the service lists it, for example qwen3:4b.": "Der Name des Modells, wie der Dienst ihn auflistet, zum Beispiel qwen3:4b.",
+    "A name entered here overrides the list.": "Ein hier eingegebener Name hat Vorrang vor der Liste.",
     "Load models": "Modelle laden",
     "Models on the service": "Modelle des Dienstes",
     "Answers at the same time": "Antworten gleichzeitig",

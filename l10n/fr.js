@@ -525,6 +525,7 @@ OC.L10N.register("fadenstack_agent", {
   "Remove key": "Supprimer la clé",
   "Model": "Modèle",
   "The model's name as the service lists it, for example qwen3:4b.": "Le nom du modèle tel que le service le liste, par exemple qwen3:4b.",
+  "A name entered here overrides the list.": "Un nom saisi ici l’emporte sur la liste.",
   "Load models": "Charger les modèles",
   "Models on the service": "Modèles du service",
   "Answers at the same time": "Réponses simultanées",
