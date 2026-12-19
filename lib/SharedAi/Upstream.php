@@ -17,6 +17,10 @@ use OCP\Security\IRemoteHostValidator;
  */
 class Upstream {
 	public const MAX_ERROR_BYTES = 16384;
+	/** At most this many characters of a service's error text reach the panel, as the SDK keeps of an endpoint's text. */
+	public const MAX_ERROR_TEXT = 300;
+	/** A service's error code or type passes only as such a token, as the SDK's `safeEndpointCode`. */
+	private const ERROR_TOKEN = '/^[A-Za-z0-9_.:-]{1,64}$/';
 	private const USER_AGENT = 'Fadenstack-Agent-Nextcloud';
 
 	public function __construct(
@@ -189,9 +193,10 @@ class Upstream {
 	}
 
 	/**
-	 * The body of another error: the service's JSON when it is small and repeats no part of the key, else the relay's own.
-	 * The key is looked for in the raw text, in the re-encoded text and in every decoded name and string: a service can
-	 * escape it (`\/`, `\u0073`), and decoding makes it readable again (ASVS 5.0 V16.5.1).
+	 * The body of another error: only the service's own words and codes, when the body is small and repeats no part of
+	 * the key, else the relay's own. The key is looked for in the raw text, in the re-encoded text and in every decoded
+	 * name and string: a service can escape it (`\/`, `\u0073`), and decoding makes it readable again (ASVS 5.0 V16.5.1).
+	 * Nothing else passes (deny by default): a service's error can carry account ids, provider names, hosts or paths.
 	 */
 	public static function errorBody(int $status, string $raw, #[\SensitiveParameter] ?string $key): string {
 		$generic = json_encode((new RelayProblem(RelayProblem::ERROR, $status, 'The AI service answered with an error (HTTP ' . $status . ').'))->body(), JSON_THROW_ON_ERROR);
@@ -210,7 +215,48 @@ class Upstream {
 		if ($encoded === false || self::leaks($encoded, $key) || self::leaks(implode("\n", self::texts($value)), $key)) {
 			return $generic;
 		}
-		return $encoded;
+		$kept = self::errorFields($value);
+		if ($kept === null) {
+			return $generic;
+		}
+		$encoded = json_encode($kept, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+		return $encoded === false || self::leaks($encoded, $key) ? $generic : $encoded;
+	}
+
+	/**
+	 * The fields of an error the panel reads, in the shape the service sent (the SDK reads these three): `{"error": text}`,
+	 * `{"error": {message, code, type}}` and `{"object": "error", message, code, type}`. The text is cut to
+	 * self::MAX_ERROR_TEXT characters; a code or type passes only as a short token. Null when none is left.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private static function errorFields(\stdClass $value): ?array {
+		$error = $value->error ?? null;
+		if (is_string($error)) {
+			return $error === '' ? null : ['error' => self::errorText($error)];
+		}
+		$source = $error instanceof \stdClass ? $error : (($value->object ?? null) === 'error' ? $value : null);
+		if ($source === null) {
+			return null;
+		}
+		$fields = [];
+		if (is_string($source->message ?? null) && $source->message !== '') {
+			$fields['message'] = self::errorText($source->message);
+		}
+		foreach (['type', 'code'] as $name) {
+			$item = $source->{$name} ?? null;
+			if (is_int($item) || (is_string($item) && preg_match(self::ERROR_TOKEN, $item) === 1)) {
+				$fields[$name] = $item;
+			}
+		}
+		if ($fields === []) {
+			return null;
+		}
+		return $error instanceof \stdClass ? ['error' => $fields] : ['object' => 'error', ...$fields];
+	}
+
+	private static function errorText(string $text): string {
+		return mb_strlen($text) <= self::MAX_ERROR_TEXT ? $text : mb_substr($text, 0, self::MAX_ERROR_TEXT) . '...';
 	}
 
 	/**

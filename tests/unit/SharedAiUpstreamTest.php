@@ -156,6 +156,27 @@ final class SharedAiUpstreamTest extends TestCase {
 		self::assertSame(RelayProblem::ERROR, json_decode(Upstream::errorBody(400, $raw, self::KEY), true)['error']['code']);
 	}
 
+	/** Only the service's words and codes reach the panel: no account id, provider or other field (deny by default, ASVS 5.0 V16.5.1). */
+	public function testAnErrorPassesOnlyItsTextCodeAndType(): void {
+		// The shape of a public provider's 404: the account behind the key and the upstream provider ride along.
+		$raw = '{"error":{"message":"This model was retired. Pick another.","code":404,"metadata":{"provider_name":"Example AI","raw":"internal host 10.0.0.7"}},"user_id":"user_0000000000000000000000000"}';
+		$body = Upstream::errorBody(404, $raw, self::KEY);
+		self::assertSame('{"error":{"message":"This model was retired. Pick another.","code":404}}', $body);
+		foreach (['user_id', 'user_0000', 'metadata', 'Example AI', '10.0.0.7'] as $dropped) {
+			self::assertStringNotContainsString($dropped, $body);
+		}
+		// The other two shapes the panel reads keep their shape; a code that is no short token does not pass.
+		self::assertSame('{"error":"model \'x\' not found"}', Upstream::errorBody(404, '{"error":"model \'x\' not found","host":"gpu-7.internal"}', null));
+		self::assertSame('{"object":"error","message":"bad request","type":"BadRequestError","code":400}',
+			Upstream::errorBody(400, '{"object":"error","message":"bad request","type":"BadRequestError","param":"internal path /srv/x","code":400}', null));
+		self::assertSame('{"error":{"type":"invalid_request_error"}}', Upstream::errorBody(400, '{"error":{"type":"invalid_request_error","code":"not a token: /srv/x"}}', null));
+		// The text is cut as the SDK cuts an endpoint's text; a body with nothing the panel reads gets the relay's own.
+		$long = json_decode(Upstream::errorBody(400, '{"error":{"message":"' . str_repeat('é', 400) . '"}}', null), true)['error']['message'];
+		self::assertSame(str_repeat('é', Upstream::MAX_ERROR_TEXT) . '...', $long);
+		self::assertSame(RelayProblem::ERROR, json_decode(Upstream::errorBody(500, '{"detail":"internal host 10.0.0.7","user_id":"user_1"}', null), true)['error']['code']);
+		self::assertSame(RelayProblem::ERROR, json_decode(Upstream::errorBody(500, '{"error":{"metadata":{"user_id":"user_1"}}}', null), true)['error']['code']);
+	}
+
 	public function testAnErrorTextThatRepeatsTheKeyNeverPasses(): void {
 		$echo = '{"error":{"message":"Incorrect API key provided: ' . substr(self::KEY, 0, 8) . '****WX"}}';
 		$body = Upstream::errorBody(400, $echo, self::KEY);
