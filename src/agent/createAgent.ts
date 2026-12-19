@@ -210,11 +210,15 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// SDK 0.3 revokes the device sign-in after local Stop/disposal. This one
 			// credential-cleanup route carries no native content and needs its own deadline.
 			if (!relay && destination.pathname === '/api/agent-tokens/revoke' && init?.method?.toUpperCase() === 'POST') {
-				return fetchImpl(input, {
-					...init,
-					credentials: 'omit',
-					redirect: 'error',
-					signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000),
+				const deadline = init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(5000)]) : AbortSignal.timeout(5000)
+				const revoke: RequestInit = { ...init, credentials: 'omit', redirect: 'error', signal: deadline }
+				// keepalive: a sign-out often leaves the page, and the revoke must still finish then. The request
+				// needs a CORS preflight; a browser that refuses keepalive with one gets the same request without it.
+				return fetchImpl(input, { ...revoke, keepalive: true }).catch((error: unknown) => {
+					if (deadline.aborted || !(error instanceof TypeError)) {
+						throw error
+					}
+					return fetchImpl(input, revoke)
 				})
 			}
 			const signal = init?.signal ? AbortSignal.any([init.signal, this.#stop.signal]) : this.#stop.signal

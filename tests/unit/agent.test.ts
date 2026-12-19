@@ -240,6 +240,39 @@ describe('SDK integration and file boundary', () => {
 		expect(gateway.requests.filter(r => r.path === '/api/agent-tokens/revoke')).toHaveLength(1)
 		expect(gateway.modelCalls).toHaveLength(0)
 	})
+	it('sends the sign-out revoke so that it completes when the page leaves', async () => {
+		const { gateway, files } = fixture()
+		const revokes: RequestInit[] = []
+		const host = new NextcloudAgent(identity, files, (input, init) => {
+			if (new URL(String(input)).pathname === '/api/agent-tokens/revoke') {
+				revokes.push(init ?? {})
+			}
+			return gateway.fetch(input, init)
+		})
+		await host.signIn('alice', 'test')
+		await host.dispose()
+		expect(revokes).toHaveLength(1)
+		expect(revokes[0]).toMatchObject({ keepalive: true, credentials: 'omit', redirect: 'error' })
+		expect(gateway.requests.filter((r) => r.path === '/api/agent-tokens/revoke')).toHaveLength(1)
+	})
+	it('sends the revoke again without keepalive when the browser refuses keepalive with a preflight', async () => {
+		const { gateway, files } = fixture()
+		const revokes: RequestInit[] = []
+		const host = new NextcloudAgent(identity, files, (input, init) => {
+			if (new URL(String(input)).pathname === '/api/agent-tokens/revoke') {
+				revokes.push(init ?? {})
+				if (init?.keepalive) {
+					return Promise.reject(new TypeError('Preflight request for request with keepalive specified is currently not supported'))
+				}
+			}
+			return gateway.fetch(input, init)
+		})
+		await host.signIn('alice', 'test')
+		await host.dispose()
+		expect(revokes.map((init) => init.keepalive)).toEqual([true, undefined])
+		expect(revokes[1]).toMatchObject({ credentials: 'omit', redirect: 'error' })
+		expect(gateway.requests.filter((r) => r.path === '/api/agent-tokens/revoke')).toHaveLength(1)
+	})
 	it('approves final native-marked bytes and computes the shared reader digest before any commit', async () => {
 		const content = '# Native draft\n\nSynthetic content.'
 		const marked = withFrontMatter(content, '5a0e2b5c-7f3e-4a51-9a40-6a1c55e1d3f1')
