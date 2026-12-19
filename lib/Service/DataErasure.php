@@ -42,10 +42,17 @@ final class DataErasure {
 		$this->config->deleteUserValue($uid, Application::APP_ID, SendForMe::KEY);
 		// Shared AI's running answer, if any: a hash of the user id that would else stay until the next answer.
 		$this->leases?->erase($uid);
+		return $this->forOwner(JournalIdentity::ownerHashOf($uid));
+	}
+
+	/**
+	 * A deleted user's journal rows and open tickets, by the owner hash the tables hold. The retry of a failed
+	 * erasure (EraseDeletedAccount) has only this hash, never the user id. Returns the number of journal actions erased.
+	 */
+	public function forOwner(string $owner): int {
 		if (!$this->installed()) {
 			return 0;
 		}
-		$owner = JournalIdentity::ownerHashOf($uid);
 		$count = $this->journal->atomic(fn (): int => $this->journal->eraseOwner($owner));
 		$this->tickets->erase($owner);
 		return $count;

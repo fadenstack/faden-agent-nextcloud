@@ -82,8 +82,7 @@ final class LogPrivacyTest extends TestCase {
 				}
 			}
 		}
-		// Deleted-account erasure: proposed for the same change, pending the go.
-		self::assertSame(['Listener/UserDeletedListener.php:35'], str_replace('\\', '/', $found));
+		self::assertSame([], $found);
 		foreach ([
 			'/DAV/FileOperationsGuardPlugin.php' => 'A guarded Files action requires inspection ({class}).',
 			'/Files/Operations.php' => 'A Files sharing action requires inspection ({class}).',

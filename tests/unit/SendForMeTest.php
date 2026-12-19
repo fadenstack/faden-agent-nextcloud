@@ -19,6 +19,7 @@ use OCA\FadenstackAgent\Service\SendForMe;
 use OCP\App\IAppManager;
 use OCP\AppFramework\Http\Attribute\NoAdminRequired;
 use OCP\AppFramework\Http\Attribute\NoCSRFRequired;
+use OCP\BackgroundJob\IJobList;
 use OCP\IConfig;
 use OCP\IDBConnection;
 use OCP\IRequest;
@@ -185,7 +186,7 @@ final class SendForMeTest extends TestCase {
 		$erasure = new DataErasure($db, new SqlJournalStore($db), new StructuredTickets($db, $this->createMock(ILockingProvider::class)), $config);
 		$user = $this->createMock(IUser::class);
 		$user->method('getUID')->willReturn('alice');
-		(new UserDeletedListener($erasure, $this->createMock(LoggerInterface::class)))->handle(new UserDeletedEvent($user));
+		(new UserDeletedListener($erasure, $this->createMock(LoggerInterface::class), $this->createMock(IJobList::class)))->handle(new UserDeletedEvent($user));
 		self::assertArrayNotHasKey('send_for_me', $this->preferences['alice']['fadenstack_agent']);
 		self::assertArrayHasKey('send_for_me', $this->preferences['bob']['fadenstack_agent']);
 	}
