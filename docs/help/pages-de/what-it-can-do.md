@@ -5,6 +5,8 @@ oder aktualisiert Textdateien, nachdem Sie jede Änderung erlaubt haben. Hat Ihr
 arbeitet er auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Diese Seite listet seine Tools und seine Grenzen
 auf.
 
+Mit einem eigenen KI-Dienst liest der Agent nur. Siehe die Tabelle in [Eine eigene KI](own-ai.md#the-agent-only-reads).
+
 ## Seine Tools {#its-tools}
 
 | Der Agent kann | Fragt vorher nach |

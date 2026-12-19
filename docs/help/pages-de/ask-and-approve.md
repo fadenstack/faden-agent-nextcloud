@@ -104,10 +104,13 @@ Sie nicht gebeten haben.
 
 ## Eine Änderung rückgängig machen {#undo}
 
-Hat Ihr Administrator den Verlauf des Agenten eingeschaltet, listet die Schaltfläche **Aktionen des Agenten** in der
-Kopfzeile auf, was der Agent geändert hat, und bietet bei der Aktualisierung einer Textdatei **Dateiänderung rückgängig machen** und
-**Dateiänderung wiederholen** an. Jedes Rückgängigmachen oder Wiederholen zeigt eine eigene Karte und braucht
-**Zulassen**.
+Die Schaltfläche **Aktionen des Agenten** in der Kopfzeile listet auf, was der Agent geändert hat. Mit einem eigenen KI-Dienst erscheint sie nicht. Mit einem Fadenstack-Server erscheint sie, wenn Ihr Administrator mindestens eines davon eingeschaltet hat:
+
+- den Verlauf des Agenten,
+- Kalender, Aufgaben, Kontakte, E-Mail oder Talk,
+- **Experimentell: Entwicklungsmodus**.
+
+Ist der Verlauf eingeschaltet, bietet sie bei der Aktualisierung einer Textdatei **Dateiänderung rückgängig machen** und **Dateiänderung wiederholen** an. Jedes Rückgängigmachen oder Wiederholen zeigt eine eigene Karte und braucht **Zulassen**.
 Sie listet auch die Änderungen des Agenten in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Diese lassen sich nicht
 rückgängig machen: Ändern Sie sie in der App selbst zurück.
 

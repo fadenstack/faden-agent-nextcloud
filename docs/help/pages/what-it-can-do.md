@@ -4,6 +4,8 @@ The agent works in your Nextcloud Files. It finds and reads files, answers quest
 updates text files after you allow each change. If your administrator turned them on, it also works in Calendar,
 Tasks, Contacts, Mail and Talk. This page lists its tools and its limits.
 
+With an own AI service, the agent only reads. See the table in [Your own AI](own-ai.md#the-agent-only-reads).
+
 ## Its tools
 
 | The agent can | Asks you first |

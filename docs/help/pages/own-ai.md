@@ -61,7 +61,20 @@ Name the service in your organisation's privacy policy.
 
 ## The agent only reads
 
-With an own AI service, the agent only reads, also in the apps turned on under **Other Nextcloud apps**. It keeps no undo history. Write requests made by hand to the agent's routes get 403. If the agent should write, use a Fadenstack server.
+Changes, sending, undo and the experimental apps need a Fadenstack server.
+
+| Feature | Fadenstack server | Own AI service (set by your administrator) |
+|---|---|---|
+| Find and read files; read Calendar, Tasks, Contacts, Mail and Talk if turned on | Yes | Yes |
+| Create or replace `.md` and `.txt` files | Yes | No |
+| Create, change or delete events, tasks and contacts; save mail drafts | If writing is turned on | No |
+| Send mail drafts or post in Talk with **Send for me (preview)** | If your administrator allows sending | No |
+| Undo and redo | If the history is on | No |
+| [Experimental apps](experimental-apps.md), for testing only | If **Experimental: development mode** is on | No |
+| AI marks | On what the agent writes and on copied answers, signed by the server | Only on copied answers, if the browser can sign them |
+| Rules from your organisation: tool modes, time-limited permissions, turning the agent off for everyone | Yes | No. Your administrator can turn the agent off in Nextcloud. |
+| Personal data masked before the model sees it | If your organisation turns it on | No. Nextcloud passes it on unchanged. |
+| Records of requests, tool calls and approvals | Yes | No Fadenstack records. Nextcloud's log gets no content. The service's operator decides what it keeps. |
 
 ## Limits
 

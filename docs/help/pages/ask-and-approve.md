@@ -93,9 +93,13 @@ A short line under the button says what was stopped. Use it when the agent does 
 
 ## Undo a change {#undo}
 
-If your administrator turned on the agent's history, the **Agent actions** button in the header lists what the
-agent changed, and offers **Undo file change** and **Redo file change** for a text file's update. Each undo or redo shows its own card and
-needs **Allow**.
+The **Agent actions** button in the header lists what the agent changed. With an own AI service, it does not show. With a Fadenstack server, it shows if your administrator turned on at least one of these:
+
+- the agent's history,
+- Calendar, Tasks, Contacts, Mail or Talk,
+- **Experimental: development mode**.
+
+With the history on, it offers **Undo file change** and **Redo file change** for a text file's update. Each undo or redo shows its own card and needs **Allow**.
 It also lists the agent's changes in Calendar, Tasks, Contacts, Mail and Talk. Those have no Undo: change them back
 in the app itself.
 

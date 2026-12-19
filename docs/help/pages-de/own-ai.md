@@ -61,7 +61,20 @@ Nennen Sie den Dienst in der Datenschutzerklärung Ihrer Organisation.
 
 ## Der Agent liest nur {#the-agent-only-reads}
 
-Mit einem eigenen KI-Dienst liest der Agent nur, auch in den Apps, die unter **Weitere Nextcloud-Apps** eingeschaltet sind. Er führt keinen Verlauf zum Rückgängigmachen. Schreibanfragen, die von Hand an die Routen des Agenten gehen, erhalten 403. Soll der Agent schreiben, nutzen Sie einen Fadenstack-Server.
+Für Änderungen, das Senden, das Rückgängigmachen und die experimentellen Apps brauchen Sie einen Fadenstack-Server.
+
+| Funktion | Fadenstack-Server | Eigener KI-Dienst (von Ihrem Administrator eingerichtet) |
+|---|---|---|
+| Dateien finden und lesen; Kalender, Aufgaben, Kontakte, E-Mail und Talk lesen, wenn eingeschaltet | Ja | Ja |
+| `.md`- und `.txt`-Dateien anlegen oder ersetzen | Ja | Nein |
+| Termine, Aufgaben und Kontakte anlegen, ändern oder löschen; E-Mail-Entwürfe speichern | Wenn Schreiben eingeschaltet ist | Nein |
+| Einen E-Mail-Entwurf senden oder in Talk schreiben, mit **Für mich senden (Vorschau)** | Wenn Ihr Administrator das Senden erlaubt | Nein |
+| Rückgängig machen und wiederholen | Wenn der Verlauf eingeschaltet ist | Nein |
+| [Experimentelle Apps](experimental-apps.md), nur zum Testen | Wenn **Experimentell: Entwicklungsmodus** eingeschaltet ist | Nein |
+| KI-Kennzeichnung | An allem, was der Agent schreibt, und an kopierten Antworten, vom Server signiert | Nur an kopierten Antworten, wenn der Browser sie signieren kann |
+| Regeln Ihrer Organisation: Tool-Modi, zeitlich begrenzte Berechtigungen, den Agenten für alle abschalten | Ja | Nein. Ihr Administrator kann den Agenten in Nextcloud abschalten. |
+| Personenbezogene Daten maskieren, bevor das Modell sie sieht | Wenn Ihre Organisation es einschaltet | Nein. Nextcloud gibt sie unverändert weiter. |
+| Aufzeichnungen von Anfragen, Tool-Aufrufen und Freigaben | Ja | Keine Fadenstack-Aufzeichnungen. Das Nextcloud-Protokoll erhält keine Inhalte. Was der Dienst speichert, entscheidet sein Betreiber. |
 
 ## Grenzen {#limits}
 
