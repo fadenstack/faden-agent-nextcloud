@@ -430,7 +430,7 @@
     "Contacts": "联系人",
     "Mail": "邮件",
     "Talk": "Talk",
-    "Saved. People see the change after they reload Files.": "已保存。人们重新加载“文件”后即可看到更改。",
+    "Saved. People see the change after they reload open Nextcloud pages.": "已保存。人们重新加载已打开的 Nextcloud 页面后即可看到更改。",
     "Other Nextcloud apps": "其他 Nextcloud 应用",
     "The agent works in Files. Here you can also let it work in these apps. Everything is off until you turn it on. Every change the agent proposes waits for the person's approval.": "智能体在“文件”中工作。您也可以在此让它在这些应用中工作。在您开启之前，一切均为关闭状态。智能体提出的每项更改都要等待本人批准。",
     "The saved app settings cannot be read. Saving here replaces the settings of the apps listed below.": "无法读取已保存的应用设置。在此保存将替换下列应用的设置。",

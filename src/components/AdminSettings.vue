@@ -164,7 +164,7 @@ async function saveProviders() {
 		}
 		domains.value = saved.organisationDomains.join(', ')
 		policyValid.value = saved.policyValid
-		providerOutcome.value = { text: t('fadenstack_agent', 'Saved. People see the change after they reload Files.'), ok: true }
+		providerOutcome.value = { text: t('fadenstack_agent', 'Saved. People see the change after they reload open Nextcloud pages.'), ok: true }
 	} catch (error) {
 		providerOutcome.value = { text: errorMessage(error), ok: false }
 	} finally {

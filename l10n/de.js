@@ -431,7 +431,7 @@ OC.L10N.register("fadenstack_agent", {
   "Contacts": "Kontakte",
   "Mail": "E-Mail",
   "Talk": "Talk",
-  "Saved. People see the change after they reload Files.": "Gespeichert. Die Änderung gilt für Personen, sobald sie Dateien neu laden.",
+  "Saved. People see the change after they reload open Nextcloud pages.": "Gespeichert. Die Änderung gilt für Personen, sobald sie geöffnete Nextcloud-Seiten neu laden.",
   "Other Nextcloud apps": "Weitere Nextcloud-Apps",
   "The agent works in Files. Here you can also let it work in these apps. Everything is off until you turn it on. Every change the agent proposes waits for the person's approval.": "Der Agent arbeitet in Dateien. Hier können Sie ihn auch in diesen Apps arbeiten lassen. Alles ist aus, bis Sie es einschalten. Jede Änderung, die der Agent vorschlägt, wartet auf die Zustimmung der Person.",
   "The saved app settings cannot be read. Saving here replaces the settings of the apps listed below.": "Die gespeicherten App-Einstellungen können nicht gelesen werden. Speichern ersetzt hier die Einstellungen der unten aufgeführten Apps.",

@@ -432,7 +432,7 @@
     "Contacts": "Contactos",
     "Mail": "Correo",
     "Talk": "Talk",
-    "Saved. People see the change after they reload Files.": "Guardado. Las personas verán el cambio cuando recarguen Archivos.",
+    "Saved. People see the change after they reload open Nextcloud pages.": "Guardado. Las personas verán el cambio cuando recarguen las páginas de Nextcloud abiertas.",
     "Other Nextcloud apps": "Otras apps de Nextcloud",
     "The agent works in Files. Here you can also let it work in these apps. Everything is off until you turn it on. Every change the agent proposes waits for the person's approval.": "El agente trabaja en Archivos. Aquí también puede dejar que trabaje en estas apps. Todo está desactivado hasta que usted lo active. Cada cambio que propone el agente espera la aprobación de la persona.",
     "The saved app settings cannot be read. Saving here replaces the settings of the apps listed below.": "No se pueden leer los ajustes de apps guardados. Guardar aquí sustituye los ajustes de las apps de la lista.",

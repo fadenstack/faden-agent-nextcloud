@@ -93,7 +93,7 @@ async function save(extra: Record<string, unknown> = {}) {
 		view.value = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai'), body)).data
 		form.key = ''
 		emit('saved', view.value)
-		outcome.value = { text: t('fadenstack_agent', 'Saved. People see the change after they reload Files.'), ok: true }
+		outcome.value = { text: t('fadenstack_agent', 'Saved. People see the change after they reload open Nextcloud pages.'), ok: true }
 	} catch (error) {
 		outcome.value = { text: errorMessage(error), ok: false }
 	} finally {
