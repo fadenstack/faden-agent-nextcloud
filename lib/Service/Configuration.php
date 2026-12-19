@@ -323,7 +323,7 @@ class Configuration {
 
 	/** Explicit alternative when a native index is absent; never a filename fallback. */
 	public function boundedContentEnabled(): bool {
-		return $this->get()['development'] && $this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0') === '1';
+		return !$this->sharedMode() && $this->get()['development'] && $this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0') === '1';
 	}
 
 	/** Distinct server-controlled opt-in for experimental single-folder creation (nc_files_create_folder). Default false, development-only. */

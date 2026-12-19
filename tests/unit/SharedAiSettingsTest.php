@@ -185,4 +185,16 @@ final class SharedAiSettingsTest extends TestCase {
 		$this->expectException(Problem::class);
 		$configuration->requireActive();
 	}
+
+	/** The bounded content scan is an experimental read: development mode with a server only, as its neighbours (deny by default, ASVS 5.0 V8.2.1). */
+	public function testTheBoundedContentScanStaysOffWithSharedAi(): void {
+		$configuration = new Configuration($this->store->config($this));
+		$this->store->values += ['integration_enabled' => '1', 'files_bounded_content_enabled' => '1'];
+		self::assertFalse($configuration->boundedContentEnabled());
+		$this->store->values['development'] = '1';
+		self::assertTrue($configuration->boundedContentEnabled());
+		$this->shared();
+		self::assertTrue($configuration->sharedMode());
+		self::assertFalse($configuration->boundedContentEnabled());
+	}
 }
