@@ -60,7 +60,7 @@
     "_{count} earlier action uses another connection or previous app settings. Its saved content expires by {date}._::_{count} earlier actions use another connection or previous app settings. Their saved content expires by {date}._": [
       "{count} 项之前的操作使用了其他连接或之前的应用设置。其保存的内容将于 {date} 前过期。"
     ],
-    "Saved. Reload Files to use the new configuration.": "已保存。请重新加载“文件”以使用新配置。",
+    "Saved. Reload open Nextcloud pages to use the new configuration.": "已保存。请重新加载已打开的 Nextcloud 页面以使用新配置。",
     "Enable integration": "启用集成",
     "Fadenstack server origin": "Fadenstack 服务器来源",
     "Published agent identifier": "已发布的智能体标识符",
@@ -548,8 +548,8 @@
     "Own AI service": "自有 AI 服务",
     "The agent switches when you save.": "保存后智能体即会切换。",
     "Try again": "重试",
-    "The agent's configuration or your Nextcloud session changed. Reload Files to continue.": "智能体的配置或您的 Nextcloud 会话已更改。请重新加载“文件”以继续。",
-    "Reload Files": "重新加载“文件”",
+    "The agent's configuration or your Nextcloud session changed. Reload the page to continue.": "智能体的配置或您的 Nextcloud 会话已更改。请重新加载页面以继续。",
+    "Reload page": "重新加载页面",
     "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "独立模式：位于 {host} 的自有 AI 服务，由您的管理员选择。Nextcloud 会将您发送的内容转交给它，不经过 Fadenstack 服务器。",
     "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "此副本没有 AI 标记，因为此浏览器无法对其签名。请在使用该文本的地方注明它是由 AI 生成的。"
   },

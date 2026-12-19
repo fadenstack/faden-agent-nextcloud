@@ -140,7 +140,7 @@ async function connectShared() {
 	}
 }
 /** The new configuration takes effect only with a new page load (see SettingsChanged). */
-function reloadFiles() {
+function reloadPage() {
 	window.location.reload()
 }
 onMounted(() => {
@@ -163,8 +163,8 @@ onUnmounted(() => {
 			</p>
 			<div v-if="runtime.state.reload" class="fadenstack-signin">
 				<AgentAvatar :size="40" />
-				<NcButton type="button" variant="primary" @click="reloadFiles">
-					{{ t('fadenstack_agent', 'Reload Files') }}
+				<NcButton type="button" variant="primary" @click="reloadPage">
+					{{ t('fadenstack_agent', 'Reload page') }}
 				</NcButton>
 			</div>
 			<div v-else-if="!runtime.state.signedIn && shared" class="fadenstack-signin">

@@ -565,7 +565,7 @@ export class NextcloudFiles implements FileApi {
 			|| now.serverUrl !== this.initial.serverUrl || now.agent !== this.initial.agent || !now.enabled
 			// Shared AI: another mode, AI service, model or kind of server starts the panel again.
 			|| (now.aiMode ?? 'server') !== (this.initial.aiMode ?? 'server') || sharedAiKey(now) !== sharedAiKey(this.initial)) {
-			throw new SettingsChanged(t('fadenstack_agent', 'The agent\'s configuration or your Nextcloud session changed. Reload Files to continue.'))
+			throw new SettingsChanged(t('fadenstack_agent', 'The agent\'s configuration or your Nextcloud session changed. Reload the page to continue.'))
 		}
 	}
 

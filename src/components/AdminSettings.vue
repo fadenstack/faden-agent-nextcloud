@@ -49,7 +49,7 @@ async function save() {
 		if (sharedAi.value?.mode === 'shared') {
 			sharedAi.value = (await axios.put<SharedAiAdminView>(generateUrl('/apps/fadenstack_agent/config/shared-ai'), { mode: 'server' })).data
 		}
-		outcome.value = { text: t('fadenstack_agent', 'Saved. Reload Files to use the new configuration.'), ok: true }
+		outcome.value = { text: t('fadenstack_agent', 'Saved. Reload open Nextcloud pages to use the new configuration.'), ok: true }
 	} catch (error) {
 		outcome.value = { text: errorMessage(error), ok: false }
 	} finally {

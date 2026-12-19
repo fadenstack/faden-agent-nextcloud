@@ -61,7 +61,7 @@ OC.L10N.register("fadenstack_agent", {
     "{count} action antérieure utilise une autre connexion ou d’anciens réglages de l’application. Son contenu enregistré expire le {date}.",
     "{count} actions antérieures utilisent une autre connexion ou d’anciens réglages de l’application. Leur contenu enregistré expire le {date}."
   ],
-  "Saved. Reload Files to use the new configuration.": "Enregistré. Rechargez Fichiers pour utiliser la nouvelle configuration.",
+  "Saved. Reload open Nextcloud pages to use the new configuration.": "Enregistré. Rechargez les pages Nextcloud ouvertes pour utiliser la nouvelle configuration.",
   "Enable integration": "Activer l’intégration",
   "Fadenstack server origin": "Origine du serveur Fadenstack",
   "Published agent identifier": "Identifiant de l’agent publié",
@@ -549,8 +549,8 @@ OC.L10N.register("fadenstack_agent", {
   "Own AI service": "Votre propre service d’IA",
   "The agent switches when you save.": "L’agent change quand vous enregistrez.",
   "Try again": "Réessayer",
-  "The agent's configuration or your Nextcloud session changed. Reload Files to continue.": "La configuration de l’agent ou votre session Nextcloud a changé. Rechargez Fichiers pour continuer.",
-  "Reload Files": "Recharger Fichiers",
+  "The agent's configuration or your Nextcloud session changed. Reload the page to continue.": "La configuration de l’agent ou votre session Nextcloud a changé. Rechargez la page pour continuer.",
+  "Reload page": "Recharger la page",
   "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Autonome : votre propre service d’IA sur {host}, choisi par votre administrateur. Nextcloud lui transmet ce que vous envoyez, sans serveur Fadenstack.",
   "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Cette copie n’a pas de marquage IA, car ce navigateur n’a pas pu la signer. Indiquez que le texte a été créé avec l’IA là où vous l’utilisez."
 }, "nplurals=2; plural=(n > 1);");

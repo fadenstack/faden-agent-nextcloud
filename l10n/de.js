@@ -61,7 +61,7 @@ OC.L10N.register("fadenstack_agent", {
     "{count} frühere Aktion nutzt eine andere Verbindung oder frühere App-Einstellungen. Ihr gespeicherter Inhalt läuft spätestens am {date} ab.",
     "{count} frühere Aktionen nutzen eine andere Verbindung oder frühere App-Einstellungen. Ihre gespeicherten Inhalte laufen spätestens am {date} ab."
   ],
-  "Saved. Reload Files to use the new configuration.": "Gespeichert. Laden Sie Dateien neu, um die neue Konfiguration zu verwenden.",
+  "Saved. Reload open Nextcloud pages to use the new configuration.": "Gespeichert. Laden Sie geöffnete Nextcloud-Seiten neu, um die neue Konfiguration zu verwenden.",
   "Enable integration": "Integration aktivieren",
   "Fadenstack server origin": "Fadenstack-Serveradresse",
   "Published agent identifier": "Kennung des veröffentlichten Agenten",
@@ -549,8 +549,8 @@ OC.L10N.register("fadenstack_agent", {
   "Own AI service": "Eigener KI-Dienst",
   "The agent switches when you save.": "Der Agent wechselt, sobald Sie speichern.",
   "Try again": "Erneut versuchen",
-  "The agent's configuration or your Nextcloud session changed. Reload Files to continue.": "Die Konfiguration des Agenten oder Ihre Nextcloud-Sitzung hat sich geändert. Laden Sie Dateien neu, um fortzufahren.",
-  "Reload Files": "Dateien neu laden",
+  "The agent's configuration or your Nextcloud session changed. Reload the page to continue.": "Die Konfiguration des Agenten oder Ihre Nextcloud-Sitzung hat sich geändert. Laden Sie die Seite neu, um fortzufahren.",
+  "Reload page": "Seite neu laden",
   "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Eigenständig: eigener KI-Dienst unter {host}, ausgewählt von Ihrer Administration. Nextcloud leitet weiter, was Sie senden, ohne einen Fadenstack-Server.",
   "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Diese Kopie hat keine KI-Kennzeichnung, weil dieser Browser sie nicht signieren konnte. Geben Sie dort, wo Sie den Text verwenden, an, dass er mit KI erstellt wurde."
 }, "nplurals=2; plural=(n != 1);");

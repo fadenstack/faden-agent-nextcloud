@@ -42,7 +42,7 @@ describe('the panel after the administrator saves another model', () => {
 		expect(runtime.state.reload).toBe(true)
 		expect(runtime.state.signedIn).toBe(false)
 		expect(runtime.state.host).toBeUndefined()
-		expect(runtime.state.error).toBe('The agent\'s configuration or your Nextcloud session changed. Reload Files to continue.')
+		expect(runtime.state.error).toBe('The agent\'s configuration or your Nextcloud session changed. Reload the page to continue.')
 		// A new start from the page-load setup is not taken for a connection, and the 15 s check stops.
 		runtime.ensure()
 		runtime.connected()
