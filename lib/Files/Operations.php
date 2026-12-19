@@ -468,7 +468,8 @@ final class Operations {
 			}
 			$this->complete($proposal, $source, (int)$created->getId());
 		} catch (\Throwable $error) {
-			$this->logger->warning('A Files sharing action requires inspection.', ['app' => 'fadenstack_agent', 'exception' => $error]);
+			// The class only: a failure from Nextcloud's share interfaces can name paths or user ids (ASVS 5.0 V16.3).
+			$this->logger->warning('A Files sharing action requires inspection ({class}).', ['app' => 'fadenstack_agent', 'class' => get_class($error)]);
 			$this->failed($proposal['id']);
 		} finally {
 			$parent->unlock(ILockingProvider::LOCK_SHARED);

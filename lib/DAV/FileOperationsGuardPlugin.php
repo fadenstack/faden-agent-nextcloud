@@ -124,7 +124,8 @@ final class FileOperationsGuardPlugin extends ServerPlugin {
 	}
 	public function failed(\Throwable $error): void {
 		if ($this->proposal) {
-			$this->logger->warning('A guarded Files action requires inspection.', ['app' => 'fadenstack_agent', 'exception' => $error]);
+			// The class only: a failure from Nextcloud's file interfaces can name paths or user ids (ASVS 5.0 V16.3).
+			$this->logger->warning('A guarded Files action requires inspection ({class}).', ['app' => 'fadenstack_agent', 'class' => get_class($error)]);
 		}
 		try {
 			if ($this->proposal) {

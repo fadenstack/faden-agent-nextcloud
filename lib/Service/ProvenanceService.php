@@ -131,7 +131,8 @@ class ProvenanceService {
 				$metadata->setEditPermission(self::KEY, IMetadataValueWrapper::EDIT_FORBIDDEN);
 				$this->metadata->saveMetadata($metadata);
 			} catch (\Throwable $e) {
-				$this->logger->warning('A provenance record could not be kept as file metadata.', ['exception' => $e]);
+				// The class only, here and below: a metadata or file failure can name paths or user ids (ASVS 5.0 V16.3).
+				$this->logger->warning('A provenance record could not be kept as file metadata ({class}).', ['app' => 'fadenstack_agent', 'class' => get_class($e)]);
 				return false;
 			}
 			if ($this->stored($fileId) === $json) {
@@ -150,7 +151,7 @@ class ProvenanceService {
 		} catch (FilesMetadataNotFoundException) {
 			return null;
 		} catch (\Throwable $e) {
-			$this->logger->warning('The file metadata could not be read.', ['exception' => $e]);
+			$this->logger->warning('The file metadata could not be read ({class}).', ['app' => 'fadenstack_agent', 'class' => get_class($e)]);
 			return null;
 		}
 	}
@@ -170,7 +171,7 @@ class ProvenanceService {
 				$this->copyFolder($source, $target);
 			}
 		} catch (\Throwable $e) {
-			$this->logger->warning('Provenance records could not be copied to a copy.', ['exception' => $e]);
+			$this->logger->warning('Provenance records could not be copied to a copy ({class}).', ['app' => 'fadenstack_agent', 'class' => get_class($e)]);
 		}
 	}
 
