@@ -65,7 +65,7 @@ watch(() => props.runtime.state.host, (host) => {
 })
 
 async function signIn() {
-	if (busy.value) {
+	if (busy.value || props.runtime.state.reload) {
 		return
 	}
 	busy.value = true
@@ -82,7 +82,7 @@ async function signIn() {
 }
 const clear = () => props.runtime.clear()
 async function pair() {
-	if (busy.value) {
+	if (busy.value || props.runtime.state.reload) {
 		return
 	}
 	const stop = new AbortController()
@@ -118,7 +118,7 @@ function cancelPairing() {
 	pairingStop?.abort(new DOMException('Pairing cancelled.', 'AbortError'))
 }
 async function connectShared() {
-	if (busy.value) {
+	if (busy.value || props.runtime.state.reload) {
 		return
 	}
 	busy.value = true
@@ -139,9 +139,13 @@ async function connectShared() {
 		busy.value = false
 	}
 }
+/** The new configuration takes effect only with a new page load (see SettingsChanged). */
+function reloadFiles() {
+	window.location.reload()
+}
 onMounted(() => {
 	void props.runtime.verify()
-	if (shared.value && !props.runtime.state.signedIn) {
+	if (shared.value && !props.runtime.state.signedIn && !props.runtime.state.reload) {
 		void connectShared()
 	}
 })
@@ -155,9 +159,15 @@ onUnmounted(() => {
 	<section class="fadenstack-panel" :aria-label="t('fadenstack_agent', 'Fadenstack Agent')">
 		<div class="fadenstack-panel-body">
 			<p v-if="!runtime.state.signedIn && (problem || runtime.state.error)" class="fadenstack-panel-message" role="alert">
-				{{ problem || runtime.state.error }}
+				{{ runtime.state.reload ? runtime.state.error : problem || runtime.state.error }}
 			</p>
-			<div v-if="!runtime.state.signedIn && shared" class="fadenstack-signin">
+			<div v-if="runtime.state.reload" class="fadenstack-signin">
+				<AgentAvatar :size="40" />
+				<NcButton type="button" variant="primary" @click="reloadFiles">
+					{{ t('fadenstack_agent', 'Reload Files') }}
+				</NcButton>
+			</div>
+			<div v-else-if="!runtime.state.signedIn && shared" class="fadenstack-signin">
 				<AgentAvatar :size="40" />
 				<NcLoadingIcon v-if="busy" />
 				<NcButton v-else

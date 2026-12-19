@@ -549,6 +549,8 @@ OC.L10N.register("fadenstack_agent", {
   "Own AI service": "Servicio de IA propio",
   "The agent switches when you save.": "El agente cambia cuando guarda.",
   "Try again": "Reintentar",
+  "The agent's configuration or your Nextcloud session changed. Reload Files to continue.": "La configuración del agente o su sesión de Nextcloud ha cambiado. Recargue Archivos para continuar.",
+  "Reload Files": "Recargar Archivos",
   "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Independiente: servicio de IA propio en {host}, elegido por su administrador. Nextcloud le transmite lo que usted envía, sin un servidor de Fadenstack.",
   "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Esta copia no tiene marca de IA, porque este navegador no pudo firmarla. Indique que el texto se creó con IA allí donde lo use."
 }, "nplurals=2; plural=(n != 1);");

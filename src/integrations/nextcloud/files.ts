@@ -88,6 +88,13 @@ const HISTORY_CONFLICTS: Record<string, string> = {
 	revalidation_not_needed: 'The recorded file revision is already current. Review the available Undo or Redo action.',
 }
 
+/**
+ * The person's Nextcloud session or the agent's configuration changed since the panel started. The panel's setup and the
+ * page's content security policy come from the page load, so only a reload picks up the new ones; starting the panel
+ * again from the old setup fails the same way.
+ */
+export class SettingsChanged extends Error {}
+
 export class NextcloudFiles implements FileApi {
 	constructor(readonly initial: Identity, private readonly nativeFetch: typeof fetch = globalThis.fetch.bind(globalThis)) {}
 	#cloudIdentity: ((signal?: AbortSignal) => Promise<string>) | undefined
@@ -558,7 +565,7 @@ export class NextcloudFiles implements FileApi {
 			|| now.serverUrl !== this.initial.serverUrl || now.agent !== this.initial.agent || !now.enabled
 			// Shared AI: another mode, AI service, model or kind of server starts the panel again.
 			|| (now.aiMode ?? 'server') !== (this.initial.aiMode ?? 'server') || sharedAiKey(now) !== sharedAiKey(this.initial)) {
-			throw new Error('The Nextcloud session or agent configuration changed. Reload and sign in again.')
+			throw new SettingsChanged(t('fadenstack_agent', 'The agent\'s configuration or your Nextcloud session changed. Reload Files to continue.'))
 		}
 	}
 

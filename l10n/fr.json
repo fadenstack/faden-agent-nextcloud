@@ -550,6 +550,8 @@
     "Own AI service": "Votre propre service d’IA",
     "The agent switches when you save.": "L’agent change quand vous enregistrez.",
     "Try again": "Réessayer",
+    "The agent's configuration or your Nextcloud session changed. Reload Files to continue.": "La configuration de l’agent ou votre session Nextcloud a changé. Rechargez Fichiers pour continuer.",
+    "Reload Files": "Recharger Fichiers",
     "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Autonome : votre propre service d’IA sur {host}, choisi par votre administrateur. Nextcloud lui transmet ce que vous envoyez, sans serveur Fadenstack.",
     "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Cette copie n’a pas de marquage IA, car ce navigateur n’a pas pu la signer. Indiquez que le texte a été créé avec l’IA là où vous l’utilisez."
   },

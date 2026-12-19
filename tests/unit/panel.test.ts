@@ -111,7 +111,7 @@ describe('Fadenstack Agent connection panel', () => {
 describe('Fadenstack Agent panel with shared AI', () => {
 	const sharedAi = { origin: 'http://ai.lan:11434', host: 'ai.lan', model: 'qwen3:4b', kind: 'ollama', check: null }
 	function sharedFixture(connectShared: () => Promise<void>) {
-		const state = shallowReactive({ host: undefined as unknown, signedIn: false, checking: false, error: '' })
+		const state = shallowReactive({ host: undefined as unknown, signedIn: false, checking: false, error: '', reload: false })
 		const host = { config: { binding: 'native-session' }, tokens: undefined, connectShared: vi.fn(connectShared), signIn: vi.fn(), offerSelection: vi.fn() }
 		const runtime = {
 			config: { userId: 'alice', binding: 'native-session', enabled: true, serverUrl: '', agent: '', development: false, aiMode: 'shared', sharedAi },
@@ -146,6 +146,19 @@ describe('Fadenstack Agent panel with shared AI', () => {
 		retry.click()
 		await vi.waitFor(() => expect(runtime.connected).toHaveBeenCalledOnce())
 		expect(host.connectShared).toHaveBeenCalledTimes(2)
+	})
+	it('asks for a reload, not another start, once the configuration changed (F-UI1)', async () => {
+		const { runtime, host } = sharedFixture(async () => {})
+		Object.assign(runtime.state, { reload: true, error: 'The agent\'s configuration or your Nextcloud session changed. Reload Files to continue.' })
+		const root = mountPanel(runtime)
+		await nextTick()
+		expect(root.textContent).toContain('The agent\'s configuration or your Nextcloud session changed. Reload Files to continue.')
+		const buttons = [...root.querySelectorAll('button')].map(button => button.textContent?.trim())
+		expect(buttons).toContain('Reload Files')
+		expect(buttons).not.toContain('Try again')
+		expect(root.querySelector('form')).toBeNull()
+		expect(host.connectShared).not.toHaveBeenCalled()
+		expect(runtime.ensure).not.toHaveBeenCalled()
 	})
 	it('names the AI service and the model in the details, not a Fadenstack server or a published agent', async () => {
 		const root = document.createElement('div')

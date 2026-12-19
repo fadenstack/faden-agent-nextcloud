@@ -34,7 +34,7 @@ describe('native cloud-token transport', () => {
 	it('rejects changed native identity/configuration before obtaining a token', async () => {
 		const { files, provider, fetcher } = fixture()
 		vi.mocked(axios.get).mockResolvedValue({ data: { ...identity, historyEnabled: false } })
-		await expect(files.history.list(new AbortController().signal)).rejects.toThrow('configuration changed')
+		await expect(files.history.list(new AbortController().signal)).rejects.toThrow('your Nextcloud session changed. Reload Files to continue.')
 		expect(provider).not.toHaveBeenCalled()
 		expect(fetcher).not.toHaveBeenCalled()
 	})
