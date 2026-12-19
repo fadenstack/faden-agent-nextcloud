@@ -101,7 +101,7 @@ class ScopePolicy {
 		}
 		return ['version' => hash('sha256', json_encode($stamp, JSON_THROW_ON_ERROR)), 'gatewayOrigin' => $configured,
 			'aiMode' => $shared ? Configuration::MODE_SHARED : Configuration::MODE_SERVER,
-			'developmentLoopback' => $development, 'boundedContentSearch' => $development && $this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0') === '1',
+			'developmentLoopback' => $development, 'boundedContentSearch' => !$shared && $development && $this->config->getAppValue(Application::APP_ID, 'files_bounded_content_enabled', '0') === '1',
 			// No scope policy of the organisation's own: the product default, under which Mail and Talk open for Normal data.
 			'defaultPolicy' => $this->isDefault(), ...$policy];
 	}
