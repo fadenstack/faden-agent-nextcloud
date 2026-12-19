@@ -34,7 +34,8 @@ use Psr\Log\LoggerInterface;
  * No #[UseSession]: Nextcloud closes the PHP session first, so the person's other requests go on.
  */
 final class RelayController extends Controller {
-	private const MAX_LIST_BYTES = 1048576;
+	/** A public provider's model list is near 1 MiB (19 Dec 2026); the relay reads at most 4 MiB and passes only what the SDK reads. */
+	private const MAX_LIST_BYTES = 4194304;
 	private const MAX_PROBE_BYTES = 1048576;
 	private const MAX_MODELS = 1000;
 

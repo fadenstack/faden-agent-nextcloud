@@ -118,6 +118,15 @@ switch ($case) {
 		$event($chunk($asked ? 'asked for the mark' : 'sent without the request'));
 		echo "data: [DONE]\n\n";
 		break;
+	case 'long-list':
+	case 'too-long-list':
+		// A public provider's list: many models, each with a long description and pricing. About 1.9 MiB, or about 4.4 MiB.
+		header('Content-Type: application/json');
+		$entry = static fn (int $i): array => ['id' => 'vendor/model-' . $i, 'object' => 'model', 'created' => 1, 'context_length' => 131072,
+			'description' => str_repeat('A model with a long description. ', 90), 'pricing' => ['prompt' => '0.000001', 'completion' => '0.000002'],
+			'architecture' => ['input_modalities' => ['text'], 'tokenizer' => 'Other'], 'supported_parameters' => ['tools', 'temperature']];
+		echo json_encode(['object' => 'list', 'data' => array_map($entry, range(1, $case === 'long-list' ? 600 : 1400))]);
+		break;
 	case 'probe':
 		header('Content-Type: application/json');
 		echo json_encode(match ($route) {

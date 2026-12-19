@@ -340,6 +340,16 @@ final class SharedAiRelayTest extends TestCase {
 		self::assertSame(['text', 'image'], $list['data'][1]['architecture']['input_modalities']);
 	}
 
+	/** A public provider's list near 1 MiB still loads; the relay reads at most 4 MiB of it and passes only the fields the SDK reads. */
+	public function testALongModelListLoadsAndAnOverlongOneIsRefused(): void {
+		[$status, $list] = $this->answer($this->controller('long-list', true)->models());
+		self::assertSame(200, $status);
+		self::assertCount(600, $list['data']);
+		self::assertSame(['id' => 'vendor/model-1', 'object' => 'model', 'created' => 1, 'architecture' => ['input_modalities' => ['text']]], $list['data'][0]);
+		[$status, $body] = $this->answer($this->controller('too-long-list', true)->models());
+		self::assertSame([502, RelayProblem::TOO_LARGE], [$status, $body['error']['code']]);
+	}
+
 	public function testTheProbesReturnOnlyWhatTheSdkReads(): void {
 		self::assertSame([200, ['version' => '0.11.0']], $this->answer($this->controller('probe')->version()));
 		[$status, $show] = $this->answer($this->controller('probe')->show());
