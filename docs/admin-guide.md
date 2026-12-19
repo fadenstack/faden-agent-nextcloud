@@ -26,7 +26,7 @@ the journal tables in your backups and in your records of processing.
 Only the undo and redo tools are optional; the journal above is written either
 way. History defaults off. For a deployment whose Fadenstack server accepts the
 prepare/dispatch checks below, set the app-owned flag with
-`occ config:app:set fadenstack_agent history_enabled --value=1` and reload Files.
+`occ config:app:set fadenstack_agent history_enabled --value=1` and reload open Nextcloud pages.
 An explicit native `scope_policy.tools` must include `nc_actions_undo`,
 `nc_actions_redo`, `nc_actions_reconcile` and `nc_actions_revalidate` for all four controls; empty policy
 adds them only when the flag is enabled. Publish each as destructive with the

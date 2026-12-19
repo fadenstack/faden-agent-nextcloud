@@ -43,12 +43,12 @@ The **Kind of server** can be OpenAI-compatible (other), OpenAI, Azure OpenAI, O
 3. Enter the **AI service address** and choose the **Kind of server**. The address is OpenAI-compatible and usually ends in `/v1`.
 4. Enter the **API key** if the service needs one.
 5. Set **Answers at the same time**. Turn on **Allow local addresses** or **Allow plain http** if your service needs it: see [Addresses](#addresses).
-6. Enter the **Model** and click **Save**. To pick from the service's list instead, save first, click **Load models**, choose under **Models on the service**, and save again.
+6. Click **Save**, then **Load models**. Choose a model under **Models on the service**. It appears in **Model**. A name you type in **Model** yourself overrides the list. Click **Save** again.
 7. Click **Check the connection**. Read the results and the note on the text watermark.
    ![The check's result for Ollama: a warning that it adds no text watermark, three results, and "The connection works."](images/own-ai/own-ai-check.png)
 8. Turn on **Enable integration** and click **Save**.
 
-People see the change after they reload Files.
+People see the change after they reload their open Nextcloud pages.
 
 ??? info "More about the check"
     The check shows the context length, tool use, pictures and problems, and the panel uses its result. Saving a new address, model or kind deletes the result, so run the check again after such a change. You can load models and run the check before **Enable integration** is on.

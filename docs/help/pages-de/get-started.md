@@ -47,7 +47,7 @@ Der Nextcloud-Administrator tut das einmal für alle.
    `https://ai.example.internal`. Sie muss mit `https://` beginnen.
 5. Tragen Sie bei **Kennung des veröffentlichten Agenten** den Agenten ein, den der Fadenstack-Administrator für
    Nextcloud veröffentlicht hat.
-6. Wählen Sie **Speichern**. Die Benutzer laden Dateien neu, um die neuen Einstellungen zu verwenden.
+6. Wählen Sie **Speichern**. Die Benutzer laden ihre geöffneten Nextcloud-Seiten neu, um die neuen Einstellungen zu verwenden.
 
 ![Der Bereich Fadenstack Agent unter Zusätzliche Einstellungen: der Schalter Integration aktivieren, Fadenstack-Serveradresse, Kennung des veröffentlichten Agenten, der Schalter Experimentell: Entwicklungsmodus (aus) mit seiner Warnung, und Speichern](images/start/admin-settings.png)
 

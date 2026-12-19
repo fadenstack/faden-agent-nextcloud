@@ -43,7 +43,7 @@ The Nextcloud administrator does this once for everyone.
 4. In **Fadenstack server origin**, enter your Fadenstack server's address, such as
    `https://ai.example.internal`. It must start with `https://`.
 5. In **Published agent identifier**, enter the agent that the Fadenstack administrator published for Nextcloud.
-6. Select **Save**. People reload Files to use the new settings.
+6. Select **Save**. People reload their open Nextcloud pages to use the new settings.
 
 ![The Fadenstack Agent section in Additional settings: the switch Enable integration, Fadenstack server origin, Published agent identifier, the switch Experimental: development mode (off) with its warning, and Save](images/start/admin-settings.png)
 

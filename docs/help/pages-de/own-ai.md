@@ -43,12 +43,12 @@ Als **Art des Servers** gibt es OpenAI-kompatibel (andere), OpenAI, Azure OpenAI
 3. Geben Sie die **Adresse des KI-Dienstes** ein und wählen Sie die **Art des Servers**. Die Adresse ist OpenAI-kompatibel und endet meist auf `/v1`.
 4. Geben Sie den **API-Schlüssel** ein, wenn der Dienst einen braucht.
 5. Legen Sie **Antworten gleichzeitig** fest. Schalten Sie **Lokale Adressen erlauben** oder **Unverschlüsseltes http erlauben** ein, wenn Ihr Dienst es braucht: siehe [Adressen](#addresses).
-6. Geben Sie das **Modell** ein und klicken Sie auf **Speichern**. Für die Liste des Dienstes speichern Sie zuerst, klicken auf **Modelle laden**, wählen unter **Modelle des Dienstes** und speichern erneut.
+6. Klicken Sie auf **Speichern** und dann auf **Modelle laden**. Wählen Sie ein Modell unter **Modelle des Dienstes**. Es erscheint in **Modell**. Ein selbst eingegebener Name in **Modell** hat Vorrang vor der Liste. Speichern Sie erneut.
 7. Klicken Sie auf **Verbindung prüfen**. Lesen Sie die Ergebnisse und den Hinweis zum Text-Wasserzeichen.
    ![Das Prüfergebnis für Ollama: eine Warnung zum fehlenden Text-Wasserzeichen, drei Ergebnisse und die Meldung, dass die Verbindung funktioniert](images/own-ai/own-ai-check.png)
 8. Schalten Sie **Integration aktivieren** ein und klicken Sie auf **Speichern**.
 
-Die Benutzer sehen die Änderung, wenn sie Dateien neu laden.
+Die Benutzer sehen die Änderung, wenn sie ihre geöffneten Nextcloud-Seiten neu laden.
 
 ??? info "Mehr zur Prüfung"
     Die Prüfung zeigt Kontextlänge, Tool-Nutzung, Bilder und Probleme. Das Panel nutzt ihr Ergebnis. Speichern Sie eine neue Adresse, ein neues Modell oder eine neue Art, wird das Ergebnis gelöscht. Prüfen Sie danach erneut. Modelle laden und prüfen können Sie schon, bevor **Integration aktivieren** eingeschaltet ist.
