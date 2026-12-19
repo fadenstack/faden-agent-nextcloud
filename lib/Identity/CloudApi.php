@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace OCA\FadenstackAgent\Identity;
 
+use OCA\FadenstackAgent\AppInfo\Application;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\Problem;
 use OCP\Http\Client\IClientService;
+use Psr\Log\LoggerInterface;
 
 /** Fixed authenticated agent routes. Never a caller-controlled fetch proxy. */
 final class CloudApi {
@@ -18,6 +20,7 @@ final class CloudApi {
 	public function __construct(
 		private Configuration $configuration,
 		private IClientService $clients,
+		private ?LoggerInterface $logger = null,
 	) {
 	}
 
@@ -46,7 +49,9 @@ final class CloudApi {
 			$client = $this->clients->newClient();
 			$url = $origin . ($route === 'provenance/anchors' ? '/v1/provenance/anchors' : '/v1/agents/' . rawurlencode($config['agent']) . '/' . $route);
 			$response = $payload === null ? $client->get($url, $options) : $client->post($url, $options);
-		} catch (\Throwable) {
+		} catch (\Throwable $error) {
+			// Which fixed route failed and how, nothing else: no token, address, body or message (ASVS 5.0 V16.3).
+			$this->logger?->warning('Fadenstack server call failed ({route}, {class}).', ['app' => Application::APP_ID, 'route' => $route, 'class' => get_class($error)]);
 			throw new Problem('The configured Fadenstack service is unavailable.', 503);
 		}
 		$body = null;
