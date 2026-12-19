@@ -51,7 +51,14 @@ Als **Art des Servers** gibt es OpenAI-kompatibel (andere), OpenAI, Azure OpenAI
 Die Benutzer sehen die Änderung, wenn sie ihre geöffneten Nextcloud-Seiten neu laden.
 
 ??? info "Mehr zur Prüfung"
-    Die Prüfung zeigt Kontextlänge, Tool-Nutzung, Bilder und Probleme. Das Panel nutzt ihr Ergebnis. Speichern Sie eine neue Adresse, ein neues Modell oder eine neue Art, wird das Ergebnis gelöscht. Prüfen Sie danach erneut. Modelle laden und prüfen können Sie schon, bevor **Integration aktivieren** eingeschaltet ist.
+    Die Prüfung zeigt Tool-Nutzung, Bilder und Probleme sowie bei Ollama, vLLM und SGLang die Kontextlänge. Das Panel nutzt ihr Ergebnis. Speichern Sie eine neue Adresse, ein neues Modell oder eine neue Art, wird das Ergebnis gelöscht. Prüfen Sie danach erneut. Modelle laden und prüfen können Sie schon, bevor **Integration aktivieren** eingeschaltet ist.
+
+??? info "Beispiel: OpenRouter"
+    OpenRouter ist hier ein Beispiel, keine Empfehlung. Manche Dienste, etwa OpenRouter, geben jede Anfrage an den Anbieter des gewählten Modells weiter. Dieser Anbieter erhält dann dieselben Daten wie der Dienst: siehe [Was an den Dienst geht](#what-goes-to-the-service). Nennen Sie auch diesen Anbieter in der Datenschutzerklärung Ihrer Organisation, und prüfen Sie, wo er Daten verarbeitet.
+
+    ![Die Einstellungen des Agenten mit eigenem KI-Dienst: OpenRouter unter https://openrouter.ai/api/v1, Modell qwen/qwen3-14b, 3 Antworten gleichzeitig](images/own-ai/own-ai-settings-openrouter.png)
+
+    ![Das Prüfergebnis für OpenRouter: eine Warnung, dass offen ist, ob Text ein Wasserzeichen bekommt, zwei Ergebnisse und die Erfolgsmeldung](images/own-ai/own-ai-check-openrouter.png)
 
 ## Was an den Dienst geht {#what-goes-to-the-service}
 

@@ -51,7 +51,14 @@ The **Kind of server** can be OpenAI-compatible (other), OpenAI, Azure OpenAI, O
 People see the change after they reload their open Nextcloud pages.
 
 ??? info "More about the check"
-    The check shows the context length, tool use, pictures and problems, and the panel uses its result. Saving a new address, model or kind deletes the result, so run the check again after such a change. You can load models and run the check before **Enable integration** is on.
+    The check shows tool use, pictures and problems, and for Ollama, vLLM and SGLang also the context length. The panel uses its result. Saving a new address, model or kind deletes the result, so run the check again after such a change. You can load models and run the check before **Enable integration** is on.
+
+??? info "Example: OpenRouter"
+    OpenRouter is an example here, not a recommendation. Some services, such as OpenRouter, pass each request on to the provider of the chosen model. That provider then gets the same data as the service: see [What goes to the service](#what-goes-to-the-service). Name that provider in your organisation's privacy policy too, and check where it processes data.
+
+    ![The agent's settings with Own AI service chosen: OpenRouter at https://openrouter.ai/api/v1, the model qwen/qwen3-14b, 3 answers at the same time](images/own-ai/own-ai-settings-openrouter.png)
+
+    ![The check's result for OpenRouter: a warning that it is not known whether text gets a watermark, two results, and "The connection works."](images/own-ai/own-ai-check-openrouter.png)
 
 ## What goes to the service
 
