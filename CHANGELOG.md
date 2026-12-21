@@ -14,6 +14,109 @@ field that reaches the organisation's server; or a changed default or purpose. T
 flag is information for the organisation; whether a works agreement is needed stays
 with it.
 
+## [0.2.0] - 2026-12-22
+
+The first stable release, on the App Store's stable channel. An administrator can now run the agent with the
+organisation's own AI service instead of a Fadenstack server. With an own AI service, the agent only reads.
+Update from 0.2.0-beta.3.
+
+### Security fixes
+
+- **What the agent reads stays marked as data (affects 0.2.0-beta.3, low severity).** Text the agent reads
+  from your apps now stays inside its data mark when a long result is cut or read in parts. The app now uses the
+  Fadenstack SDK 0.3.3.
+- **Errors in Nextcloud's log (affects 0.2.0-beta.1 to 0.2.0-beta.3, low severity).** Five warnings no longer write the whole
+  error into Nextcloud's log, only a fixed text and the kind of error. They come from the guarded Files action, sharing
+  and the AI mark's metadata.
+- **Deleted accounts (affects 0.2.0-beta.1 to 0.2.0-beta.3, low severity).** If erasing a deleted account's agent history
+  fails, Nextcloud now tries again every hour until it succeeds. If Nextcloud cannot queue that retry, the history
+  still expires as usual: its content after 7 days, and the rest 30 days after that. The warning names only the kind of error.
+- **Sign out with a Fadenstack server (affects 0.2.0-beta.1 to 0.2.0-beta.3, low severity).** **Sign out** in
+  the panel now ends this device's sign-in on the Fadenstack server, also when the page closes or reloads right away.
+
+### New
+
+- **Own AI service.** On the settings page, an administrator picks **Fadenstack server** or **Own AI service**. With an
+  own AI service, the agent uses an OpenAI-compatible service that your organisation runs or rents.
+- With an own AI service, the agent only reads. It creates, changes, moves and deletes nothing, and sends no mail or
+  chat message. Writing stays with a Fadenstack server.
+- With an own AI service, people's questions and chat history go to that service. So do their time zone and local
+  time, and what the agent reads for them. Name the service in your organisation's privacy policy.
+- With an own AI service, the app's requests from the browser go only to Nextcloud. The service's key stays in
+  Nextcloud, encrypted. Nextcloud does not show the key again, not even to administrators.
+- You choose from 11 kinds of server, such as Ollama, vLLM, LiteLLM or OpenRouter. The settings page says which kinds
+  mark text with a watermark. The agent asks SGLang and vLLM for theirs.
+- **Load models** lists the service's models. **Check the connection** tests the service, for example its context length
+  and whether the model can use tools.
+- With an own AI service, an answer you copy out of the panel as formatted text carries an AI mark. The mark names a
+  record that your browser signed and keeps. Plain text stays unchanged.
+- With an own AI service, the agent refuses data that an administrator classed as Protected.
+- The Help has a new page, **Your own AI**, with a table of what works with each setup, pictures and an example with
+  OpenRouter.
+
+### Fixed
+
+- A search in Files now asks for at least 10 results. Before, a small model could ask for 1 result and then say that a
+  file did not exist.
+- A panel that was open while an administrator changed the agent's settings no longer clears itself every 15 seconds. It asks once, in the person's language,
+  to reload the open Nextcloud pages.
+- With a Fadenstack server, a Nextcloud write can lose its answer, for example after a time-out. It is now reported as
+  not confirmed and is not sent again.
+- With a Fadenstack server, a failed call to that server now writes one warning to Nextcloud's log. It names the call
+  and the kind of error, and holds no token, address or content. Before, nothing was written.
+
+### Data fields
+
+Compared with 0.2.0-beta.3. Mode G is governed (with a Fadenstack server), mode O is an own AI service.
+
+| Change | Field | Where | Mode | Purpose | Default and who can switch it | Retention | Works agreement? |
+|---|---|---|---|---|---|---|---|
+| Added | Which AI the agent uses (`ai_mode`) | App config on the Nextcloud server | G, O | Choose a Fadenstack server or an own AI service | A Fadenstack server: no value is stored until an administrator saves the mode, so an update changes nothing; an administrator | Kept when the app is switched off or removed | Yes: it decides whether questions go to an own AI service |
+| Added | The own AI service's address, kind of server and model. How many answers may run at the same time (1 to 50). The switches for local addresses and plain http. The last check's result, without the model list and address (`shared_ai_*`) | App config on the Nextcloud server | O | Reach the service and limit the load | 3 answers at the same time; both switches off; an administrator | Kept when the app is switched off or removed | Yes: the address names who receives them |
+| Added | The service's API key (`shared_ai_key`), sealed with Nextcloud's encryption together with the address; never sent to a browser | App config on the Nextcloud server | O | Sign in at the service | Optional; an administrator | Until **Remove key**, a new address without a key, or `occ`; kept when the app is removed | No |
+| Added | A table of running answers (`oc_fdn_ai_leases`): a slot, a SHA-256 hash of the user id, a random value, the expiry; no content | The Nextcloud database | O | One running answer per person, and the administrator's limit for all | No switch | 30 seconds, renewed while an answer runs; deleted at its end, on expiry, when the account is deleted and when the app is removed | Yes: it records that a person has an answer running |
+| Added | Questions and chat history, time zone and local time. What the agent reads: file and folder names and details, and file text. Calendar entries, tasks, contacts, mails and Talk messages where the administrator allows them. No Nextcloud user id, name or e-mail | The request to the organisation's own AI service | O | Answer the person | Only when an administrator picks an own AI service | As the organisation agrees with the service. Nextcloud keeps no copy | Yes |
+| Added | The AI mark of a copied answer. A record signed with a key in the browser holds hashes of the content, the model's name and the device clock's time. No user id, address or service name | The copied answer; the browser's storage for this Nextcloud user and address | O | Show that an answer was made with AI | On; no switch | Until **Your data in this browser** or the site's data is cleared | Yes |
+| Added | The agent's log in the browser (with a Fadenstack server it exists since 0.2.0-beta.3): names, ids, counts, times and outcomes; never questions, answers or results | The browser's storage | O | Find faults | On; no switch | 500 entries or 7 days | Yes |
+| Added | A background job that retries the erasure of a deleted account's agent history. It is keyed by the owner hash the history tables hold, not by the user id | Nextcloud's background jobs | G, O | Finish the erasure | No switch | Until the erasure succeeds | No |
+| Changed | Five warnings: only a fixed text and the kind of error | Nextcloud's log | G, O | Report a fault without the error's text | No switch | As Nextcloud's log | No |
+| Added | One warning per failed call to the Fadenstack server: the call and the kind of error. With an own AI service, one warning per unexpected failure, with only the kind of error. Refusals, such as the rate limit, a rejected key, a timeout or an unreachable service, write none | Nextcloud's log | G, O | Report a fault | No switch | As Nextcloud's log | Yes: Nextcloud adds the user to every log line |
+
+### Known limitations
+
+These are the known limits of 0.2.0, in both modes unless a line says otherwise. Two more, found by the fault tests,
+are on the [known limitations](docs/known-limitations.md) page.
+
+- If the AI service runs on vLLM, SGLang or llama.cpp, the thinking levels **Low**, **Medium** and **High** all only turn thinking on. They do not change how long the model thinks.
+- With an own AI service, a person cannot connect an AI of their own, such as their own Ollama.
+- With an own AI service, someone who receives a copied answer cannot check the mark's signature, and the panel offers
+  no check. The record holds the computer's clock time; nothing carries a time-stamp.
+- With an own AI service, **Stop** can take up to about 5 seconds to end an answer while the service sends nothing.
+- **Check the connection** shows a context length only for Ollama, vLLM and SGLang.
+- A model can still be misled by text it reads. Its answer can then be wrong or carry a misleading link. With a
+  Fadenstack server, read each card before you allow a change.
+- The data mark does not cover every name. The name of a file you include stands outside it, and the agent's own
+  receipt for a change can repeat a name.
+- A model can write a call to a tool as text, for example `[Tool call of nc_tasks_create with {...}]`, instead of
+  making the call. Nothing is changed then; ask again.
+- A file shared with you with download turned off ("Allow download and sync" unticked) is metadata only for the agent:
+  it sees the file's name and details, not its contents.
+- A PDF that takes longer than 10 seconds to read is not read.
+- The agent works in Mail and Talk only with the versions listed under Fixed in 0.2.0-beta.3. On Nextcloud 32 that is
+  Mail only, and on Nextcloud 31 neither app. When a later release line of Mail or Talk is installed, the agent has no
+  tools for that app until a release of Fadenstack Agent supports it.
+- Some editors drop the AI mark of a copied answer when you paste it. The Help's "AI marks" page lists the ones tested.
+- Some messages can be in English: those from the Nextcloud server's side of the app (for example "The selected file
+  changed. Select and include it again."), and those from the Fadenstack server or, with an own AI service, the
+  service's error texts.
+- **Experimental: development mode** is off by default and for testing only. With a Fadenstack server, it unlocks the
+  untested tools described under 0.2.0-beta.1. With an own AI service, those apps stay off. In both modes, it allows
+  HTTP on localhost.
+- The limits of the beta versions, as they stood then: [known limitations](docs/known-limitations.md).
+
+Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
+<https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).
+
 ## [0.2.0-beta.3] - 2026-12-14
 
 A repair of the 0.2 preview, on the App Store's beta channel: Mail and Talk work
