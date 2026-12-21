@@ -14,7 +14,7 @@ field that reaches the organisation's server; or a changed default or purpose. T
 flag is information for the organisation; whether a works agreement is needed stays
 with it.
 
-## [0.2.0] - 2026-12-22
+## [0.2.0] - 2026-12-21
 
 The first stable release, on the App Store's stable channel. An administrator can now run the agent with the
 organisation's own AI service instead of a Fadenstack server. With an own AI service, the agent only reads.
