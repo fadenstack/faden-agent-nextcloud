@@ -7,6 +7,12 @@ if (getenv('FADEN_DISPOSABLE_TEST') !== 'lifecycle-20261028') {
 }
 define('OC_CONSOLE', 1);
 require '/var/www/html/lib/base.php';
+// A refusal must not end in silence with exit 0: name it and fail (for example a safety pause left by another script).
+set_exception_handler(static function (Throwable $error): never {
+	fwrite(STDERR, json_encode(['error' => $error::class, 'reason' => $error instanceof \OCA\FadenstackAgent\History\JournalException ? $error->reason : null,
+		'line' => $error->getLine(), 'file' => basename($error->getFile())], JSON_THROW_ON_ERROR) . "\n");
+	exit(1);
+});
 
 use OCA\FadenstackAgent\History\AccessResolverRegistry;
 use OCA\FadenstackAgent\History\JournalCipher;

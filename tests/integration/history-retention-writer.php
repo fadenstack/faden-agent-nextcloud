@@ -2,6 +2,18 @@
 
 declare(strict_types=1);
 
+/*
+ * Writer-side journal retention, in a disposable test container only, as www-data, with the users faden-workflow-lab
+ * and pilot-bob present: FADEN_DISPOSABLE_TEST=writer-20261028 php history-retention-writer.php <mode>.
+ * The modes share global journal state (the retention cursor and the safety barriers), so start from a fresh journal.
+ * - baseline and edge-before run on the package before e227f4c (the 0.1.9 reader). They assert the behaviour before
+ *   that fix, so on later code they fail by design.
+ * - On the current package, in this order: seed, writer, rollback, edge-after; race-setup, then race-a, race-b,
+ *   race-dispatch and race-finish at the same time, then race-verify; audit, cursor, legacy, rollback-global, aged,
+ *   ui-seed; secret-seed, then secret-expire with the Nextcloud secret changed, then secret-restored with it restored.
+ *   snapshot prints table hashes at any point. legacy leaves a global safety pause by design; aged and ui-seed run
+ *   while it stands, and secret-seed removes it.
+ */
 if (getenv('FADEN_DISPOSABLE_TEST') !== 'writer-20261028') {
 	exit(2);
 }
@@ -148,6 +160,11 @@ $accounting = static function (string $case) use ($store, $query, $assert): void
 		$exact = $exact && $stats['unattributedEntries'] === $unknown['entries'] && $stats['unattributedBytes'] === $unknown['bytes'];
 	}
 	$assert($case, $exact);
+};
+// A single bounded maintenance call walks by action id from the stored cursor and does not wrap around. A check that
+// expects one call to reach a new row (whose id is random) starts the walk at the start of the journal.
+$walkFromStart = static function () use ($db): void {
+	$db->executeStatement('UPDATE *PREFIX*fdn_jr_control SET cursor_id = ?, generation = ? WHERE control_name = ?', ['', 0, 'retention']);
 };
 if ($mode === 'baseline' || $mode === 'seed') {
 	$control = $db->executeQuery('SELECT COUNT(*) AS count FROM *PREFIX*fdn_jr_control');
@@ -518,6 +535,7 @@ if ($mode === 'baseline' || $mode === 'seed') {
 	$db->executeStatement('DELETE FROM *PREFIX*fdn_jr_alloc WHERE action_id = ?', [$marker['legacyDue']['entry']['id']]);
 	$damaged = $store->get($future['entry']['id']);
 	$clock->value += 2;
+	$walkFromStart(); // 'cursor' leaves the cursor mid-journal
 	$journal->pruneExpired(1000);
 	$assert('expired allocation-less legacy record is deleted without guessed ownership', $store->get($due['entry']['id']) === null && $store->attempts($due['entry']['id']) === []);
 	$assert('unexpired allocation-less record remains byte-exact', $store->get($future['entry']['id']) === $damaged);
@@ -560,6 +578,9 @@ if ($mode === 'baseline' || $mode === 'seed') {
 	$assert('minimal denials survive later key restoration and expiry cycles', $store->blocked($owner->ownerHash) && $store->blocked($identity('writer-legacy')->ownerHash));
 	$accounting('aged cleanup and orphan removal keep all attributed counters exact');
 } elseif ($mode === 'secret-seed') {
+	// Fixture scenario setup only: the key-loss scenario starts without legacy's global pause, so its checks see the
+	// owner's own denial. An application never clears the pause here.
+	$db->executeStatement('DELETE FROM *PREFIX*fdn_jr_barriers WHERE owner_hash = ?', ['*']);
 	$clock->value += 3;
 	$user('writer-secret');
 	$marker['secret']['due'] = $prepare('secret-due', 1);
@@ -572,6 +593,7 @@ if ($mode === 'baseline' || $mode === 'seed') {
 	$user('writer-secret');
 	$future = $marker['secret']['future'];
 	$denied('changing the actual Nextcloud secret makes old snapshots unavailable', fn () => $journal->preview($identity('writer-secret'), $future['entry']['id']), 'journal_integrity');
+	$walkFromStart();
 	$journal->pruneExpired(1000);
 	$assert('actual key-loss cleanup deletes due data without the old key', $store->get($marker['secret']['due']['entry']['id']) === null);
 	$assert('actual key-loss cleanup preserves unexpired ciphertext byte-exact', $store->get($future['entry']['id']) === $marker['secret']['original']);
@@ -592,6 +614,7 @@ if ($mode === 'baseline' || $mode === 'seed') {
 	$user('writer-new-key');
 	$denied('new-key data is not silently rewrapped when the original key is restored', fn () => $journal->preview($identity('writer-new-key'), $marker['secret']['newKey']['entry']['id']), 'journal_integrity');
 	$clock->value += 604801;
+	$walkFromStart();
 	$journal->pruneExpired(1000);
 	$id = $marker['secret']['newKey']['entry']['id'];
 	$assert('new-key data also expires without retaining its old key', $store->get($id) === null && $store->attempts($id) === [] && $store->allocation($id) === null);

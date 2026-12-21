@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+/*
+ * Reader-side journal retention, in a disposable test container only, as www-data, with the users faden-workflow-lab
+ * and pilot-bob present: FADEN_DISPOSABLE_TEST=retention-20261028 php history-retention.php <mode>.
+ * - baseline runs on the package before the reader (it reproduces the v0.1.8 trigger), so on later code it fails by design.
+ * - On the current package: reader-seed, reader, maintenance. maintenance needs the server stub
+ *   (tests/integration/fadenstack-stub.php, with the app pointed at it) for its broker step.
+ */
 if (getenv('FADEN_DISPOSABLE_TEST') !== 'retention-20261028') {
 	exit(2);
 }
@@ -206,9 +213,15 @@ if ($mode === 'baseline' || $mode === 'reader-seed') {
 	$journal->expire($identity);
 	$assert('original header restored before writer deletion can still be processed', $store->get($bad['id'])['payload'] === null);
 	$db->executeStatement('INSERT INTO *PREFIX*fdn_jr_barriers (owner_hash, reason, created_at) VALUES (?, ?, ?)', [$identity->ownerHash, 'unreadable_claim', $clock->value]);
+	$config = Server::get(\OCP\IConfig::class);
+	$historySetting = $config->getAppValue('fadenstack_agent', 'history_enabled', '0');
 	try {
 		$broker = Server::get(\OCA\FadenstackAgent\Service\FileService::class);
-		$config = Server::get(\OCP\IConfig::class);
+		// File marks are always on (Configuration::fileProvenanceEnabled), so a proposal needs a verified principal and its
+		// token. The server stub answers both: start tests/integration/fadenstack-stub.php and point the app at it first.
+		$token = 'synthetic-principal-token-aaaa';
+		$broker->bindCloudPrincipal(Server::get(\OCA\FadenstackAgent\Identity\CloudIdentityVerifier::class)->verify($token));
+		$broker->bindCloudToken($token);
 		$config->setAppValue('fadenstack_agent', 'history_enabled', '0');
 		$selected = $broker->select($folder->get('good.md')->getId());
 		$read = $broker->read($selected['id']);
@@ -240,6 +253,7 @@ if ($mode === 'baseline' || $mode === 'reader-seed') {
 			$db->executeStatement('DELETE FROM *PREFIX*fdn_jr_barriers WHERE owner_hash = ?', ['*']);
 		}
 	} finally {
+		$config->setAppValue('fadenstack_agent', 'history_enabled', $historySetting);
 		$session->setUser(Server::get(IUserManager::class)->get($uid));
 		$db->executeStatement('DELETE FROM *PREFIX*fdn_jr_barriers WHERE owner_hash = ?', [$identity->ownerHash]);
 	}
