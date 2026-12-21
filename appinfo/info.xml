@@ -89,9 +89,11 @@ Politique de confidentialité et conditions (en anglais) : https://fadenstack.c
 	<website>https://fadenstack.com</website>
 	<bugs>https://github.com/fadenstack/faden-agent-nextcloud/issues</bugs>
 	<repository type="git">https://github.com/fadenstack/faden-agent-nextcloud</repository>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/help/pages/images/index/drawer.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/help/pages/images/marks/front-matter.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/help/pages/images/ask/card.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/store/cover.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/index/drawer.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/ask/card.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/marks/front-matter.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/store/own-ai-settings-window.png</screenshot>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="31" max-version="35"/>
