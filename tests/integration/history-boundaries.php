@@ -54,6 +54,8 @@ $broker = Server::get(FileService::class);
 $cloud = Server::get(CloudIdentityVerifier::class);
 $principal = $cloud->verify($token);
 $broker->bindCloudPrincipal($principal);
+// A write asks the server for the marking policy with the person's token (file marks are always on since 7 Dec 2026).
+$broker->bindCloudToken($token);
 $identity = $broker->pairedHistoryIdentity($principal);
 $context = $broker->select($file->getId());
 $read = $broker->read($context['id']);
