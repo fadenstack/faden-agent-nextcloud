@@ -128,24 +128,24 @@ Mit einem eigenen KI-Dienst wird eine Antwort, die ein Benutzer aus dem Panel ko
 Der Browser des Benutzers signiert den Nachweis, mit einem Schlüssel, den er bei der ersten Nutzung erzeugt. Weder Nextcloud noch ein Fadenstack-Server signiert ihn.
 
 ??? info "Mehr zum Schlüssel und zu den Nachweisen"
-    Der Browser hat einen Schlüssel pro Browserprofil, Nextcloud-Adresse und Nextcloud-Benutzer. Nach dem Löschen der Website-Daten entsteht ein neuer Schlüssel. Das gilt auch für einen anderen Browser, einen anderen Computer oder ein privates Fenster. Frühere Kennzeichnungen lassen sich weiter prüfen, weil jede ihren eigenen öffentlichen Schlüssel trägt. Mit dem neuen Schlüssel lassen sie sich aber nicht verbinden.
+    Der Browser hat einen Schlüssel pro Browserprofil, Nextcloud-Adresse und Nextcloud-Benutzer. Nach dem Löschen der Website-Daten entsteht ein neuer Schlüssel. Das gilt auch für einen anderen Browser, einen anderen Computer oder ein privates Fenster.
 
-    Der Browser speichert die signierten Nachweise und ein Protokoll mit höchstens 2.000 Einträgen, ohne Inhalte. Das Entfernen der Daten unter **Ihre Daten in diesem Browser** löscht beides und den Schlüssel. Die nächste Kopie erzeugt einen neuen Schlüssel.
+    Der Browser speichert die signierten Nachweise und ein Protokoll mit höchstens 2.000 Einträgen, ohne Inhalte. Das Entfernen der Daten unter **Ihre Daten in diesem Browser** löscht beides und den Schlüssel. Danach kann niemand frühere Kennzeichnungen mit ihren Nachweisen abgleichen. Die nächste Kopie erzeugt einen neuen Schlüssel.
 
     Schlägt das Signieren fehl, zeigt das Panel die Antwort trotzdem als KI-generiert und bietet die Kopie an. Eine Kopie ohne Kennzeichnung bekommt einen Hinweis im Panel, bis der Benutzer ihn schließt.
 
-### Was eine Kennzeichnung beweist {#what-a-mark-proves}
+### Was eine Kennzeichnung zeigt {#what-a-mark-proves}
 
-- Ein Schlüssel, der in diesem Browserprofil für diese Nextcloud-Adresse liegt, hat den Nachweis signiert.
-- Der kopierte Text passt noch zum Nachweis.
+- Die Kopie ist als KI-generiert gekennzeichnet, in einer Form, die Programme lesen können.
+- Sie nennt die ID eines Nachweises, den der Browser signiert hat.
 
-Jeder kann die Signatur mit dem öffentlichen Schlüssel prüfen, den die Kennzeichnung trägt.
+Wer den kopierten Text erhält, kann die Signatur nicht prüfen. Die Kennzeichnung trägt nur die ID des Nachweises, und der Nachweis bleibt in dem Browser, der ihn signiert hat. Auch das Panel bietet keine Prüfung.
 
 ### Was eine Kennzeichnung nicht beweist {#what-a-mark-does-not-prove}
 
 - **Wer signiert hat.** Jedes Skript unter dieser Nextcloud-Adresse in diesem Browserprofil kann den Schlüssel nutzen. Dazu gehören das Panel des Agenten, andere Nextcloud-Apps und Browser-Erweiterungen, die auf die Seite zugreifen können.
-- **Woher sie stammt.** Das Zertifikat der Kennzeichnung ist selbst signiert. Sein Name „Fadenstack device signer“ zeigt nicht, woher die Kennzeichnung stammt. Ein Prüfprogramm zeigt den Unterzeichner als unbekannt.
-- **Welche Person.** Die Kennzeichnung enthält keine Nextcloud-Benutzer-ID, keinen Namen, keine E-Mail-Adresse und keine Adresse. Ihre Schlüssel-ID ist für jede Kennzeichnung mit diesem Schlüssel gleich.
+- **Woher sie stammt.** Das Zertifikat des Nachweises ist selbst signiert. Sein Name „Fadenstack device signer“ zeigt nicht, woher der Nachweis stammt.
+- **Welche Person.** Weder die Kennzeichnung noch ihr Nachweis enthält eine Nextcloud-Benutzer-ID, einen Namen, eine E-Mail-Adresse oder eine Adresse.
 - **Wann.** Der Nachweis trägt die Zeit der Computeruhr und keinen Zeitstempel.
 - **Ein Text-Wasserzeichen.** Ob der KI-Dienst den Text mit einem Wasserzeichen versehen hat, ist eine eigene Frage: siehe [Text-Wasserzeichen](#text-watermark).
 

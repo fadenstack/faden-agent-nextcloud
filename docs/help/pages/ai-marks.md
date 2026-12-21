@@ -2,7 +2,7 @@
 
 What the agent writes is marked as made by AI, so that you and others can tell. A file it saves carries a signed
 record in Nextcloud, a Markdown file also shows the mark at its top, and formatted text you copy out of the chat
-carries a hidden mark. Keep these marks when you edit or pass the text on.
+carries an embedded mark. Keep these marks when you edit or pass the text on.
 
 ![A summary the agent wrote, open in Nextcloud Text: the FRONT MATTER box with ai-generated: true and the ai-record-id above the text](images/marks/front-matter.png)
 
@@ -51,10 +51,11 @@ carries no AI mark** is on in the settings (the gear in the panel's header).
 
 ## In answers you copy
 
-When you copy an answer with its copy button, the copied formatted text carries a hidden AI mark with the record's
-number. Plain text is copied as it is, and code is not marked. Of the editors tested, TinyMCE and CKEditor 5 keep
-the mark when you paste, and Gmail keeps its title; Outlook on the web, Lexical, ProseMirror, Quill, Slate and Tiptap
-drop it; Word and the Outlook app are not tested. Do not rely on the mark after a paste.
+When you copy an answer with its copy button, the copied formatted text carries an embedded AI mark with the record's
+number. It is an attribute and a title in the text's HTML. Some programs show the title as a tooltip. Plain text is
+copied as it is, and code is not marked. Of the editors tested, TinyMCE and CKEditor 5 keep the mark when you paste,
+and Gmail keeps its title; Outlook on the web, Lexical, ProseMirror, Quill, Slate and Tiptap drop it; Word and the
+Outlook app are not tested. Do not rely on the mark after a paste.
 
 If your organisation requires the mark and it cannot be added, nothing is copied and the panel says **Not copied:
 this answer could not be marked as AI-generated, and your organisation requires it.**

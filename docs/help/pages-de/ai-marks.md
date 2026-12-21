@@ -1,9 +1,9 @@
 # KI-Kennzeichnung {#ai-marks}
 
-Was der Agent schreibt, ist als KI-generiert gekennzeichnet, damit Sie und andere es erkennen können. Eine Datei,
-die er speichert, trägt in Nextcloud einen signierten Nachweis, eine Markdown-Datei zeigt die Kennzeichnung
-zusätzlich an ihrem Anfang, und formatierter Text, den Sie aus dem Chat kopieren, trägt eine verborgene Kennzeichnung.
-Behalten Sie diese Kennzeichnungen bei, wenn Sie den Text bearbeiten oder weitergeben.
+Was der Agent schreibt, ist als KI-generiert gekennzeichnet, damit Sie und andere es erkennen können. Eine Datei, die
+er speichert, trägt in Nextcloud einen signierten Nachweis, eine Markdown-Datei zeigt die Kennzeichnung zusätzlich an
+ihrem Anfang, und formatierter Text, den Sie aus dem Chat kopieren, trägt eine eingebettete Kennzeichnung. Behalten
+Sie diese Kennzeichnungen bei, wenn Sie den Text bearbeiten oder weitergeben.
 
 ![Eine vom Agenten geschriebene Zusammenfassung in Nextcloud Text: der Kasten FRONT MATTER mit ai-generated: true und der ai-record-id über dem Text](images/marks/front-matter.png)
 
@@ -54,10 +54,11 @@ Kopfzeile des Panels).
 
 ## In Antworten, die Sie kopieren {#in-answers-you-copy}
 
-Kopieren Sie eine Antwort mit ihrer Kopieren-Schaltfläche, trägt der kopierte formatierte Text eine verborgene
-KI-Kennzeichnung mit der Nummer des Nachweises. Reiner Text wird unverändert kopiert, und Code wird nicht
-gekennzeichnet. Von den getesteten Editoren behalten TinyMCE und CKEditor 5 die Kennzeichnung beim Einfügen, und
-Gmail behält ihren Titel; Outlook im Web, Lexical, ProseMirror, Quill, Slate und Tiptap verwerfen sie; Word und die
+Kopieren Sie eine Antwort mit ihrer Kopieren-Schaltfläche, trägt der kopierte formatierte Text eine eingebettete
+KI-Kennzeichnung mit der Nummer des Nachweises. Sie besteht aus einem Attribut und einem Titel im HTML des Textes.
+Manche Programme zeigen den Titel als Tooltip. Reiner Text wird unverändert kopiert, und Code wird nicht
+gekennzeichnet. Von den getesteten Editoren behalten TinyMCE und CKEditor 5 die Kennzeichnung beim Einfügen, und Gmail
+behält ihren Titel; Outlook im Web, Lexical, ProseMirror, Quill, Slate und Tiptap verwerfen sie; Word und die
 Outlook-App sind nicht getestet. Verlassen Sie sich nach dem Einfügen nicht auf die Kennzeichnung.
 
 Verlangt Ihre Organisation die Kennzeichnung und lässt sie sich nicht anbringen, wird nichts kopiert, und das Panel

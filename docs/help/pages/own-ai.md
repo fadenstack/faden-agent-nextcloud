@@ -128,24 +128,24 @@ With an own AI service, an answer a person copies out of the panel is marked as 
 The person's browser signs the record, with a key it makes on first use. Neither Nextcloud nor a Fadenstack server signs it.
 
 ??? info "More about the key and the records"
-    The browser keeps one key per browser profile, Nextcloud address and Nextcloud user. Clearing the site's data, another browser, another computer or a private window means a new key on first use. Earlier marks still verify, because each carries its own public key. But they cannot be linked to the new key.
+    The browser keeps one key per browser profile, Nextcloud address and Nextcloud user. Clearing the site's data, another browser, another computer or a private window means a new key on first use.
 
-    The browser keeps the signed records and a log of at most 2,000 entries, without content. Removing the data under **Your data in this browser** deletes them and the key. The next copy makes a new key.
+    The browser keeps the signed records and a log of at most 2,000 entries, without content. Removing the data under **Your data in this browser** deletes them and the key. After that, no one can check earlier marks against their records. The next copy makes a new key.
 
     If signing fails, the answer is still shown as made with AI, and the copy is still offered. A copy without its mark gets a note in the panel until the person closes it.
 
-### What a mark proves
+### What a mark shows {#what-a-mark-proves}
 
-- A key held in that browser profile, for that Nextcloud address, signed the record.
-- The copied text still matches the record.
+- The copy is labelled as made with AI, in a form that programs can read.
+- It names the id of a record that the browser signed.
 
-Anyone can check the signature with the public key that the mark carries.
+Someone who receives the copied text cannot check the signature. The mark carries only the record's id, and the record stays in the browser that signed it. The panel offers no check either.
 
 ### What a mark does not prove
 
 - **Who signed.** Any script on that Nextcloud address in that browser profile can use the key. These include the agent's panel, other Nextcloud apps, and browser extensions that can access the page.
-- **Where it came from.** The mark's certificate is self-signed. Its name, "Fadenstack device signer", does not show where the mark came from. A verifier shows the signer as unknown.
-- **Which person.** The mark carries no Nextcloud user id, name, e-mail or address. Its key id is the same for every mark made with that key.
+- **Where it came from.** The record's certificate is self-signed. Its name, "Fadenstack device signer", does not show where the record came from.
+- **Which person.** The mark and its record carry no Nextcloud user id, name, e-mail or address.
 - **When.** The record carries the computer's clock and no time-stamp.
 - **A text watermark.** Whether the AI service watermarked the text is a separate question: see [Text watermark](#text-watermark).
 
