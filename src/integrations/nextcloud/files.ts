@@ -504,6 +504,15 @@ export class NextcloudFiles implements FileApi {
 		if (new URL(url, location.href).origin !== location.origin) {
 			throw new Error('The Nextcloud request origin changed.')
 		}
+		// After sending, a lost answer (a time-out, a dropped connection) or one that is not the app's JSON (a proxy's error page)
+		// leaves the outcome open: it is reported as not confirmed, never as success, and not sent again. Stop stays a Stop.
+		// ASVS 5.0 V16.5.
+		const unconfirmed = (error: unknown): never => {
+			if (signal?.aborted) {
+				throw error
+			}
+			throw new Error(UNCONFIRMED, { cause: error })
+		}
 		const response = await fetch(url, {
 			method: 'POST',
 			credentials: 'same-origin',
@@ -512,12 +521,12 @@ export class NextcloudFiles implements FileApi {
 			headers: { 'Content-Type': 'application/json', requesttoken: getRequestToken() ?? '', 'X-Fadenstack-Session': this.initial.binding, 'X-Fadenstack-Agent-Token': token },
 			body: JSON.stringify(body),
 			signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000),
-		})
-		const data = await response.json() as T & { message?: unknown, code?: unknown }
+		}).catch(unconfirmed)
+		const data = await response.json().catch((error: unknown) => response.ok ? unconfirmed(error) : {}) as T & { message?: unknown, code?: unknown }
 		if (!response.ok) {
 			const message = response.status === 409 && typeof data.code === 'string' && typeof HISTORY_CONFLICTS[data.code] === 'string'
 				? HISTORY_CONFLICTS[data.code]!
-				: typeof data.message === 'string' ? serverMessage(data.message) : 'The Nextcloud operation could not be confirmed.'
+				: typeof data.message === 'string' ? serverMessage(data.message) : UNCONFIRMED
 			// The person reads the translated words; the off-switch stays recognisable by its flag.
 			const off = response.status === 403 && data.message === AGENT_DISABLED
 			throw Object.assign(new Error(message), { response: { status: response.status, data: { ...data, message } }, ...(off ? { agentDisabled: true } : {}) })
@@ -617,7 +626,12 @@ export class NextcloudFiles implements FileApi {
 			headers: { 'Content-Type': 'text/plain; charset=utf-8', 'If-None-Match': '*', 'X-OC-CTime': String(Math.floor(Date.now() / 1000)) },
 			signal,
 			timeout: 20000,
-		}).catch((error) => { throw nextcloudError(error) })
+		}).catch((error) => {
+			const failed = nextcloudError(error)
+			// No answer to the PUT (a time-out, a dropped connection): the file may exist. If-None-Match keeps a later try from
+			// overwriting it. ASVS 5.0 V16.5.
+			throw failed !== error || signal?.aborted ? failed : new Error(UNCONFIRMED, { cause: error }) // an answer with a status stays that answer
+		})
 		if (put.status !== 201) {
 			throw new Error('Nextcloud did not confirm a new file creation. No success is claimed.')
 		}
@@ -955,6 +969,8 @@ export function nextcloudError(error: unknown): unknown {
 	const status = (error as { response?: { status?: unknown } })?.response?.status
 	return typeof status === 'number' ? new NextcloudRequestError(status, errorMessage(error), { cause: error }) : error
 }
+/** A write whose outcome is open: sent, but no answer of the app came back. */
+const UNCONFIRMED = 'The Nextcloud operation could not be confirmed.'
 /** The Fadenstack console's words when an organisation turns the agent off (PHP `CloudApi::AGENT_DISABLED`). */
 export const AGENT_DISABLED = 'Your organisation turned this agent off.'
 export function errorMessage(error: unknown): string {
