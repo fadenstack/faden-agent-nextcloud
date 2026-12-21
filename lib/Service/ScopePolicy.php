@@ -96,6 +96,9 @@ class ScopePolicy {
 			// address, model or server kind makes a new version, so an open panel starts again.
 			$policy['tools'] = array_values(array_intersect($policy['tools'], Settings::READ_TOOLS));
 			$policy['destinations'] = [];
+			// Protected data needs a Fadenstack server set up for it. A "configured" downstream does not carry over to shared AI, so
+			// every check refuses protected sources here (ASVS 5.0 V8.2.1).
+			$policy['downstreamPolicy'] = 'unverified';
 			$stamp[] = [Configuration::MODE_SHARED, $this->config->getAppValue(Application::APP_ID, Settings::URL_KEY, ''),
 				$this->config->getAppValue(Application::APP_ID, Settings::MODEL_KEY, ''), $this->config->getAppValue(Application::APP_ID, Settings::KIND_KEY, '')];
 		}
