@@ -282,7 +282,9 @@ final class StreamResponse extends Response implements ICallbackResponse {
 		$body = json_encode($problem->body(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 		if ($this->committed) {
 			if ($this->sse) {
-				$output->setOutput('data: ' . $body . "\n\n");
+				// The answer may stop inside an event: a blank line first ends it, so the client skips that broken event and
+				// reads this one. A blank line between whole events is ignored.
+				$output->setOutput("\n\ndata: " . $body . "\n\n");
 				flush();
 			}
 			return;

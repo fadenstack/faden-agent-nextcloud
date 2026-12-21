@@ -176,6 +176,59 @@ switch ($case) {
 		$event($chunk('done'));
 		echo "data: [DONE]\n\n";
 		break;
+	case 'fault-drop':
+		// SharedAiRelayFaultsTest: the service closes the connection in the middle of a streamed answer (it promises more bytes
+		// than it sends), and puts an internal detail in a header that must not reach the browser.
+		header('Content-Type: text/event-stream');
+		header('X-Watermark: true');
+		header('X-Upstream-Detail: internal-gpu-node-7');
+		header('Content-Length: 100000');
+		$event($chunk('Hello'));
+		break;
+	case 'fault-drop-mid-event':
+		// The same, but the connection goes in the middle of an event line.
+		header('Content-Type: text/event-stream');
+		header('Content-Length: 100000');
+		echo 'data: {"choices":[{"index":0,"delta":{"content":"Hel';
+		flush();
+		break;
+	case 'fault-no-done':
+		// A streamed answer that ends cleanly, but without [DONE].
+		header('Content-Type: text/event-stream');
+		$event($chunk('Hello'));
+		$event($chunk(' half'));
+		break;
+	case 'fault-big':
+		// More than the relay's 32 MiB cap (about 50 MiB), generated on the fly. The count of pieces sent is left in a file,
+		// so the test can see the service stopped when the relay closed the connection.
+		header('Content-Type: text/event-stream');
+		ignore_user_abort(true);
+		$sent = 0;
+		$piece = 'data: ' . json_encode($chunk(str_repeat('a', 65000))) . "\n\n";
+		register_shutdown_function(static function () use (&$sent): void {
+			file_put_contents(sys_get_temp_dir() . '/shared-ai-faults-big.txt', (string)$sent);
+		});
+		while ($sent < 768 && connection_aborted() === 0) {
+			echo $piece;
+			flush();
+			$sent++;
+		}
+		echo "data: [DONE]\n\n";
+		break;
+	case 'fault-list-not-json':
+	case 'fault-list-scalar':
+	case 'fault-list-wrong-shape':
+	case 'fault-list-bad-entries':
+		// A broken model list: not JSON (and the key in it), a bare string, a list instead of an object, or an object whose
+		// entries have the wrong shape.
+		header('Content-Type: application/json');
+		echo match ($case) {
+			'fault-list-not-json' => '<html>internal error, key ' . $key,
+			'fault-list-scalar' => '"models"',
+			'fault-list-wrong-shape' => '[{"id":"a"},{"id":"b"}]',
+			default => '{"object":"list","data":[1,"x",null,{"id":5},{"id":["a"]},{"nope":1},{"id":"qwen3:4b"}]}',
+		};
+		break;
 	default:
 		http_response_code(404);
 }
