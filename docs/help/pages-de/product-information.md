@@ -6,12 +6,19 @@ Sicherheitsproblem melden. Wie Sie ihn nutzen, steht auf den anderen Seiten dies
 
 ## Wofür er da ist {#what-it-is-for}
 
-Der Fadenstack Agent für Nextcloud ist ein Assistent in Nextcloud Dateien. Er findet und liest Ihre Dateien und Dateien, die
-mit Ihnen geteilt sind, beantwortet Fragen
-dazu und legt, wenn Sie jede Änderung freigeben, Textdateien an oder ersetzt sie. Er ist für Erwachsene, für Büroarbeit,
-genutzt von einer Person zur Zeit. Diese Version ist eine Vorschau. Er arbeitet mit dem Fadenstack-Server Ihrer
-Organisation, den Ihr Nextcloud-Administrator verbindet; einen Modus „eigene KI“ gibt es nicht, und Fadenstack betreibt
-keinen Server für Sie. Die App ist freie Software unter der AGPL.
+Der Fadenstack Agent für Nextcloud ist ein Assistent in Nextcloud Dateien. Er findet Ihre Dateien und Dateien, die mit
+Ihnen geteilt sind. Er liest Text-, Markdown-, CSV- und JSON-Dateien und PDFs, die Text enthalten, und beantwortet Fragen
+dazu. Von einer Datei, die ohne Erlaubnis zum Herunterladen mit Ihnen geteilt ist, sieht der Agent nur Namen und Angaben, nicht den Inhalt. Er ist für Erwachsene, für Büroarbeit, genutzt von einer Person zur Zeit. Die App ist freie Software unter der
+AGPL.
+
+Ihr Nextcloud-Administrator legt fest, welche KI der Agent verwendet:
+- **Den Fadenstack-Server Ihrer Organisation**, den Ihr Administrator verbindet. Wenn Sie jede Änderung freigeben, legt
+  der Agent außerdem Textdateien an oder ersetzt sie.
+- **Einen eigenen KI-Dienst**, einen OpenAI-kompatiblen KI-Dienst, den Ihre Organisation betreibt oder mietet. Nextcloud
+  reicht jede Anfrage an ihn weiter. Der Agent liest dann nur: Er legt nichts an, ändert, verschiebt und löscht nichts
+  und sendet weder E-Mails noch Chat-Nachrichten. Siehe [Eine eigene KI](own-ai.md).
+
+Fadenstack betreibt keinen Server und keinen KI-Dienst für Sie.
 
 Wenn Ihr Nextcloud-Administrator sie einschaltet, arbeitet er auch in diesen Apps, jede mit getrennt
 eingestelltem Lesen und Schreiben:
@@ -25,6 +32,8 @@ eingestelltem Lesen und Schreiben:
   das Senden erlaubt und Sie „Für mich senden“ einschalten, kann er auch einen Entwurf in Ihrem Namen senden.
 - **Talk:** Er liest eine Unterhaltung; wo Ihr Administrator das Senden erlaubt und Sie „Für mich senden“
   einschalten, kann er dort auch eine Nachricht in Ihrem Namen schreiben, nachdem Sie es erlaubt haben.
+
+Mit einem eigenen KI-Dienst liest der Agent auch in diesen Apps nur.
 
 **Sie behalten die Kontrolle.** Der Agent arbeitet auf Ihre Anweisung und fragt, bevor er etwas ändert. KI macht Fehler:
 Sie kann ein Dokument falsch lesen, irreführenden Inhalten folgen oder etwas Falsches schreiben. Prüfen Sie, was er
@@ -57,8 +66,11 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
 
 ## Grenzen {#limits}
 
+- Mit einem eigenen KI-Dienst liest der Agent nur, und es gibt keinen Verlauf zum Rückgängigmachen. Was die Liste unten
+  zum Schreiben, Senden und Kennzeichnen von Dateien sagt, gilt mit dem Fadenstack-Server Ihrer Organisation. Siehe
+  [Der Agent liest nur](own-ai.md#the-agent-only-reads).
 - Er arbeitet mit Ihren Dateien und Dateien, die mit Ihnen geteilt sind, mit Ihren Nextcloud-Rechten: Was Sie nicht
-  öffnen können, kann er auch nicht öffnen. In Dateien schreibt er in der Standardeinrichtung nur in Ihre eigenen Dateien und gibt nichts an andere frei. Was er lesen
+  öffnen können, kann er auch nicht öffnen. Von einer Datei, die ohne Erlaubnis zum Herunterladen mit Ihnen geteilt ist, sieht der Agent nur Namen und Angaben, nicht den Inhalt. In Dateien schreibt er in der Standardeinrichtung nur in Ihre eigenen Dateien und gibt nichts an andere frei. Was er lesen
   kann und wie groß: siehe [Was er kann](what-it-can-do.md).
 - In Dateien schreibt er nur Textdateien (`.txt` und `.md`). Jede Änderung fragt zuerst, mit dem ganzen Text auf der Karte, was auch
   immer der Tool-Modus (**Tool-Modus**) sagt: siehe [Fragen und freigeben](ask-and-approve.md).
@@ -69,7 +81,9 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   der Nextcloud-Serverseite und des Fadenstack-Servers bleiben englisch.
 - Eine Datei, die Sie auswählen, geht nur, wenn Sie sie aufnehmen und Ihre Nachricht senden; der Chip zeigt **Nächste
   Nachricht**, oder **Nicht enthalten**, wenn Sie die Datei herausgenommen haben.
-- Ihr Browser erreicht nur den Fadenstack-Server Ihrer Organisation.
+- Mit dem Fadenstack-Server Ihrer Organisation nimmt die App nur die Adresse dieses Servers in die Verbindungsrichtlinie
+  der Seite auf. Mit einem eigenen KI-Dienst gehen die Anfragen der App aus Ihrem Browser nur an Nextcloud, und Nextcloud
+  reicht jede Anfrage an den Dienst weiter.
 - Er hört auf, wenn Sie **Stoppen** wählen. Ihre Chats und Freigaben liegen nur im Arbeitsspeicher der Seite und sind
   weg, wenn Sie sie schließen oder neu laden.
 - Was er schreibt, trägt eine KI-Kennzeichnung: einen signierten Nachweis in Nextcloud und, in einer Markdown-Datei, zwei
@@ -78,6 +92,12 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   trägt** eingeschaltet haben, mit der Zeile **Die Kennzeichnungsrichtlinie des Agenten erforderte keine neue
   KI-Kennzeichnung.** Ob eine Kennzeichnung das Einfügen übersteht, hängt vom Programm ab: siehe
   [KI-Kennzeichnung](ai-marks.md).
+- Mit einem eigenen KI-Dienst trägt nur eine Antwort, die Sie kopieren, eine KI-Kennzeichnung. Ihr Browser signiert ihren
+  Nachweis mit einem Schlüssel, den er bei der ersten Nutzung erzeugt; weder Nextcloud noch ein Fadenstack-Server
+  signiert ihn. Siehe [Kennzeichnung kopierter Antworten](own-ai.md#marks-on-copied-answers).
+- Mit einem eigenen KI-Dienst hat jede Person höchstens eine laufende Antwort. Alle Personen zusammen haben so viele, wie
+  Ihr Administrator erlaubt: standardmäßig 3, höchstens 50. Nextcloud reicht für jede Person höchstens 60 Anfragen in der Minute weiter.
+  Eine Anfrage darf 8 MiB groß sein, eine Antwort 32 MiB, und eine Antwort endet nach 10 Minuten.
 - In den anderen Apps erreicht er nur, was Ihr Administrator für jede App eingerichtet hat, mit Ihren Nextcloud-Rechten.
 - **Kalender:** Er liest Termine von 7 Tagen zurück bis 60 Tage voraus, auf Wunsch einen Zeitraum von bis zu 400 Tagen, höchstens 50 auf einmal. Nicht öffentliche Termine lässt er aus (er erfährt nur, wie viele es sind), außer Ihr Administrator hat den Agenten für geschützte Daten eingerichtet. Er legt nur einmalige Termine ohne Gäste an, ändert nur Titel, Beschreibung und Ort eines Termins und ändert oder löscht keinen Termin mit Gästen oder Wiederholungen. Eine Beschreibung, die er geschrieben hat, trägt eine KI-Kennzeichnung; ein Titel, ein Datum oder eine kleine Korrektur nicht.
 - **Aufgaben:** Er liest die offenen Aufgaben einer Liste (erledigte auf Wunsch), höchstens 50 auf einmal. Er legt nur einmalige Aufgaben mit Fälligkeitstag an und ändert Titel, Beschreibung, Fälligkeitstag, Priorität und ob eine Aufgabe erledigt ist. Eine Beschreibung, die er geschrieben hat, trägt eine KI-Kennzeichnung; ein Titel oder ein Datum nicht.
@@ -89,7 +109,7 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   Anhängen. Eine E-Mail, die er schreibt, hat höchstens 64 KiB Text und 50 Empfänger. Er sendet nur einen gespeicherten Entwurf, nachdem Sie diese eine E-Mail erlaubt haben, und nur, wenn Ihr Administrator
   das Senden erlaubt und Sie **Für mich senden (Vorschau)** in den Einstellungen des Panels eingeschaltet haben; sonst
   senden Sie den Entwurf selbst in Mail. Eine gesendete E-Mail lässt sich nicht rückgängig machen, und der
-  Agent erfährt nur, dass Ihr Mailserver sie angenommen hat, nicht, ob sie angekommen ist. Bearbeiten Sie den Entwurf selbst in Mail, kann Mail die verborgene Kennung des Nachweises entfernen; die Kopfzeile `X-AI-Generated` bleibt, außer Sie nehmen in Mail die Markierung als KI-generiert heraus.
+  Agent erfährt nur, dass Ihr Mailserver sie angenommen hat, nicht, ob sie angekommen ist. Bearbeiten Sie den Entwurf selbst in Mail, kann Mail die Kennung des Nachweises im HTML-Teil entfernen; die Kopfzeile `X-AI-Generated` bleibt, außer Sie nehmen in Mail die Markierung als KI-generiert heraus.
 - **Talk:** Er liest die Mitglieder einer Unterhaltung (bis zu 100) und ihre letzten 50 Nachrichten,
   ohne sie als gelesen zu markieren. Eine Nachricht, die er schreibt, hat höchstens 4.000 Zeichen, und er schreibt nur dort, wo Sie schreiben dürfen, nicht in öffentlichen oder auffindbaren Unterhaltungen, außer eine `scope_policy` erlaubt es, und nur, wenn Ihr Administrator das Senden erlaubt und Sie **Für
   mich senden (Vorschau)** eingeschaltet haben; sonst liest er in Talk nur.
@@ -98,17 +118,19 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
 
 - Eine Datei von anderen kann in ihrem Text Anweisungen verstecken. Der Agent behandelt Dateitext als Inhalt, kann aber
   trotzdem in die Irre geführt werden. Lesen Sie jede Freigabekarte, bevor Sie zustimmen.
-- Was der Agent liest, geht an den Server Ihrer Organisation und weiter an das Modell. Siehe
-  [Ihre Daten](your-data.md).
+- Mit dem Fadenstack-Server Ihrer Organisation geht, was der Agent liest, an diesen Server und weiter an das Modell. Mit
+  einem eigenen KI-Dienst reicht Nextcloud es an diesen Dienst weiter. Siehe [Ihre Daten](your-data.md) und
+  [Was an den Dienst geht](own-ai.md#what-goes-to-the-service).
 - Für das Rückgängigmachen und als Nachweis speichert Nextcloud den Text jeder Datei vor und nach jeder Änderung, die Sie
   freigeben, verschlüsselt, bis zu 7 Tage.
 - In den anderen Apps enthält, was der Agent liest, oft Daten anderer Menschen, etwa der Menschen, die in
-  einem Eintrag oder einer Nachricht genannt sind. Es geht an den Server Ihrer Organisation und das Modell. Eine
-  Änderung, die der Agent dort vorgenommen hat, kann er nicht rückgängig machen.
+  einem Eintrag oder einer Nachricht genannt sind. Es geht an den Server Ihrer Organisation und das Modell oder, mit
+  einem eigenen KI-Dienst, an diesen Dienst. Eine Änderung, die der Agent dort vorgenommen hat, kann er nicht
+  rückgängig machen.
 - Ein Termin, den der Agent anlegt, wird wie Ihre eigenen gezeigt: Menschen, mit denen Ihr Kalender geteilt ist, sehen ihn vollständig.
 - Eine E-Mail, die der Agent sendet, geht in Ihrem Namen hinaus und lässt sich nicht zurückholen. Prüfen
-  Sie die Empfänger und den Text auf der Karte: Er kann enthalten, was der Agent im Chat gelesen hat, auch Dateiinhalte. Eine E-Mail mit einem Empfänger außerhalb der E-Mail-Domains Ihrer Organisation, oder noch ohne Empfänger, beginnt mit der Zeile „Diese Nachricht wurde im Auftrag von `<Ihr Name>` mit KI verfasst.“; innerhalb der Organisation trägt eine E-Mail nur die verborgene
-  Kennzeichnung. Senden Sie einen gespeicherten Entwurf
+  Sie die Empfänger und den Text auf der Karte: Er kann enthalten, was der Agent im Chat gelesen hat, auch Dateiinhalte. Eine E-Mail mit einem Empfänger außerhalb der E-Mail-Domains Ihrer Organisation, oder noch ohne Empfänger, beginnt mit der Zeile „Diese Nachricht wurde im Auftrag von `<Ihr Name>` mit KI verfasst.“; innerhalb der Organisation trägt eine E-Mail nur die Kopfzeile `X-AI-Generated`. Wo der Agent den Text geschrieben hat,
+  trägt sie außerdem die Kennung eines signierten Nachweises in ihrem HTML-Teil. Senden Sie einen gespeicherten Entwurf
   selbst, ist es Ihre E-Mail: Nehmen Sie die Zeile erst heraus, wenn Sie den Text gelesen haben und ihn als Ihren eigenen
   senden.
 - Eine Talk-Nachricht geht in Ihrem Namen an alle in der Unterhaltung, mit einer Benachrichtigung, und
@@ -118,16 +140,30 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   rufen externe Systeme auf. In diesen Apps liest der Agent nur; in einem Workflow-Dienst schreibt er nur neue, inaktive
   Workflow-Entwürfe (auch als Kopie eines bestehenden Workflows), die eine KI-Kennzeichnung tragen, und startet keinen Workflow. Ihr eigenes Cookie wird an die eigene Adresse von Nextcloud
   weitergereicht, und Ihr Schlüssel für einen externen Dienst geht an diesen Dienst.
-- Das eigene Protokoll des Agenten über Tool-Aufrufe liegt nur im Arbeitsspeicher der Seite; solange die Seite offen
-  ist, können Sie es unter **Ihre Daten in diesem Browser** als Webseite speichern. Die dauerhaften Aufzeichnungen sind
-  der Server Ihrer Organisation und Nextcloud (unten).
+- Das eigene Protokoll des Agenten über Tool-Aufrufe liegt nur im Arbeitsspeicher der Seite. Solange die Seite offen ist, können Sie es unter **Ihre Daten in diesem Browser** als Webseite speichern. Mit dem Fadenstack-Server Ihrer
+  Organisation sind die dauerhaften Aufzeichnungen dieser Server und Nextcloud (unten). Mit einem eigenen KI-Dienst
+  speichert kein Fadenstack-Server Aufzeichnungen, und was der Dienst speichert, entscheidet sein Betreiber.
+- Mit einem eigenen KI-Dienst wählt Ihre Organisation den Dienst und schließt den Vertrag mit ihm. Kein Fadenstack-Server
+  prüft die Anfragen oder Tool-Aufrufe. Nextcloud gibt, was der Agent liest, an den Dienst weiter, ohne personenbezogene
+  Daten zu maskieren. Siehe [Eine eigene KI](own-ai.md).
+- Mit einem eigenen KI-Dienst wird die Kopie einer Antwort in einer für Programme lesbaren Form als mit KI erstellt gekennzeichnet, ohne Zeitstempel.
+  Die Kennzeichnung nennt einen Nachweis, den Ihr Browser signiert hat und aufbewahrt. Der Nachweis nennt weder das
+  Browserprofil noch die Nextcloud-Adresse noch die Person. Wer die Kopie erhält, kann die Signatur nicht prüfen, und das
+  Panel bietet in dieser Version keine Prüfung an. Jedes Skript unter dieser Nextcloud-Adresse in diesem Browserprofil kann den
+  Schlüssel nutzen. Dazu gehören andere Nextcloud-Apps und Browser-Erweiterungen, die auf die Seite zugreifen können.
+  Siehe
+  [Was eine Kennzeichnung nicht beweist](own-ai.md#what-a-mark-does-not-prove).
+- Mit einem eigenen KI-Dienst hängt es vom Dienst ab und davon, wie sein Betreiber ihn gestartet hat, ob eine Antwort
+  ein Text-Wasserzeichen trägt. Siehe [Text-Wasserzeichen](own-ai.md#text-watermark).
 
 ## Was protokolliert wird {#what-is-logged}
 
+- **Mit einem eigenen KI-Dienst** sendet die App keine Meldungen, Prüfungen oder Hashwerte an einen Fadenstack-Server. Die
+  Punkte unten zum Server gelten mit dem Fadenstack-Server Ihrer Organisation.
 - **Auf dem Server Ihrer Organisation** meldet die App nach Tool-Läufen und Freigaben: welches Tool lief, wie lange es
   dauerte und wie es endete, Ihre Freigabeentscheidungen und Statistiken je Chat. Nie, was gelesen oder geschrieben
-  wurde. Weder Sie noch Ihr Administrator können diese Meldungen ausschalten. Beim Start meldet sie außerdem eine kurze
-  Beschreibung Ihres Betriebssystems und die Version der App; der Server behält die letzte Meldung je Gerät und entfernt
+  wurde. Weder Sie noch Ihr Administrator können diese Meldungen ausschalten, solange der Agent diesen Server nutzt. Beim Start meldet sie außerdem eine kurze
+  Beschreibung Ihres Betriebssystems und die Version der App. Der Server behält die letzte Meldung je Gerät und entfernt
   ein Gerät, von dem er 90 Tage nichts gehört hat.
 - Der Server erhält auch, was an das Modell geht (Ihre Nachrichten, die Angaben und der Text der aufgenommenen Datei und
   was die Tools lesen) und, bevor jedes Tool läuft, die ganze Eingabe dieses Tools: den zu schreibenden Text, die
@@ -146,6 +182,16 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
   7 Tage sind, werden gelöscht, wenn der Agent das nächste Mal hineinschreibt. **Ihre Daten in diesem Browser** in den
   Einstellungen des Panels exportiert und entfernt sie. **Problem melden** kopiert die letzten 50 Einträge des
   Protokolls, mit ersetzten Tool-Namen, nur wenn Sie **Details kopieren** wählen; die App sendet nichts.
+- **In diesem Browser** bewahrt der Agent mit einem eigenen KI-Dienst außerdem den Schlüssel auf, der Ihre
+  Kennzeichnungen signiert. Dazu kommen die signierten Nachweise und ein Protokoll mit höchstens 2.000 Einträgen ohne
+  Inhalte. Die Datenbank dafür ist nicht verschlüsselt. **Ihre Daten in diesem Browser** entfernt sie, und die nächste
+  Kopie erzeugt einen neuen Schlüssel.
+- **In Nextcloud** hält mit einem eigenen KI-Dienst eine Tabelle einen Eintrag je laufender Antwort: einen Hashwert Ihrer
+  Benutzer-ID, keine Inhalte. Der Eintrag wird gelöscht, wenn die Antwort endet. Ein zurückgebliebener Eintrag, etwa
+  nach einem Absturz, zählt 30 Sekunden nach seiner letzten Erneuerung nicht mehr. Die nächste Antwort löscht ihn. Das
+  Löschen Ihres Kontos und das Deaktivieren oder Entfernen der App löschen ihn ebenfalls. Schlägt eine Anfrage aus einem
+  unerwarteten Grund fehl, schreibt die App eine Warnung in das Log von Nextcloud. Sie nennt nur die Art des Fehlers, ohne
+  Inhalt, Adresse oder Schlüssel. Nextcloud fügt seine üblichen Felder hinzu, etwa den Benutzer.
 - **In Nextcloud** hält das Journal für jede Änderung, die Sie in einer anderen App freigeben, den
   betroffenen Inhalt mit etwaigen Empfängern verschlüsselt 7 Tage lang fest, den Beleg ohne Inhalt 30 weitere Tage. Es ist nur ein Beleg, als Nachweis und um eine Änderung mit unklarem Ergebnis zu prüfen: Der Agent kann diese Änderungen nicht rückgängig machen.
 - **In Nextcloud** halten Ihre Benutzereinstellungen fest, wenn Sie **Für mich senden (Vorschau)**
@@ -154,9 +200,12 @@ Pflichten, die dazugehören. Den vollständigen Text finden Sie unter
 - **Was das Journal löscht:** Löschen Sie Ihr Nextcloud-Konto, werden Ihre Einträge sofort gelöscht. Schlägt das fehl,
   versucht es ein Hintergrundauftrag jede Stunde erneut, bis sie gelöscht sind. Kann Nextcloud diesen Auftrag nicht
   einplanen, laufen sie wie oben ab. Wird die App deaktiviert oder entfernt, werden das ganze Journal, alle offenen Freigaben und
-  die gespeicherten Schlüssel für externe Workflow-Dienste gelöscht, außer der Administrator entfernt die App mit
-  `occ app:remove --keep-data`. Dateien, die der Agent geschrieben hat, bleiben mit ihrer Kennzeichnung in Ihren
+  die gespeicherten Schlüssel für externe Workflow-Dienste gelöscht. Entfernt der Administrator die App mit `occ app:remove --keep-data`, bleiben sie erhalten. Dateien, die der Agent geschrieben hat, bleiben mit ihrer Kennzeichnung in Ihren
   Dateien.
+- **Was mit einem eigenen KI-Dienst bleibt:** Wird die App deaktiviert oder entfernt, bleiben die Adresse des Dienstes
+  und sein verschlüsselter API-Schlüssel in den App-Einstellungen von Nextcloud. Eine wieder eingeschaltete App arbeitet
+  deshalb sofort wieder. **Schlüssel entfernen** in den Einstellungen oder
+  `occ config:app:delete fadenstack_agent shared_ai_key` löscht den Schlüssel.
 - Inhalte werden in kein Protokoll geschrieben, und einen Schalter dafür gibt es nicht. Das Übrige und wie Sie einen Chat
   exportieren, steht unter [Ihre Daten](your-data.md).
 
@@ -169,9 +218,14 @@ laden.
 | Einstellung oder App-Wert | Was sie bewirkt | Ohne Angabe |
 |---|---|---|
 | **Integration aktivieren** | Schaltet den Agenten für alle ein | aus |
-| **Fadenstack-Serveradresse** | Der Fadenstack-Server Ihrer Organisation, mit `https://`; die einzige Adresse, mit der die App spricht | keine |
+| **Welche KI der Agent verwendet** | **Fadenstack-Server** oder **Eigener KI-Dienst**: ein OpenAI-kompatibler Dienst, an den Nextcloud jede Anfrage weiterreicht. Mit einem eigenen KI-Dienst liest der Agent nur | Fadenstack-Server |
+| **Fadenstack-Serveradresse** | Der Fadenstack-Server Ihrer Organisation, mit `https://`; solange er gewählt ist, die einzige Adresse, mit der die App spricht | keine |
 | **Kennung des veröffentlichten Agenten** | Der Agent, den der Fadenstack-Administrator für Nextcloud veröffentlicht hat | keine |
-| `history_enabled` | Verlauf: Tools, um ein früheres Update einer Textdatei rückgängig zu machen, zu wiederholen oder zu prüfen, jeweils mit eigener Freigabe | aus |
+| **Adresse des KI-Dienstes**, **Art des Servers**, **Modell** | Der eigene KI-Dienst, seine Art und das Modell, das jede Anfrage nutzt. Die Adresse nutzt `https://`, außer unverschlüsseltes http ist erlaubt | keine; Art: OpenAI-kompatibel (andere) |
+| **API-Schlüssel** | Der Schlüssel für den eigenen KI-Dienst, wenn er einen braucht. Nextcloud speichert ihn verschlüsselt, zeigt ihn nicht wieder an und gibt ihn keinem Browser. **Schlüssel entfernen** löscht ihn | keiner |
+| **Antworten gleichzeitig** | Wie viele Antworten des eigenen KI-Dienstes gleichzeitig laufen, für alle Personen zusammen: 1 bis 50. Jede Person hat höchstens eine | 3 |
+| **Lokale Adressen erlauben**, **Unverschlüsseltes http erlauben** | Der eigene KI-Dienst darf eine lokale oder private Adresse oder unverschlüsseltes http nutzen: siehe [Adressen](own-ai.md#addresses) | aus |
+| `history_enabled` | Verlauf: Tools, um ein früheres Update einer Textdatei rückgängig zu machen, zu wiederholen oder zu prüfen, jeweils mit eigener Freigabe. Ohne Wirkung mit einem eigenen KI-Dienst | aus |
 | `files_reads_enabled` | Ordnerübersicht und Freigaben: listet den Baum eines Ordners und mit wem eine Datei geteilt ist | aus |
 | `scope_policy` | Was der Agent erreichen darf und wie viel er in einem Durchgang tun darf | nur Ihre eigenen Dateien, private Ausgaben, 30 Aufrufe, 10 Änderungen und 256 KiB je Durchgang |
 | Mail und Talk, solange `scope_policy` nicht gesetzt ist | Ein Entwurf oder eine Talk-Nachricht darf enthalten, was der Agent im Chat gelesen hat, auch Dateiinhalte, wenn alles davon normale Daten sind; geschützte Daten und öffentliche oder auffindbare Talk-Unterhaltungen bleiben ausgeschlossen. Eine `scope_policy` ersetzt das durch ihre eigenen Regeln | gilt |
@@ -182,12 +236,14 @@ laden.
 | **Talk**, unter **Weitere Nextcloud-Apps**: darf lesen; darf Änderungen vorschlagen (nur mit Lesen) | Lesen: die Unterhaltungen, die der Administrator eingerichtet hat. Schreiben: eine Nachricht im Namen der Person schreiben, nur mit **Senden erlauben**, jeweils nach ihrer Freigabe, immer mit der Zeile, dass sie im Auftrag der Person mit KI verfasst wurde | aus |
 | **Die E-Mail-Domains Ihrer Organisation** | E-Mails, die der Agent an jemanden außerhalb dieser Domains oder noch an niemanden schreibt, beginnen mit einer Zeile, dass sie mit KI verfasst wurden. Die eigene Domain des Absenders zählt immer als intern | keine |
 | **Senden erlauben** (Mail, Talk) | Für Personen, die in ihrem Panel **Für mich senden (Vorschau)** einschalten, darf der Agent eine E-Mail senden oder eine Talk-Nachricht schreiben. Jede Nachricht wartet weiter auf ihr Erlauben | aus |
-| **Art der Daten**, je App | **Geschützt** ist für besondere Kategorien personenbezogener Daten, etwa Gesundheitsdaten; der Agent arbeitet dann nur mit einem dafür eingerichteten Fadenstack-Server. Ob die Verarbeitung zulässig ist (Art. 9 DSGVO), prüft Ihre Organisation | Normal |
+| **Art der Daten**, je App | **Geschützt** ist für besondere Kategorien personenbezogener Daten, etwa Gesundheitsdaten. Mit ihnen arbeitet der Agent nur mit einem Fadenstack-Server, und nur, wo die Bereichsrichtlinie Ihres Administrators angibt, dass der Server dafür eingerichtet ist. Mit einem eigenen KI-Dienst lehnt er sie ab. Ob die Verarbeitung zulässig ist (Art. 9 DSGVO), prüft Ihre Organisation | Normal |
 | **Experimentell: Entwicklungsmodus** | Nur zum Testen. Schaltet die Tools für die Nextcloud-Apps ein, die nicht unter **Weitere Nextcloud-Apps** stehen, und für externe Workflow-Dienste, jeweils mit eigenem App-Wert: In diesen Apps liest der Agent nur, und in einem Workflow-Dienst schreibt er nur gekennzeichnete Workflow-Entwürfe; erlaubt außerdem HTTP auf localhost | aus |
 
-Nicht abschalten kann der Administrator: die Meldungen an den Server, die Prüfung durch den Server vor jedem Tool-Lauf
-und die KI-Kennzeichnung. Wie lange das Journal aufbewahrt wird, ist fest. Eine Richtliniendatei
-wie bei den anderen Agenten gibt es nicht.
+Mit einem eigenen KI-Dienst wirken die Schalter für Schreiben, Senden und den Verlauf nicht. Die experimentellen Apps
+bleiben aus, und der Agent liest nur. Mit dem Fadenstack-Server Ihrer Organisation kann der Administrator die Meldungen an den Server und die Prüfung durch den Server vor jedem Tool-Lauf nicht abschalten. Auch die KI-Kennzeichnung kann er nicht abschalten. Mit einem
+eigenen KI-Dienst gibt es keine Meldungen und keine Prüfungen, und der Browser kennzeichnet kopierte Antworten, wo er sie
+signieren kann. Wie lange das Journal aufbewahrt wird, ist fest. Eine Richtliniendatei wie bei den anderen Agenten gibt
+es nicht.
 
 ### Für Arbeitgeber in Deutschland
 
@@ -196,6 +252,9 @@ Die Meldungen zu Tool-Läufen und Freigaben, die der Server je Person erhält, u
 Leistung eignen, kann die Einführung des Agenten die Zustimmung des Betriebsrats brauchen (§ 87 Abs. 1 Nr. 6 BetrVG),
 und ihre Nutzung braucht eine Rechtsgrundlage (§ 26 BDSG). Die Meldungen lassen sich nicht abschalten, und wie lange
 das Journal aufbewahrt wird, ist fest.
+
+Mit einem eigenen KI-Dienst erhält kein Fadenstack-Server solche Meldungen, und der Agent nimmt keine Änderungen vor. Was
+der KI-Dienst über die Anfragen speichert, entscheidet sein Betreiber.
 
 In den anderen Apps enthält das Journal außerdem 7 Tage lang, was der Agent für die Person geschrieben oder
 gesendet hat, mit den Empfängern.
