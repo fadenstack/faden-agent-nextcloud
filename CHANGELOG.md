@@ -88,6 +88,8 @@ These are the known limits of 0.2.0, in both modes unless a line says otherwise.
 are on the [known limitations](docs/known-limitations.md) page.
 
 - If the AI service runs on vLLM, SGLang or llama.cpp, the thinking levels **Low**, **Medium** and **High** all only turn thinking on. They do not change how long the model thinks.
+- With an own AI service, a model such as qwen3:4b on Ollama sometimes writes its reasoning into the answer. The panel
+  then shows that reasoning as answer text.
 - With an own AI service, a person cannot connect an AI of their own, such as their own Ollama.
 - With an own AI service, someone who receives a copied answer cannot check the mark's signature, and the panel offers
   no check. The record holds the computer's clock time; nothing carries a time-stamp.
