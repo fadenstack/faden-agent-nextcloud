@@ -3,11 +3,11 @@
 	  xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
 	<id>fadenstack_agent</id>
 	<name>Fadenstack Agent</name>
-	<summary lang="en">An AI agent in Nextcloud Files: ask about your files and let it write text files, each change with your approval</summary>
-	<summary lang="de">Ein KI-Agent in Nextcloud Dateien: Fragen Sie zu Ihren Dateien und lassen Sie ihn Textdateien schreiben, mit Ihrer Freigabe</summary>
-	<summary lang="es">Un agente de IA en Archivos de Nextcloud: pregunte por sus archivos y deje que escriba textos, cada cambio con su aprobación</summary>
-	<summary lang="fr">Un agent IA dans Fichiers de Nextcloud : interrogez vos fichiers et faites écrire des textes, chaque modification approuvée</summary>
-	<summary lang="zh-hans">Nextcloud 文件中的 AI 智能体：询问您的文件，并让它编写文本文件，每次更改都需经您审批</summary>
+	<summary lang="en">An AI agent in Nextcloud Files: ask about your files; with a Fadenstack server, it also writes text files with your approval</summary>
+	<summary lang="de">KI-Agent in Nextcloud Dateien: Fragen zu Ihren Dateien; mit einem Fadenstack-Server schreibt er Textdateien nach Ihrer Freigabe</summary>
+	<summary lang="es">Agente de IA en Nextcloud: preguntas sobre sus archivos; con un servidor Fadenstack, escribe archivos de texto con su aprobación</summary>
+	<summary lang="fr">Agent IA dans Nextcloud : questions sur vos fichiers ; avec un serveur Fadenstack, il écrit des fichiers texte avec votre accord</summary>
+	<summary lang="zh-hans">Nextcloud 文件中的 AI 智能体：询问您的文件；使用 Fadenstack 服务器时，它还能在您审批后编写文本文件</summary>
 	<description lang="en"><![CDATA[Fadenstack Agent brings an AI agent into Nextcloud Files, in a panel beside your files.
 
 * **Find and ask:** search by name, type, folder or date. Answers quote the file you include and link the passage.
