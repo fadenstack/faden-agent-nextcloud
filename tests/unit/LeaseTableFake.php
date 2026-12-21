@@ -8,7 +8,9 @@ use OCP\DB\Exception as DbException;
 
 /** A database error with a chosen reason (the OCP stub's getReason() always answers null). */
 final class LeaseDbError extends DbException {
-	public function __construct(private int $why) {
+	public function __construct(
+		private int $why,
+	) {
 		parent::__construct('simulated');
 	}
 
@@ -79,7 +81,9 @@ final class LeaseTableQuery {
 	private array $values = [];
 	private array $columns = [];
 
-	public function __construct(private LeaseTableFake $table) {
+	public function __construct(
+		private LeaseTableFake $table,
+	) {
 	}
 
 	public function expr(): self {
@@ -205,7 +209,9 @@ final class LeaseTableQuery {
 			}
 		}
 		return new class($rows) {
-			public function __construct(private array $rows) {
+			public function __construct(
+				private array $rows,
+			) {
 			}
 
 			public function fetch(): array|false {
