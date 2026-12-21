@@ -172,12 +172,20 @@ if ($mode === 'baseline' || $mode === 'reader-seed') {
 } elseif ($mode === 'maintenance') {
 	$folder = $home->newFolder('Retention reader maintenance ' . bin2hex(random_bytes(4)));
 	$good = $journal->prepare($identity, $resource($folder->newFile('good.md', 'healthy native bytes')), 'nc_update_text_file', [], [], [], 1);
-	$bad = $journal->prepare($identity, $resource($folder->newFile('bad.md', 'unreadable native bytes')), 'nc_update_text_file', [], [], [], 1);
+	// The unreadable row is not due yet, so maintenance must step past it and leave it byte-exact. A due unreadable row is
+	// erased with a denial (JournalRetention::expireUnreadable): with the healthy row's short life, this check held only when
+	// the walk, which goes by random action id, reached the healthy row first.
+	$bad = $journal->prepare($identity, $resource($folder->newFile('bad.md', 'unreadable native bytes')), 'nc_update_text_file', [], [], [], 10);
 	$original = $store->get($bad['id']);
 	$db->executeStatement('UPDATE *PREFIX*fdn_journal SET metadata_mac = ? WHERE action_id = ?', ['reader-maintenance-corruption', $bad['id']]);
 	$damaged = $store->get($bad['id']);
 	$clock->value += 3;
-	$iterations = count($store->owned($identity->ownerHash)) + 50;
+	// Every run takes the harder order: the walk starts at the unreadable row (a prefix of its id sorts just before it).
+	$db->executeStatement('DELETE FROM *PREFIX*fdn_jr_control WHERE control_name = ?', ['retention']);
+	$db->executeStatement('INSERT INTO *PREFIX*fdn_jr_control (control_name, cursor_id, generation) VALUES (?, ?, ?)', ['retention', substr($bad['id'], 0, -1), 1]);
+	$next = $db->executeQuery('SELECT action_id FROM *PREFIX*fdn_journal WHERE action_id > ? ORDER BY action_id ASC LIMIT 1', [substr($bad['id'], 0, -1)])->fetchOne();
+	$assert('the walk starts at the unreadable row', $next === $bad['id']);
+	$iterations = (int)$db->executeQuery('SELECT COUNT(*) FROM *PREFIX*fdn_journal')->fetchOne() + 2;
 	for ($i = 0; $i < $iterations; $i++) {
 		$journal->pruneExpired(1);
 		if ($store->get($good['id'])['payload'] === null) {
@@ -194,6 +202,7 @@ if ($mode === 'baseline' || $mode === 'reader-seed') {
 	(new ReflectionMethod($journal, 'expireRows'))->invoke($journal, [$encodingDamage, $store->get($good['id'])]);
 	$assert('malformed UTF-8 is isolated at the maintenance verification boundary', $store->get($bad['id']) === $damaged);
 	$db->executeStatement('UPDATE *PREFIX*fdn_journal SET metadata_mac = ? WHERE action_id = ?', [$original['metadata_mac'], $bad['id']]);
+	$clock->value += 10; // the restored row is due now
 	$journal->expire($identity);
 	$assert('original header restored before writer deletion can still be processed', $store->get($bad['id'])['payload'] === null);
 	$db->executeStatement('INSERT INTO *PREFIX*fdn_jr_barriers (owner_hash, reason, created_at) VALUES (?, ?, ?)', [$identity->ownerHash, 'unreadable_claim', $clock->value]);
