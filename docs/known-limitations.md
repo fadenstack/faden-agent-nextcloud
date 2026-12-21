@@ -1,15 +1,31 @@
 # Limitations and unfinished acceptance
 
-## The 0.2 preview (December 2026)
+## 0.2.0 (December 2026)
 
-This is a preview. It works with a Fadenstack server (governed mode) or with an own AI service, where the agent only reads: see [Your own AI](help/pages/own-ai.md). Two acceptance gates are not done
-for it:
+The CHANGELOG lists the other limits of 0.2.0. The adversarial tests across the app's tools have run:
 
-- **No adversarial test across the tools yet.** The full fault-injection suite (concurrency, races, network
-  boundaries) has not run against the app's tools. The Fadenstack SDK has a prompt-injection suite, which runs against
-  the SDK. It has not run against this app's tools.
-- **No named pilot yet.** The app has not run at a customer under a named pilot. That follows with the store
-  release after this preview.
+- **The fault-injection suite** (concurrency, races, network boundaries): passed on 21 Dec 2026, on the release
+  candidate. It found two faults, both fixed in 0.2.0.
+- **The Fadenstack SDK's prompt-injection suite, against the app's tools:** passed on 21 Dec 2026, 219 of 219 tests.
+  The test is `tests/unit/injection.test.ts`, with its cases in `tests/fixtures/injection/corpus.json`.
+
+The fault tests in `tests/unit/` are `CloudApiFaultsTest.php`, `SharedAiRelayFaultsTest.php`, `faults.test.ts`,
+`DataErasureLeasesTest.php`, `SharedAiLeasesTest.php`, `StructuredTicketsTest.php`, `SharedAiRebindingTest.php`,
+`SharedAiRelayLimitsTest.php` and `shared-ai-marks-storage.test.ts`. Those in `tests/integration/` are
+`history-retention-writer.php`, `history-maintenance-race.php`, `history-boundaries.php` and `history-undo-race.php`.
+
+The prompt-injection suite uses a scripted model. It shows what the app does when content the agent reads asks for a call. It
+does not measure how often a real model follows such content.
+
+### Limits the fault tests showed
+
+- An own AI service that ends its stream cleanly without `[DONE]` counts as a finished answer.
+- If erasing a deleted person's lease rows fails, it is not retried. The rows expire within 30 seconds.
+
+## The 0.2.0 betas (December 2026)
+
+The 0.2.0 betas worked only with a Fadenstack server (governed mode). Neither suite had run against the app's tools
+for them.
 
 The admin's **Experimental: development mode** stays off by default. When it is on, the tools for the Nextcloud apps
 not listed under Other Nextcloud apps, and for workflow engines, can be turned on, each with its own setting; they are
