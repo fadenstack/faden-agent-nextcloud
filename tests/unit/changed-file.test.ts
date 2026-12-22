@@ -145,7 +145,14 @@ function setup({ shares = false } = {}) {
 		/** The person renames the file: it gets a new name and a new version. */
 		rename: (to: string) => { names[2] = to; file.revision = 'etag-2' },
 		toolResults: () => JSON.stringify(gateway.modelCalls.at(-1)?.messages.filter((message) => message.role === 'tool')),
+		/** The text parts of the current question in a model request: the last message of the person. */
+		question: (at = -1) => questionParts(gateway.modelCalls.at(at)?.messages),
 	}
+}
+
+function questionParts(messages: readonly { role?: unknown, content?: unknown }[] | undefined): (string | undefined)[] {
+	const content = [...messages ?? []].reverse().find((message) => message.role === 'user')?.content
+	return typeof content === 'string' ? [content] : ((content ?? []) as { text?: string }[]).map((part) => part.text)
 }
 const run = async (body: (s: ReturnType<typeof setup>) => Promise<void>, options: Parameters<typeof setup>[0] = {}) => { const s = setup(options); try { await s.host.signIn('alice', 'test'); await body(s) } finally { s.host.stop(); await s.host.dispose() } }
 
@@ -197,6 +204,45 @@ describe('a changed file does not lock the chat', () => {
 		expect(s.host.chat.error ?? '').toBe('')
 		expect(s.calls()).toBe(before + 1)
 		expect(s.sent()).not.toContain('BUDGET-OLD')
+	}))
+})
+
+describe('the note on what changed since it was read', () => {
+	const NOTE = '[Note from the app: something you read in Nextcloud Files has changed since. What you said about it earlier may be out of date. Call nc_read_file again before you answer about it.]'
+
+	it('a changed file: the question starts with the time and the note, in the request only', () => run(async (s) => {
+		await s.read()
+		Object.assign(s.file, { revision: 'etag-9', text: 'BUDGET-NEW' })
+		await s.say('And now?')
+		const parts = s.question()
+		expect(parts[0]).toMatch(/^The person's time zone is /)
+		expect(parts[1]).toBe(NOTE)
+		expect(parts.slice(2).join('')).toContain('And now?')
+		// The person's own chat stays as it is.
+		expect(s.host.chat.turns.map((turn) => turn.userText).join('')).not.toContain('Note from the app')
+	}))
+
+	it('nothing changed: no note', () => run(async (s) => {
+		await s.read()
+		await s.say('And now?')
+		expect(s.question().join('')).not.toContain('Note from the app')
+	}))
+
+	it('read again in the same answer: the next request of that answer has no note', () => run(async (s) => {
+		await s.read()
+		Object.assign(s.file, { revision: 'etag-9', text: 'BUDGET-NEW' })
+		await s.say('And now?', [{ toolCalls: [{ id: 'read-2', name: 'nc_read_file', arguments: { resource_id: 'nextcloud:files:2' } }] }])
+		expect(s.question(-2)).toContain(NOTE)
+		expect(s.question().join('')).not.toContain('Note from the app')
+		expect(s.sent()).toContain('BUDGET-NEW')
+	}))
+
+	it('deleted: the note says so and does not ask to read it again', () => run(async (s) => {
+		await s.read()
+		s.refuse(410, 'The file was deleted.')
+		await s.say('And now?')
+		expect(s.question()[1]).toBe('[Note from the app: a file you read in Nextcloud Files was deleted. What you said about it earlier may be out of date.]')
+		expect(s.question().join('')).not.toContain('nc_read_file')
 	}))
 })
 

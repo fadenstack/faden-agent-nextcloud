@@ -1,3 +1,5 @@
+import { isTimeNote } from './timeNote.ts'
+
 /**
  * A source that changed since it was read does not lock the chat. Its earlier result is
  * withheld from the model instead, and the model gets this sentence in its place. A fixed sentence of ours, outside any
@@ -80,4 +82,77 @@ export function withoutChanged(body: unknown, markers: readonly string[]): unkno
 		}
 	}
 	return replaced ? JSON.stringify(request) : body
+}
+
+/** The apps a note names, in this order: fixed words of ours, never a name, path or text of a source. */
+const APPS: Readonly<Record<string, string>> = {
+	files: 'Nextcloud Files',
+	talk: 'Nextcloud Talk',
+	mail: 'Nextcloud Mail',
+	calendar: 'Nextcloud Calendar',
+	tasks: 'Nextcloud Tasks',
+	contacts: 'Nextcloud Contacts',
+	deck: 'Nextcloud Deck',
+	tables: 'Nextcloud Tables',
+	notes: 'Nextcloud Notes',
+	bookmarks: 'Nextcloud Bookmarks',
+	forms: 'Nextcloud Forms',
+	collectives: 'Nextcloud Collectives',
+	whiteboard: 'Nextcloud Whiteboard',
+	flow: 'Nextcloud Flow',
+	windmill: 'Windmill',
+	n8n: 'n8n',
+	agentfile: 'Nextcloud agent files',
+}
+
+/** The tool that reads an app again. */
+export function readTool(subsystem: string): string {
+	return subsystem === 'files' ? 'nc_read_file' : `nc_${subsystem}_read`
+}
+
+function listed(items: readonly string[]): string {
+	return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
+}
+
+/**
+ * The note for the model on what changed since it read it, or undefined when there is nothing to say. `changed` names
+ * the apps whose withheld text was not read again since; an app whose read tool this request does not offer is left
+ * out. A deleted file is said to be deleted, and the note does not ask to read it again.
+ */
+export function changedNote(changed: readonly string[], deleted: boolean, offered: (tool: string) => boolean): string | undefined {
+	const apps = Object.keys(APPS).filter((subsystem) => changed.includes(subsystem) && offered(readTool(subsystem)))
+	if (!apps.length && !deleted) {
+		return undefined
+	}
+	const what = [
+		...(deleted ? ['a file you read in Nextcloud Files was deleted'] : []),
+		...(apps.length ? [`something you read in ${listed(apps.map((subsystem) => APPS[subsystem]!))} has changed since`] : []),
+	]
+	const call = apps.length ? ` Call ${listed(apps.map(readTool))} again before you answer about it.` : ''
+	return `[Note from the app: ${what.join(', and ')}. What you said about ${what.length > 1 ? 'them' : 'it'} earlier may be out of date.${call}]`
+}
+
+/**
+ * The model request with the note at the front of the current question, right after the time note (timeNote.ts). Only
+ * the request carries it: the chat the person sees stays as it is. The tools the request offers decide which apps the
+ * note names.
+ */
+export function withChangedNote(body: unknown, changed: readonly string[], deleted: boolean): unknown {
+	if ((!changed.length && !deleted) || typeof body !== 'string') {
+		return body
+	}
+	const request = JSON.parse(body) as { messages?: { role?: unknown, content?: unknown }[], tools?: { function?: { name?: unknown } }[] }
+	const offered = new Set((request.tools ?? []).map((tool) => tool?.function?.name))
+	const note = changedNote(changed, deleted, (tool) => offered.has(tool))
+	const question = [...request.messages ?? []].reverse().find((message) => message.role === 'user')
+	if (!note || !question) {
+		return body
+	}
+	const parts = typeof question.content === 'string' ? [{ type: 'text', text: question.content }] : Array.isArray(question.content) ? [...question.content as { text?: unknown }[]] : undefined
+	if (!parts) {
+		return body
+	}
+	parts.splice(isTimeNote(parts[0]?.text) ? 1 : 0, 0, { type: 'text', text: note })
+	question.content = parts
+	return JSON.stringify(request)
 }

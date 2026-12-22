@@ -62,6 +62,8 @@ const CALL_LIMIT = 1000
 export interface CallRead {
 	readonly id: string
 	readonly turn: number
+	/** The app of the tool that read (catalog.ts), for the note that names what changed (changedSources.ts). */
+	readonly subsystem?: string
 	open: boolean
 	readonly reads: { readonly resourceId: string, readonly revision: string }[]
 	marker?: string
@@ -209,11 +211,11 @@ export class ProviderReadRuntime {
 	 * A tool call starts. Its reads are recorded under its id, passed on by name with each read, so two reads at the
 	 * same time each keep their own sources. An AI service may give several calls the same id: each gets its entry.
 	 */
-	beginCall(id: string): CallRead {
+	beginCall(id: string, subsystem?: string): CallRead {
 		if (this.#calls.length >= CALL_LIMIT) {
 			throw new ScopeViolation('resource_limit', 'Start a new conversation to use more provider sources.')
 		}
-		const call: CallRead = { id, turn: this.#epoch, open: true, reads: [] }
+		const call: CallRead = { id, turn: this.#epoch, open: true, reads: [], ...(subsystem ? { subsystem } : {}) }
 		this.#calls.push(call)
 		return call
 	}
@@ -239,6 +241,25 @@ export class ProviderReadRuntime {
 	/** Whether a result with this call id is withheld: for `read_result` by id. */
 	isWithheld(id: string): boolean {
 		return this.#calls.some((call) => call.id === id && this.#withheld(call))
+	}
+
+	/**
+	 * The apps with a withheld result whose changed source was not read again since. A later read of that source whose
+	 * text the model got counts, also one of the running answer, so the note goes with it.
+	 */
+	changedApps(): string[] {
+		const apps = new Set<string>()
+		this.#calls.forEach((call, at) => {
+			if (!call.marker || !call.subsystem || !this.#withheld(call)) {
+				return
+			}
+			const stale = call.reads.filter((read) => this.#sources.get(read.resourceId)?.revision !== read.revision)
+			if (stale.some((read) => !this.#calls.slice(at + 1).some((later) => later.marker && !this.#withheld(later)
+				&& later.reads.some((again) => again.resourceId === read.resourceId)))) {
+				apps.add(call.subsystem)
+			}
+		})
+		return [...apps]
 	}
 
 	#withheld(call: CallRead): boolean {

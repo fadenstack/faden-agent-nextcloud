@@ -97,6 +97,12 @@ function setup(sameId = false, mode: Mode = 'server') {
 		sent: () => JSON.stringify(requests().at(-1)?.messages ?? requests().at(-1)),
 		calls: () => requests().length,
 		onModel: (callback: () => void) => { between = callback },
+		/** The text parts of the current question in a model request: the last message of the person. */
+		question: (at = -1) => {
+			const messages = (requests().at(at)?.messages ?? []) as { role?: unknown, content?: unknown }[]
+			const content = [...messages].reverse().find((message) => message.role === 'user')?.content
+			return typeof content === 'string' ? [content] : ((content ?? []) as { text?: string }[]).map((part) => part.text)
+		},
 	}
 }
 const runIn = async (body: (s: ReturnType<typeof setup>) => Promise<void>, sameId = false, mode: Mode = 'server') => {
@@ -121,6 +127,31 @@ describe.each(['server', 'own'] as const)('a changed source does not lock the ch
 		expect(s.calls()).toBe(before + 1)
 		expect(s.sent()).not.toContain('KICKOFF-MONDAY')
 		expect(s.sent()).toContain('The source changed since it was read')
+	}))
+
+	it('the question starts with the time and a note to read the room again, in the request only', () => run(async (s) => {
+		await s.read('Read the room')
+		Object.assign(s.room, { revision: 'r2', text: 'KICKOFF-TUESDAY' })
+		await s.say('And now?')
+		const parts = s.question()
+		expect(parts[0]).toMatch(/^The person's time zone is /)
+		expect(parts[1]).toBe('[Note from the app: something you read in Nextcloud Talk has changed since. What you said about it earlier may be out of date. Call nc_talk_read again before you answer about it.]')
+		expect(s.host.chat.turns.map((turn) => turn.userText).join('')).not.toContain('Note from the app')
+	}))
+
+	it('the room read again in the same answer: the note is gone from the next request', () => run(async (s) => {
+		await s.read('Read the room')
+		Object.assign(s.room, { revision: 'r2', text: 'KICKOFF-TUESDAY' })
+		await s.say('And now?', [{ toolCalls: [s.readCall()] }])
+		expect(s.question(-2).join('')).toContain('Call nc_talk_read again')
+		expect(s.question().join('')).not.toContain('Note from the app')
+	}))
+
+	it('another room read in the same answer: the note stays', () => run(async (s) => {
+		await s.read('Read the room')
+		Object.assign(s.room, { revision: 'r2', text: 'KICKOFF-TUESDAY' })
+		await s.say('And now?', [{ toolCalls: [s.readCall('efgh5678')] }])
+		expect(s.question().join('')).toContain('Call nc_talk_read again')
 	}))
 
 	it('reading again gives the new text and keeps the old one out', () => run(async (s) => {

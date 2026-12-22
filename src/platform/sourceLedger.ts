@@ -133,6 +133,30 @@ export class SourceLedger {
 		return this.#calls.some((call) => call.id === id && this.#withheld(call))
 	}
 
+	/**
+	 * Whether a withheld result of Files has a changed file that was not read again since, and whether one of its files
+	 * was deleted. A later read of the file whose text the model got counts, also one of the running answer. A deleted
+	 * file cannot be read, so it counts apart.
+	 */
+	changedSince(): { readonly changed: boolean, readonly deleted: boolean } {
+		let changed = false
+		let deleted = false
+		this.#calls.forEach((call, at) => {
+			if (!call.marker || !this.#withheld(call)) {
+				return
+			}
+			for (const read of call.reads.filter((each) => this.#revisions.get(each.resourceId) !== each.revision)) {
+				if (this.#gone.has(read.resourceId)) {
+					deleted = true
+				} else if (!this.#calls.slice(at + 1).some((later) => later.marker && !this.#withheld(later)
+					&& later.reads.some((again) => again.resourceId === read.resourceId))) {
+					changed = true
+				}
+			}
+		})
+		return { changed, deleted }
+	}
+
 	#withheld(call: FileCall): boolean {
 		return !call.open && call.turn !== this.turn && call.reads.some((read) => this.#revisions.get(read.resourceId) !== read.revision)
 	}

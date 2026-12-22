@@ -17,7 +17,7 @@ import { nextcloudLanguages } from './strings.ts'
 import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
 import { fenceRead, modelResult } from './untrusted.ts'
-import { CHANGED_RESULT, fenceMarker, holdsWithheld, withoutChanged } from './changedSources.ts'
+import { CHANGED_RESULT, fenceMarker, holdsWithheld, withChangedNote, withoutChanged } from './changedSources.ts'
 import { asRefusal, ChatRefusal } from './refusal.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS, filesFolderCreateTool, filesMutationTools, filesReadTools, validateCopyMoveArgs, validateFolderName, validateShareReadonlyArgs } from '../integrations/nextcloud/filesExtended.ts'
@@ -264,6 +264,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				const withheld = this.#withheldMarkers()
 				if (withheld.length) {
 					init = { ...init, body: withoutChanged(init?.body, withheld) as BodyInit }
+					// A note at the front of the question names the apps to read again; a deleted file is only named.
+					const files = this.#sources.changedSince()
+					const changed = [...files.changed ? ['files'] : [], ...this.#providerReads?.changedApps() ?? []]
+					init = { ...init, body: withChangedNote(init.body, changed, files.deleted) as BodyInit }
 				}
 			}
 			signal.throwIfAborted()
@@ -752,7 +756,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						throw new Error('Writing from provider sources is not enabled in this development read slice.')
 					}
 					// The reads of this call are recorded under its id; the tools pass it on with each read.
-					const call = providerRead && fileCapability(invocation.tool.name)?.risk === 'read' ? this.#providerReads!.beginCall(invocation.context.callId) : undefined
+					const call = providerRead && fileCapability(invocation.tool.name)?.risk === 'read' ? this.#providerReads!.beginCall(invocation.context.callId, fileCapability(invocation.tool.name)?.subsystem) : undefined
 					// A read of files: its files and their versions are recorded under its id in the same way.
 					const fileCall = !providerRead && fileCapability(invocation.tool.name)?.subsystem === 'files' && fileCapability(invocation.tool.name)?.risk === 'read'
 						? this.#sources.beginCall(invocation.context.callId)

@@ -7,10 +7,17 @@ import type { ChatMessage, ContentPart } from '@fadenstack/client'
  * chat. With a Fadenstack server it goes to the organisation's server and its model. With shared AI it goes through this
  * Nextcloud's relay to the administrator's AI service and its model. The app keeps nothing of it.
  */
+/** Whether a text part is the time note: the note on changed sources goes right after it (changedSources.ts). */
+export function isTimeNote(text: unknown): boolean {
+	return typeof text === 'string' && text.startsWith(TIME_NOTE_START)
+}
+
+const TIME_NOTE_START = 'The person\'s time zone is '
+
 export function timeNote(zone: string | undefined, now: Date = new Date()): string {
 	const tz = validZone(zone) ?? validZone(Intl.DateTimeFormat().resolvedOptions().timeZone) ?? 'UTC'
 	const local = new Intl.DateTimeFormat('en-GB', { timeZone: tz, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'longOffset' }).format(now)
-	return `The person's time zone is ${tz}. Their local date and time now: ${local}. Read and give times in this zone; where a tool takes UTC, convert to UTC first.`
+	return `${TIME_NOTE_START}${tz}. Their local date and time now: ${local}. Read and give times in this zone; where a tool takes UTC, convert to UTC first.`
 }
 
 /**
