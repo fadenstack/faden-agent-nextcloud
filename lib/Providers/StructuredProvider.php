@@ -77,8 +77,9 @@ final class StructuredProvider {
 		foreach (['tables', 'deck'] as $provider) {
 			try {
 				$policy = $this->policy($provider);
-				$tools = [];
-				foreach ($policy['collections'] as $id) {
+				// Personal: the boards Deck lists for the person, read only (DeckRead).
+				$tools = $provider === 'deck' && in_array('personal', $policy['collections'], true) ? [self::TOOLS[$provider][0]] : [];
+				foreach (array_diff($policy['collections'], ['personal']) as $id) {
 					try {
 						$authority = $this->authority($provider, (int)$id);
 					} catch (Problem $error) {
@@ -196,7 +197,11 @@ final class StructuredProvider {
 			'audience' => $authority['audience'], 'policyVersion' => $policy['policyVersion']];
 		return ['snapshot' => $snapshot, 'resource' => $resource, 'authority' => $authority];
 	}
-	public function read(string $provider, int $collectionId): array {
+	/** Deck answers by DeckRead, with the tool's arguments; a Tables read and a Deck board for a change keep the snapshot. */
+	public function read(string $provider, int $collectionId, array $args = []): array {
+		if ($provider === 'deck' && ($args !== [] || $collectionId === 0)) {
+			return (new DeckRead($this->native))->read($args);
+		}
 		$value = $this->snapshot($provider, $collectionId);
 		return ['snapshot' => $value['snapshot'], 'resource' => $value['resource']];
 	}

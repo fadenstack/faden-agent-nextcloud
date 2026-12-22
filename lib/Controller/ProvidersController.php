@@ -233,8 +233,8 @@ final class ProvidersController extends Controller {
 	}
 
 	#[NoAdminRequired]
-	public function structuredRead(string $provider, int $collectionId): DataResponse {
-		return $this->run(fn () => $this->structured->read($provider, $collectionId));
+	public function structuredRead(string $provider, int $collectionId = 0, array $args = []): DataResponse {
+		return $this->run(fn () => $this->structured->read($provider, $collectionId, $args));
 	}
 
 	#[NoAdminRequired]

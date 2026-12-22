@@ -11,7 +11,7 @@ final class NativeRequest {
 	/** What the server takes from an app's list. Only the part of it the answer names goes to the AI (NativeList). */
 	public const LIST_BYTES = 4194304;
 	/** The read operations that answer with a list; they may use LIST_BYTES. */
-	private const LISTS = ['content' => ['list', 'list_shared', 'pages', 'trash', 'questions'], 'structured' => ['columns', 'rows', 'stacks']];
+	private const LISTS = ['content' => ['list', 'list_shared', 'pages', 'trash', 'questions'], 'structured' => ['columns', 'rows', 'stacks', 'boards']];
 	private function __construct(
 		public readonly string $actor,
 		public readonly string $method,
@@ -260,7 +260,9 @@ final class NativeRequest {
 
 	/** Public native app APIs only. The caller cannot choose a URL, method or header. */
 	public static function structured(string $actor, string $provider, string $operation, int $collection, int $item = 0, int $stack = 0, array $payload = []): self {
-		if ($collection < 1 || $collection > 999999999999999 || $item < 0 || $stack < 0) {
+		// Deck's list of the person's boards is the one request without a collection.
+		$boards = $provider === 'deck' && $operation === 'boards';
+		if (($boards ? $collection !== 0 : $collection < 1) || $collection > 999999999999999 || $item < 0 || $stack < 0) {
 			throw new Problem('Invalid native identifier.', 400);
 		}
 		if ($provider === 'tables') {
@@ -288,13 +290,13 @@ final class NativeRequest {
 				$card = "/boards/{$collection}/stacks/{$destination}/cards/{$item}";
 			}
 			[$method, $path] = match ($operation) {
-				'metadata' => ['GET', "/boards/{$collection}"], 'stacks' => ['GET', "/boards/{$collection}/stacks"],
+				'boards' => ['GET', '/boards'], 'metadata' => ['GET', "/boards/{$collection}"], 'stacks' => ['GET', "/boards/{$collection}/stacks"],
 				'card' => ['GET', $card], 'create' => ['POST', "/boards/{$collection}/stacks/{$stack}/cards"],
 				'patch' => ['PUT', $card], 'move' => ['PUT', $card . '/reorder'],
 				'assign' => ['PUT', $card . '/assignUser'], 'label' => ['PUT', $card . '/assignLabel'],
 				default => throw new Problem('Unsupported Deck operation.', 400),
 			};
-			if (!in_array($operation, ['metadata', 'stacks'], true) && ($stack < 1 || ($operation !== 'create' && $item < 1))) {
+			if (!in_array($operation, ['boards', 'metadata', 'stacks'], true) && ($stack < 1 || ($operation !== 'create' && $item < 1))) {
 				throw new Problem('A native stack and card are required.', 400);
 			}
 		} else {

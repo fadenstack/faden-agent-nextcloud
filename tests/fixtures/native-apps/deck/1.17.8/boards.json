@@ -1,0 +1,107 @@
+{
+	"version": "1.17.8",
+	"path": "/index.php/apps/deck/api/v1.0/boards",
+	"status": 200,
+	"body": [
+		{
+			"id": 1,
+			"title": "Welcome to Nextcloud Deck!",
+			"owner": {
+				"primaryKey": "alice",
+				"uid": "alice",
+				"displayname": "Alice",
+				"type": 0
+			},
+			"color": "bf678b",
+			"archived": false,
+			"labels": [],
+			"acl": [],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": true,
+				"PERMISSION_SHARE": true
+			},
+			"users": [],
+			"shared": 0,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899032,
+			"settings": [],
+			"ETag": "2a12d8505c4d02bd9594a94d1444c88a"
+		},
+		{
+			"id": 2,
+			"title": "Launch",
+			"owner": {
+				"primaryKey": "alice",
+				"uid": "alice",
+				"displayname": "Alice",
+				"type": 0
+			},
+			"color": "0082c9",
+			"archived": false,
+			"labels": [],
+			"acl": [
+				{
+					"id": 1,
+					"participant": {
+						"primaryKey": "bob",
+						"uid": "bob",
+						"displayname": "Bob",
+						"type": 0
+					},
+					"type": 0,
+					"boardId": 2,
+					"permissionEdit": true,
+					"permissionShare": false,
+					"permissionManage": false,
+					"owner": false
+				}
+			],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": true,
+				"PERMISSION_SHARE": true
+			},
+			"users": [],
+			"shared": 0,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899034,
+			"settings": [],
+			"ETag": "53dc7624698369349b45193bdedc265b"
+		},
+		{
+			"id": 3,
+			"title": "Private plan",
+			"owner": {
+				"primaryKey": "alice",
+				"uid": "alice",
+				"displayname": "Alice",
+				"type": 0
+			},
+			"color": "0082c9",
+			"archived": false,
+			"labels": [],
+			"acl": [],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": true,
+				"PERMISSION_SHARE": true
+			},
+			"users": [],
+			"shared": 0,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899033,
+			"settings": [],
+			"ETag": "8238a5df7c635b376a01ca472aaa9df8"
+		}
+	]
+}

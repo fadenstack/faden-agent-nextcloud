@@ -1,0 +1,79 @@
+{
+	"version": "1.16.9",
+	"path": "/index.php/apps/deck/api/v1.0/boards",
+	"status": 200,
+	"body": [
+		{
+			"id": 5,
+			"title": "Welcome to Nextcloud Deck!",
+			"owner": {
+				"primaryKey": "bob",
+				"uid": "bob",
+				"displayname": "Bob",
+				"type": 0
+			},
+			"color": "bf678b",
+			"archived": false,
+			"labels": [],
+			"acl": [],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": true,
+				"PERMISSION_SHARE": true
+			},
+			"users": [],
+			"shared": 0,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899311,
+			"settings": [],
+			"ETag": "067d4dc907b2f7e64bc65907f3c9c713"
+		},
+		{
+			"id": 2,
+			"title": "Launch",
+			"owner": {
+				"primaryKey": "alice",
+				"uid": "alice",
+				"displayname": "Alice",
+				"type": 0
+			},
+			"color": "0082c9",
+			"archived": false,
+			"labels": [],
+			"acl": [
+				{
+					"id": 1,
+					"participant": {
+						"primaryKey": "bob",
+						"uid": "bob",
+						"displayname": "Bob",
+						"type": 0
+					},
+					"type": 0,
+					"boardId": 2,
+					"permissionEdit": true,
+					"permissionShare": false,
+					"permissionManage": false,
+					"owner": false
+				}
+			],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": false,
+				"PERMISSION_SHARE": false
+			},
+			"users": [],
+			"shared": 1,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899291,
+			"settings": [],
+			"ETag": "181db4f64e7c0d71ebeb9f440afab813"
+		}
+	]
+}

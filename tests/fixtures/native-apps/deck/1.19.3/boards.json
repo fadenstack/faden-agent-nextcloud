@@ -1,0 +1,118 @@
+{
+	"version": "1.19.3",
+	"path": "/index.php/apps/deck/api/v1.0/boards",
+	"status": 200,
+	"body": [
+		{
+			"id": 1,
+			"title": "Welcome to Nextcloud Deck!",
+			"owner": {
+				"primaryKey": "alice",
+				"uid": "alice",
+				"displayname": "Alice",
+				"type": 0
+			},
+			"teamId": null,
+			"color": "bf678b",
+			"archived": false,
+			"labels": [],
+			"acl": [],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": true,
+				"PERMISSION_SHARE": true
+			},
+			"users": [],
+			"shared": 0,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899907,
+			"shareToken": null,
+			"externalId": null,
+			"settings": [],
+			"ETag": "60a464b4cca5101b647326c7e18117b0"
+		},
+		{
+			"id": 2,
+			"title": "Launch",
+			"owner": {
+				"primaryKey": "alice",
+				"uid": "alice",
+				"displayname": "Alice",
+				"type": 0
+			},
+			"teamId": null,
+			"color": "0082c9",
+			"archived": false,
+			"labels": [],
+			"acl": [
+				{
+					"id": 1,
+					"participant": {
+						"primaryKey": "bob",
+						"uid": "bob",
+						"displayname": "Bob",
+						"type": 0
+					},
+					"type": 0,
+					"boardId": 2,
+					"permissionEdit": true,
+					"permissionShare": false,
+					"permissionManage": false,
+					"owner": false,
+					"createdAt": 1797899908,
+					"lastModifiedAt": 1797899908
+				}
+			],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": true,
+				"PERMISSION_SHARE": true
+			},
+			"users": [],
+			"shared": 0,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899909,
+			"shareToken": null,
+			"externalId": null,
+			"settings": [],
+			"ETag": "e2082aea2d0b1739367254eb72ce5a77"
+		},
+		{
+			"id": 3,
+			"title": "Private plan",
+			"owner": {
+				"primaryKey": "alice",
+				"uid": "alice",
+				"displayname": "Alice",
+				"type": 0
+			},
+			"teamId": null,
+			"color": "0082c9",
+			"archived": false,
+			"labels": [],
+			"acl": [],
+			"permissions": {
+				"PERMISSION_READ": true,
+				"PERMISSION_EDIT": true,
+				"PERMISSION_MANAGE": true,
+				"PERMISSION_SHARE": true
+			},
+			"users": [],
+			"shared": 0,
+			"stacks": [],
+			"activeSessions": [],
+			"deletedAt": 0,
+			"lastModified": 1797899907,
+			"shareToken": null,
+			"externalId": null,
+			"settings": [],
+			"ETag": "60a464b4cca5101b647326c7e18117b0"
+		}
+	]
+}

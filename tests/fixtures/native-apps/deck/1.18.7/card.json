@@ -1,0 +1,50 @@
+{
+	"version": "1.18.7",
+	"path": "/index.php/apps/deck/api/v1.0/boards/2/stacks/5/cards/6",
+	"status": 200,
+	"body": {
+		"id": 6,
+		"title": "Book the room",
+		"description": "Room 12, from 9 to 11.",
+		"color": null,
+		"stackId": 5,
+		"type": "plain",
+		"lastModified": 1797899558,
+		"lastEditor": "alice",
+		"createdAt": 1797899558,
+		"labels": [],
+		"assignedUsers": [
+			{
+				"id": 1,
+				"participant": {
+					"primaryKey": "bob",
+					"uid": "bob",
+					"displayname": "Bob",
+					"type": 0
+				},
+				"cardId": 6,
+				"type": 0
+			}
+		],
+		"attachments": [],
+		"attachmentCount": 0,
+		"owner": {
+			"primaryKey": "alice",
+			"uid": "alice",
+			"displayname": "Alice",
+			"type": 0
+		},
+		"order": 1,
+		"archived": false,
+		"done": null,
+		"duedate": "2027-01-11T09:00:00+00:00",
+		"startdate": null,
+		"deletedAt": 0,
+		"commentsUnread": 0,
+		"commentsCount": 0,
+		"dependentCards": [],
+		"ETag": "2cc8a6c6a6beab9750a958e5f68bc842",
+		"overdue": 0,
+		"referenceData": null
+	}
+}

@@ -1,0 +1,101 @@
+{
+	"version": "1.17.8",
+	"path": "/index.php/apps/deck/api/v1.0/boards/2/stacks",
+	"status": 200,
+	"body": [
+		{
+			"id": 5,
+			"title": "To do",
+			"boardId": 2,
+			"deletedAt": 0,
+			"lastModified": 1797899034,
+			"cards": [
+				{
+					"id": 6,
+					"title": "Book the room",
+					"description": "Room 12, from 9 to 11.",
+					"stackId": 5,
+					"type": "plain",
+					"lastModified": 1797899034,
+					"lastEditor": "alice",
+					"createdAt": 1797899034,
+					"labels": [],
+					"assignedUsers": [
+						{
+							"id": 1,
+							"participant": {
+								"primaryKey": "bob",
+								"uid": "bob",
+								"displayname": "Bob",
+								"type": 0
+							},
+							"cardId": 6,
+							"type": 0
+						}
+					],
+					"attachments": [],
+					"attachmentCount": 0,
+					"owner": {
+						"primaryKey": "alice",
+						"uid": "alice",
+						"displayname": "Alice",
+						"type": 0
+					},
+					"order": 1,
+					"archived": false,
+					"done": null,
+					"duedate": "2027-01-11T09:00:00+00:00",
+					"deletedAt": 0,
+					"commentsUnread": 0,
+					"commentsCount": 0,
+					"ETag": "53dc7624698369349b45193bdedc265b",
+					"overdue": 0,
+					"referenceData": null
+				}
+			],
+			"order": 0,
+			"ETag": "53dc7624698369349b45193bdedc265b"
+		},
+		{
+			"id": 6,
+			"title": "Done",
+			"boardId": 2,
+			"deletedAt": 0,
+			"lastModified": 1797899034,
+			"cards": [
+				{
+					"id": 7,
+					"title": "Send the invitation",
+					"description": "",
+					"stackId": 6,
+					"type": "plain",
+					"lastModified": 1797899034,
+					"lastEditor": null,
+					"createdAt": 1797899034,
+					"labels": [],
+					"assignedUsers": [],
+					"attachments": [],
+					"attachmentCount": 0,
+					"owner": {
+						"primaryKey": "alice",
+						"uid": "alice",
+						"displayname": "Alice",
+						"type": 0
+					},
+					"order": 1,
+					"archived": false,
+					"done": null,
+					"duedate": null,
+					"deletedAt": 0,
+					"commentsUnread": 0,
+					"commentsCount": 0,
+					"ETag": "53dc7624698369349b45193bdedc265b",
+					"overdue": 0,
+					"referenceData": null
+				}
+			],
+			"order": 1,
+			"ETag": "53dc7624698369349b45193bdedc265b"
+		}
+	]
+}
