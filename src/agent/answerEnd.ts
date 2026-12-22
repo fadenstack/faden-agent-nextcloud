@@ -31,6 +31,12 @@ function endsEarly(reason: string, call: boolean): boolean {
 /** The largest answer in one JSON piece the check reads, as the SDK reads an endpoint's answer (ENDPOINT_MAX_BODY_CHARS). */
 const WHOLE_LIMIT = 32 * 1024 * 1024
 
+/** The index of a choice, as the server numbers them; 0 when it gives none. */
+function choiceIndex(choice: unknown): number {
+	const index = choice !== null && typeof choice === 'object' ? (choice as { index?: unknown }).index : undefined
+	return typeof index === 'number' ? index : 0
+}
+
 /** How one choice of an answer ends: its finish reason, and whether it calls a tool. */
 function choiceEnd(choice: unknown, part: 'delta' | 'message'): { reason?: string, call: boolean } {
 	if (choice === null || typeof choice !== 'object') {
@@ -59,8 +65,10 @@ class AnswerEnd {
 	#done = false
 	#finished = false
 	#error = false
-	/** A tool call came: [DONE] without a finish reason does not end it. */
+	/** A tool call came. */
 	#call = false
+	/** The choices with a tool call that no good finish reason has closed yet: [DONE] or the end does not end them. */
+	readonly #open = new Set<number>()
 	/** A finish reason came that GOOD_ENDS does not know: a tool call after it ends the answer early. */
 	#unknown = false
 
@@ -135,7 +143,8 @@ class AnswerEnd {
 			cut = this.#lineEnded(this.#take(new Uint8Array()))
 		}
 		cut ||= this.#lineEnded('')
-		return !this.#error && (cut || (!this.#done && !this.#finished))
+		// An open tool call is cut short also after an error event: the SDK does not take every error event as one.
+		return this.#open.size > 0 || (!this.#error && (cut || (!this.#done && !this.#finished)))
 	}
 
 	#take(last: Uint8Array): string {
@@ -175,8 +184,9 @@ class AnswerEnd {
 
 	/**
 	 * One event: notes `[DONE]`, a finish reason, a tool call and an error. True for an event that ends the answer early: a
-	 * finish reason that does (endsEarly), a tool call after a finish reason that only ends text well, and `[DONE]`
-	 * without a finish reason after a tool call.
+	 * finish reason that does (endsEarly), a finish reason while the tool call of another choice is still open, a tool
+	 * call after a finish reason that only ends text well, and `[DONE]` while a tool call is open. A tool call stays open
+	 * until a good finish reason of its choice closes it, also when it comes after "stop".
 	 */
 	#event(): boolean {
 		if (this.#data.length === 0 || (this.#name !== '' && this.#name !== 'message')) {
@@ -185,7 +195,7 @@ class AnswerEnd {
 		const data = this.#data.join('\n')
 		if (data === '[DONE]') {
 			this.#done = true
-			return this.#call && !this.#finished
+			return this.#open.size > 0
 		}
 		if (!data.includes('finish_reason') && !data.includes('error') && !data.includes('tool_calls') && !data.includes('function_call')) {
 			return false
@@ -206,16 +216,24 @@ class AnswerEnd {
 			return false
 		}
 		let cut = false
+		let ended = false
 		for (const choice of choices) {
+			const index = choiceIndex(choice)
 			const { reason, call } = choiceEnd(choice, 'delta')
 			this.#call ||= call
+			if (call) {
+				this.#open.add(index)
+			}
 			if (reason !== undefined) {
+				ended = true
 				this.#finished = true
 				this.#unknown ||= !GOOD_ENDS.has(reason.toLowerCase())
-				cut ||= endsEarly(reason, this.#call)
+				// A good reason closes the open call of its choice; any other ends the answer here.
+				cut ||= endsEarly(reason, this.#open.has(index))
+				this.#open.delete(index)
 			}
 		}
-		return cut || (this.#call && this.#unknown)
+		return cut || (ended && this.#open.size > 0) || (this.#call && this.#unknown)
 	}
 }
 
@@ -231,8 +249,9 @@ function joined(parts: Uint8Array[]): Uint8Array {
 }
 
 /**
- * Whether an answer in one JSON piece ended early: a finish reason that does (endsEarly), or a tool call without a finish
- * reason. Text without a finish reason is whole, as with `[DONE]`. What is not a chat completion goes on as it is: the
+ * Whether an answer in one JSON piece ended early, choice by choice: a finish reason that does (endsEarly), or a tool
+ * call without a finish reason, also when another choice has one. Text without a finish reason is whole, as with
+ * `[DONE]`. What is not a chat completion goes on as it is: the
  * SDK refuses it itself, and an error answer stays as it is.
  */
 function wholeEndedEarly(text: string): boolean {
@@ -245,16 +264,10 @@ function wholeEndedEarly(text: string): boolean {
 	if (root === null || typeof root !== 'object' || Array.isArray(root) || !Array.isArray((root as { choices?: unknown }).choices)) {
 		return false
 	}
-	const reasons: string[] = []
-	let call = false
-	for (const choice of (root as { choices: unknown[] }).choices) {
+	return (root as { choices: unknown[] }).choices.some((choice) => {
 		const end = choiceEnd(choice, 'message')
-		call ||= end.call
-		if (end.reason !== undefined) {
-			reasons.push(end.reason)
-		}
-	}
-	return (call && reasons.length === 0) || reasons.some((reason) => endsEarly(reason, call))
+		return end.reason === undefined ? end.call : endsEarly(end.reason, end.call)
+	})
 }
 
 /** A request body that asks for a streamed answer (`"stream": true`). */
@@ -327,7 +340,7 @@ function brokeOff(): FadenstackStreamError {
 /**
  * A streamed chat answer that stops before its end shows as broken off, not as a whole answer. Without a finish reason
  * and without `[DONE]`, with a finish reason that ends it early (endsEarly: `length` and the like), or with `[DONE]`
- * without a finish reason after a tool call, the stream ends with an error for the SDK: the person sees "The answer broke
+ * or the end while a tool call is open (no good finish reason after it), the stream ends with an error for the SDK: the person sees "The answer broke
  * off. Try again." and keeps the text that came. Every byte goes on unchanged and at once, with one exception: the event
  * that ends the answer early is held back, since the SDK would end the turn on it and run a tool call cut short. A
  * streamed request (`request`, its body) answered in one JSON piece gets the same check (checkedWhole); the answer to a

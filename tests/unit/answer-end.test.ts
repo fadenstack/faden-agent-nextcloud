@@ -28,6 +28,9 @@ const text = (content: string) => event({ id: 'a', object: 'chat.completion.chun
 const finish = (reason: string) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: {}, finish_reason: reason }] })
 const DONE = 'data: [DONE]\n\n'
 const toolCall = (args: string) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: args } }] }, finish_reason: null }] })
+/** One event with several choices, as `n` greater than one gives them. */
+const choices = (list: unknown[]) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: list })
+const callDelta = (args: string) => ({ tool_calls: [{ index: 0, id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: args } }] })
 const GOOD = ['stop', 'tool_calls', 'function_call', 'end_turn', 'eos', 'content_filter', 'STOP', 'Tool_Calls']
 // "length" by every kind of server; "model_length" by Mistral; "max_tokens" passed on from a model's own end; "error" by
 // OpenRouter and Mistral; "abort" by vLLM and SGLang. In any case.
@@ -120,6 +123,43 @@ describe('the end of a streamed answer, on the wire', () => {
 		const result = await readAll(checkedAnswer(answer(stream([toolCall('{"noteId":7}'), finish(reason), DONE])), signal))
 		expect(result.text).toBe(toolCall('{"noteId":7}') + finish(reason).slice(0, -1))
 		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it('holds back [DONE] after a tool call that came after "stop": the call is open until a good reason closes it', async () => {
+		const result = await readAll(checkedAnswer(answer(stream([text('Hi'), finish('stop'), toolCall('{"noteId":'), DONE])), signal))
+		expect(result.text).toBe(text('Hi') + finish('stop') + toolCall('{"noteId":') + DONE.slice(0, -1))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it('ends an answer with the broken-off error when a tool call after "stop" is the last it sends', async () => {
+		const pieces = [text('Hi'), finish('stop'), toolCall('{"noteId":')]
+		const result = await readAll(checkedAnswer(answer(stream(pieces)), signal))
+		expect(result.text).toBe(pieces.join(''))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it.each([
+		['{"error":true}', event({ error: true })],
+		['{"object":"error"}', event({ object: 'error' })],
+	])('ends an answer with the broken-off error when %s follows an open tool call and the stream ends', async (_name, failed) => {
+		const pieces = [toolCall('{"noteId":'), failed]
+		const result = await readAll(checkedAnswer(answer(stream(pieces)), signal))
+		expect(result.text).toBe(pieces.join(''))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it('holds back a finish reason of one choice while the tool call of another is still open', async () => {
+		const stop = choices([{ index: 1, delta: {}, finish_reason: 'stop' }])
+		const result = await readAll(checkedAnswer(answer(stream([toolCall('{"noteId":'), stop, DONE])), signal))
+		expect(result.text).toBe(toolCall('{"noteId":') + stop.slice(0, -1))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it.each([
+		['a tool call after "stop", closed by "tool_calls"', [text('Hi'), finish('stop'), toolCall('{"noteId":7}'), finish('tool_calls'), DONE]],
+		['the call of one choice closed in the same event as another choice stops', [toolCall('{"noteId":7}'), choices([{ index: 0, delta: {}, finish_reason: 'tool_calls' }, { index: 1, delta: {}, finish_reason: 'stop' }]), DONE]],
+	])('takes %s as whole', async (_name, pieces) => {
+		expect(await readAll(checkedAnswer(answer(stream(pieces)), signal))).toEqual({ text: pieces.join('') })
 	})
 
 	it('holds back a tool call that comes after a finish reason it does not know', async () => {
@@ -233,6 +273,10 @@ describe('the end of a streamed answer, on the wire', () => {
 	it.each([
 		...BAD.map((reason) => [`the finish reason "${reason}"`, completion({ content: 'Cut' }, reason)] as const),
 		['a tool call without a finish reason', completion({ tool_calls: [{ id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: '{"noteId":' } }] }, null)],
+		['a tool call without a finish reason in one choice, "stop" in another', { id: 'a', object: 'chat.completion', model: 'm', choices: [
+			{ index: 0, message: { role: 'assistant', ...callDelta('{"noteId":') }, finish_reason: null },
+			{ index: 1, message: { role: 'assistant', content: 'Hi' }, finish_reason: 'stop' },
+		] }],
 		...UNKNOWN.map((reason) => [`a tool call with the finish reason "${reason}", which it does not know`, completion({ tool_calls: [{ id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: '{"noteId":7}' } }] }, reason)] as const),
 	])('ends a streamed request\'s answer in one JSON piece with %s with the broken-off error', async (_name, body) => {
 		const result = await readAll(checkedAnswer(json(body), signal, STREAMED))
@@ -387,6 +431,18 @@ describe.each(['server', 'own'] as Mode[])('a streamed answer that ends early, %
 
 	it.each(['completed', 'eos_token'])('runs no tool call of an answer that ends with the finish reason "%s", which it does not know', async (reason) => {
 		const run = turn(mode, () => stream([toolCall('{"noteId":7}'), finish(reason), DONE]))
+		try {
+			await run.start()
+			const failed = await run.ask()
+			expect(failed.state).toBe('failed')
+			expect(failed.errorMessage).toBe(BROKE_OFF)
+			expect(run.native.contentRead).not.toHaveBeenCalled()
+			expect(run.chats()).toBe(1)
+		} finally { await run.host.dispose() }
+	})
+
+	it('runs no tool call cut short after "stop"', async () => {
+		const run = turn(mode, () => stream([text('Hi'), finish('stop'), toolCall(''), toolCall('{"noteId":'), DONE]))
 		try {
 			await run.start()
 			const failed = await run.ask()
