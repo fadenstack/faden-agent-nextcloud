@@ -106,7 +106,7 @@ describe('shared AI instructions name an app only when its tool is offered', () 
 	})
 
 	it('ends with the call to answer with a tool, when a tool is offered', () => {
-		const act = 'Answer with a tool call when you need something from Nextcloud. Never reply that you will search or look something up: do it now, with the tool.'
+		const act = 'Answer with a tool call when you need something from Nextcloud for the person\'s question. Never reply that you will search or look something up: do it now, with the tool.'
 		for (const tools of [['nc_search_files', 'nc_read_file'], ['nc_read_file', 'nc_collectives_read'], contract.version.host_tool_contract.map((tool) => tool.name)]) {
 			expect(sharedAiInstructions(tools).endsWith(` ${act}`), tools.join()).toBe(true)
 		}

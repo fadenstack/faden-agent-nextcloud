@@ -93,7 +93,7 @@ function routeRules(names: ReadonlySet<string>): string[] {
 }
 
 /** The last sentence when a tool is offered. */
-const SHARED_AI_ACT_NOW = 'Answer with a tool call when you need something from Nextcloud. Never reply that you will search or look something up: do it now, with the tool.'
+const SHARED_AI_ACT_NOW = 'Answer with a tool call when you need something from Nextcloud for the person\'s question. Never reply that you will search or look something up: do it now, with the tool.'
 
 /** The contract's read tools: what the definition offers at most. */
 const SHARED_AI_READ_TOOLS = contract.version.host_tool_contract.filter((tool) => tool.risk === 'read')
