@@ -63,13 +63,15 @@ final class CommunicationProviderTest extends TestCase {
 	/** The native requests the provider made: method and path. */
 	private array $requests = [];
 	private array $sessionState = [];
+	/** An HTTP status a native path answers with in place of 200. */
+	private array $statuses = [];
 
 	/**
 	 * `$send`: the administrator's "Allow sending" for this app; `$sendForMe`: the person's own setting. `$scopePolicy`:
 	 * 'wide' (a configured policy with unknown and shared movements), 'none' (no scope policy: the product default) or
 	 * 'private' (a configured policy with only private movements). `$sourceClass`: the app's kind of data.
 	 */
-	private function provider(string $provider, array $responses, string $language = 'en', bool $send = true, bool $sendForMe = true, string $scopePolicy = 'wide', string $sourceClass = 'standard'): CommunicationProvider {
+	private function provider(string $provider, array $responses, string $language = 'en', bool $send = true, bool $sendForMe = true, string $scopePolicy = 'wide', string $sourceClass = 'standard', array $otherSections = []): CommunicationProvider {
 		$tools = ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft', 'nc_talk_read', 'nc_talk_send_message'];
 		$scope = ['revision' => 'communications', 'sources' => [['kind' => 'user-files']], 'destinations' => [], 'tools' => $tools, 'sourceClasses' => ['standard'],
 			'downstreamPolicy' => 'unverified', 'destinationAudiences' => ['unknown', 'shared'], 'movements' => [['source' => 'standard', 'destination' => 'unknown'], ['source' => 'standard', 'destination' => 'shared']],
@@ -79,7 +81,7 @@ final class CommunicationProviderTest extends TestCase {
 		}
 		$section = ['enabled' => true, 'writesEnabled' => true, 'collections' => [$provider === 'mail' ? '1' : 'abcd1234'], 'sourceClass' => $sourceClass, 'sendEnabled' => $send];
 		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'provider_writes_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
-			'provider_policy' => json_encode(['version' => 1, $provider => $section]), 'organisation_domains' => '["partner.test"]',
+			'provider_policy' => json_encode(['version' => 1, $provider => $section, ...$otherSections]), 'organisation_domains' => '["partner.test"]',
 			...($scopePolicy === 'none' ? [] : ['scope_policy' => json_encode($scope)])];
 		$this->preferences = $sendForMe ? [SendForMe::KEY => json_encode(['on' => true, 'at' => '2026-12-01T09:00:00Z', 'text' => SendForMe::TEXT])] : [];
 		$config = $this->createMock(IConfig::class);
@@ -104,14 +106,14 @@ final class CommunicationProviderTest extends TestCase {
 			$this->requests[] = [$method, $path];
 			self::assertArrayHasKey($path, $responses, 'No unexpected native read or write is permitted.');
 			$response = $this->createMock(IResponse::class);
-			$response->method('getStatusCode')->willReturn(200);
+			$response->method('getStatusCode')->willReturn($this->statuses[$path] ?? 200);
 			$response->method('getBody')->willReturn(json_encode($responses[$path]));
 			$response->method('getHeader')->willReturnCallback(static fn ($name) => $name === 'Content-Type' ? 'application/json' : '');
 			return $response;
 		});
 		$apps = $this->createMock(IAppManager::class);
 		$apps->method('isEnabledForUser')->willReturn(true);
-		$apps->method('getAppVersion')->willReturn($provider === 'mail' ? '5.13.1' : '25.0.7');
+		$apps->method('getAppVersion')->willReturnCallback(static fn ($app) => $app === 'mail' ? '5.13.1' : '25.0.7');
 		$configuration = new Configuration($config);
 		$policy = new ProviderPolicy($config, $configuration, new ScopePolicy($config, $this->createMock(IRootFolder::class), $users, $this->createMock(IManager::class)), $users);
 		$authority = new CommunicationAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policy, $apps, $users);
@@ -409,6 +411,37 @@ final class CommunicationProviderTest extends TestCase {
 		// Mail: the send tool stays, so the model can say that sending is off; its proposal answers so (above).
 		$mail = $this->provider('mail', $this->mailResponses(), 'en', false, false)->capabilities()[0];
 		self::assertSame(['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft'], $mail['tools']);
+	}
+
+	/** One broken app does not take the others along. Both apps are on; one of them answers with an error. */
+	private function both(): CommunicationProvider {
+		$mail = ['enabled' => true, 'writesEnabled' => true, 'collections' => ['1'], 'sourceClass' => 'standard', 'sendEnabled' => true];
+		return $this->provider('talk', [...$this->talk(), ...$this->mailResponses()], otherSections: ['mail' => $mail]);
+	}
+
+	public static function brokenApps(): array {
+		return [
+			'Mail answers 500' => ['/apps/mail/api/accounts/1', 500, 'mail', 'talk', 503],
+			'Mail is limited' => ['/apps/mail/api/accounts/1', 429, 'mail', 'talk', 429],
+			'Talk answers 502' => ['/ocs/v2.php/apps/spreed/api/v4/room/abcd1234?format=json', 502, 'talk', 'mail', 503],
+		];
+	}
+
+	#[DataProvider('brokenApps')]
+	public function testABrokenAppIsWithheldAloneAndTheOtherStaysUsable(string $path, int $status, string $broken, string $healthy, int $reported): void {
+		$this->statuses[$path] = $status;
+		$capabilities = array_column($this->both()->capabilities(), null, 'provider');
+		self::assertFalse($capabilities[$broken]['enabled']);
+		self::assertSame([], $capabilities[$broken]['tools']);
+		self::assertFalse($capabilities[$broken]['canRead']);
+		self::assertSame($reported, $capabilities[$broken]['nativeStatus']);
+		self::assertTrue($capabilities[$healthy]['enabled']);
+		self::assertSame('nc_' . $healthy . '_read', $capabilities[$healthy]['tools'][0]);
+	}
+
+	public function testANativeRefusalStillHidesTheAppWithoutAnEntry(): void {
+		$this->statuses['/apps/mail/api/accounts/1'] = 403;
+		self::assertSame(['talk'], array_column($this->both()->capabilities(), 'provider'));
 	}
 
 	/** A proposal as propose() and approve() leave it in the session: allowed, its ticket approved. */

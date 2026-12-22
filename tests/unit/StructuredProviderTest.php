@@ -9,6 +9,7 @@ use OCA\FadenstackAgent\Providers\NativeApiBridge;
 use OCA\FadenstackAgent\Providers\NativeRequest;
 use OCA\FadenstackAgent\Providers\ProviderPolicy;
 use OCA\FadenstackAgent\Providers\StructuredAuthority;
+use OCA\FadenstackAgent\Providers\StructuredProvider;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\Problem;
 use OCA\FadenstackAgent\Service\ScopePolicy;
@@ -23,6 +24,7 @@ use OCP\ISession;
 use OCP\IUser;
 use OCP\IUserSession;
 use OCP\Share\IManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class StructuredProviderTest extends TestCase {
@@ -55,6 +57,72 @@ final class StructuredProviderTest extends TestCase {
 		$policy = new ProviderPolicy($config, $configuration, new ScopePolicy($config, $this->createMock(IRootFolder::class), $users, $this->createMock(IManager::class)), $users);
 		return [new StructuredAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policy, $apps, $users), $client];
 	}
+	/** Tables and Deck both on, each answering by path; `$statuses` replaces 200 for a path. */
+	private function both(array $statuses): StructuredProvider {
+		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'provider_writes_enabled' => '0', 'server_url' => 'https://cloud.test', 'agent' => 'test',
+			'provider_policy' => json_encode(['version' => 1, 'tables' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['5'], 'sourceClass' => 'standard'],
+				'deck' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['2'], 'sourceClass' => 'standard']])];
+		$config = $this->createMock(IConfig::class);
+		$config->method('getAppValue')->willReturnCallback(static fn ($app, $key, $default = '') => $settings[$key] ?? $default);
+		$config->method('getSystemValueString')->willReturn('https://cloud.test');
+		$users = $this->createMock(IUserSession::class);
+		$user = $this->createMock(IUser::class);
+		$user->method('getUID')->willReturn('alice');
+		$users->method('getUser')->willReturn($user);
+		$session = $this->createMock(ISession::class);
+		$session->method('getId')->willReturn('native-session');
+		$request = $this->createMock(IRequest::class);
+		$request->method('getHeader')->willReturnCallback(static fn ($name) => $name === 'Cookie' ? 'session=synthetic-only' : 'synthetic-csrf');
+		$clients = $this->createMock(IClientService::class);
+		$client = $this->createMock(IClient::class);
+		$clients->method('newClient')->willReturn($client);
+		$bodies = ['/apps/tables/api/1/tables/5' => ['id' => 5, 'title' => 'Plan', 'ownership' => 'alice'],
+			'/apps/deck/api/v1.0/boards/2' => ['id' => 2, 'title' => 'Team', 'owner' => ['uid' => 'bob'], 'permissions' => ['PERMISSION_READ' => true]]];
+		$client->method('request')->willReturnCallback(function ($method, $url) use ($bodies, $statuses): IResponse {
+			$path = substr($url, strlen('https://cloud.test'));
+			self::assertArrayHasKey($path, $bodies, 'No unexpected native request.');
+			$response = $this->createMock(IResponse::class);
+			$response->method('getStatusCode')->willReturn($statuses[$path] ?? 200);
+			$response->method('getBody')->willReturn(json_encode($bodies[$path]));
+			$response->method('getHeader')->willReturnCallback(static fn ($name) => $name === 'Content-Type' ? 'application/json' : '');
+			return $response;
+		});
+		$apps = $this->createMock(IAppManager::class);
+		$apps->method('isEnabledForUser')->willReturn(true);
+		$apps->method('getAppVersion')->willReturnCallback(static fn ($app) => $app === 'tables' ? '2.4.0' : '1.19.1');
+		$configuration = new Configuration($config);
+		$policy = new ProviderPolicy($config, $configuration, new ScopePolicy($config, $this->createMock(IRootFolder::class), $users, $this->createMock(IManager::class)), $users);
+		$class = new \ReflectionClass(StructuredProvider::class);
+		$provider = $class->newInstanceWithoutConstructor();
+		$class->getProperty('native')->setValue($provider, new StructuredAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policy, $apps, $users));
+		$class->getProperty('configuration')->setValue($provider, $configuration);
+		return $provider;
+	}
+
+	public static function brokenApps(): array {
+		return [
+			'Deck answers 500' => ['/apps/deck/api/v1.0/boards/2', 500, 'deck', 'tables', 503],
+			'Deck is limited' => ['/apps/deck/api/v1.0/boards/2', 429, 'deck', 'tables', 429],
+			'Tables answers 502' => ['/apps/tables/api/1/tables/5', 502, 'tables', 'deck', 503],
+		];
+	}
+
+	/** One broken app does not take the others along; the broken one is withheld and says why. */
+	#[DataProvider('brokenApps')]
+	public function testABrokenAppIsWithheldAloneAndTheOtherStaysUsable(string $path, int $status, string $broken, string $healthy, int $reported): void {
+		$capabilities = array_column($this->both([$path => $status])->capabilities(), null, 'provider');
+		self::assertFalse($capabilities[$broken]['enabled']);
+		self::assertSame([], $capabilities[$broken]['tools']);
+		self::assertFalse($capabilities[$broken]['canRead']);
+		self::assertSame($reported, $capabilities[$broken]['nativeStatus']);
+		self::assertTrue($capabilities[$healthy]['enabled']);
+		self::assertSame(['nc_' . $healthy . '_read'], $capabilities[$healthy]['tools']);
+	}
+
+	public function testANativeRefusalStillHidesTheAppWithoutAnEntry(): void {
+		self::assertSame(['tables'], array_column($this->both(['/apps/deck/api/v1.0/boards/2' => 403])->capabilities(), 'provider'));
+	}
+
 	public function testMoveNamesDestinationInTheNativeRouteBecauseRouteParametersOverrideJson(): void {
 		$request = NativeRequest::structured('alice', 'deck', 'move', 2, 7, 5, ['stackId' => 6, 'order' => 0]);
 		self::assertSame('/apps/deck/api/v1.0/boards/2/stacks/6/cards/7/reorder', $request->path);

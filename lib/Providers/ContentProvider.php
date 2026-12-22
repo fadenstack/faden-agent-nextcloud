@@ -93,12 +93,8 @@ final class ContentProvider {
 						'enabled' => true, 'tools' => $tools, 'conflict' => count($tools) > 1 ? 'native' : 'read-only', 'history' => 'audit-only', 'refresh' => 'child-reload', 'canRead' => true, 'canWrite' => count($tools) > 1];
 				}
 			} catch (Problem $e) {
-				if (in_array($e->status, [413, 429, 503], true)) {
-					// Discovery never grants authority. Withhold this provider when
-					// its native API is limited/unverifiable; keep unrelated apps usable.
-					$result[] = ['provider' => $provider, 'apiVersion' => $provider . '-' . ContentAuthority::VERSIONS[$provider] . '-session',
-						'policyVersion' => 'unavailable', 'enabled' => false, 'tools' => [], 'conflict' => 'read-only', 'history' => 'audit-only',
-						'refresh' => 'manual', 'canRead' => false, 'canWrite' => false, 'nativeStatus' => $e->status];
+				if (WithheldApp::applies($e)) {
+					$result[] = WithheldApp::entry($provider, $provider . '-' . ContentAuthority::VERSIONS[$provider] . '-session', $e);
 				} elseif (!in_array($e->status, [403, 404], true)) {
 					throw $e;
 				}
