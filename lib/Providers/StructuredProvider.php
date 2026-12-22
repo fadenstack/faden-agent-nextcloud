@@ -77,8 +77,8 @@ final class StructuredProvider {
 		foreach (['tables', 'deck'] as $provider) {
 			try {
 				$policy = $this->policy($provider);
-				// Personal: the boards Deck lists for the person, read only (DeckRead).
-				$tools = $provider === 'deck' && in_array('personal', $policy['collections'], true) ? [self::TOOLS[$provider][0]] : [];
+				// Personal: the boards Deck or the tables Tables lists for the person, read only (DeckRead, TablesRead).
+				$tools = in_array('personal', $policy['collections'], true) ? [self::TOOLS[$provider][0]] : [];
 				foreach (array_diff($policy['collections'], ['personal']) as $id) {
 					try {
 						$authority = $this->authority($provider, (int)$id);

@@ -229,6 +229,13 @@ final class TablesReadTest extends TestCase {
 		self::assertNothingElse($answer);
 	}
 
+	/** With "personal", the read tool is offered and no write tool, in every version. */
+	#[DataProvider('versions')]
+	public function testPersonalOffersTheReadTool(string $version): void {
+		$capabilities = $this->provider($version)->capabilities();
+		self::assertSame([['tables', ['nc_tables_read'], false]], array_map(static fn (array $c) => [$c['provider'], $c['tools'], $c['canWrite']], $capabilities));
+	}
+
 	/** A table outside the configured IDs is refused, and left out of the list as withheld. */
 	public function testATableOutsideTheConfiguredIdsIsRefused(): void {
 		$list = $this->read($this->provider('2.5.0', collections: ['1']), []);
