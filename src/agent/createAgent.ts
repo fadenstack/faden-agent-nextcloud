@@ -17,7 +17,7 @@ import { nextcloudLanguages } from './strings.ts'
 import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
 import { fenceRead, modelResult } from './untrusted.ts'
-import { CHANGED_RESULT, holdsWithheld, withoutChanged } from './changedSources.ts'
+import { CHANGED_RESULT, fenceMarker, holdsWithheld, withoutChanged } from './changedSources.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS, filesFolderCreateTool, filesMutationTools, filesReadTools, validateCopyMoveArgs, validateFolderName, validateShareReadonlyArgs } from '../integrations/nextcloud/filesExtended.ts'
 import type { ExtendedProposal } from '../integrations/nextcloud/filesExtended.ts'
@@ -240,7 +240,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				this.#sources.assertProcessing(config.scopePolicy)
 				// The last point before the request leaves. Earlier results of sources that changed since go out as
 				// a fixed sentence (changedSources.ts).
-				const withheld = this.#providerReads?.withheldMarkers() ?? []
+				const withheld = this.#withheldMarkers()
 				if (withheld.length) {
 					init = { ...init, body: withoutChanged(init?.body, withheld) as BodyInit }
 				}
@@ -711,7 +711,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						this.#scope.budget.begin(false)
 						// read_result gives nothing back of a withheld result, by its id or by a search across the chat.
 						const id = invocation.arguments.id
-						if (this.#providerReads?.withheldMarkers().length && (typeof id !== 'string' || this.#providerReads.isWithheld(id))) {
+						if (this.#withheldMarkers().length && (typeof id !== 'string' || this.#providerReads?.isWithheld(id) || this.#sources.isWithheld(id))) {
 							return CHANGED_RESULT
 						}
 					} else {
@@ -725,6 +725,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					}
 					// The reads of this call are recorded under its id; the tools pass it on with each read.
 					const call = providerRead && fileCapability(invocation.tool.name)?.risk === 'read' ? this.#providerReads!.beginCall(invocation.context.callId) : undefined
+					// A read of files: its files and their versions are recorded under its id in the same way.
+					const fileCall = !providerRead && fileCapability(invocation.tool.name)?.subsystem === 'files' && fileCapability(invocation.tool.name)?.risk === 'read'
+						? this.#sources.beginCall(invocation.context.callId)
+						: undefined
 					let text: unknown
 					let result: unknown
 					try {
@@ -734,6 +738,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					} finally {
 						if (call) {
 							this.#providerReads!.endCall(call, text = modelResult(invocation.tool.name, result))
+						}
+						if (fileCall) {
+							this.#sources.endCall(fileCall, fenceMarker(text = modelResult(invocation.tool.name, result)))
 						}
 					}
 					try {
@@ -746,9 +753,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						throw error
 					}
 					// The panel's cards read their own copy (#toolResults); only the model gets the fenced text.
-					text = call ? text : modelResult(invocation.tool.name, result)
+					text = call || fileCall ? text : modelResult(invocation.tool.name, result)
 					// A read back that still holds a withheld result, by any other way, gives nothing of it either.
-					const withheld = TRANSCRIPT_TOOLS.has(invocation.tool.name) ? this.#providerReads?.withheldMarkers() ?? [] : []
+					const withheld = TRANSCRIPT_TOOLS.has(invocation.tool.name) ? this.#withheldMarkers() : []
 					return withheld.length && holdsWithheld(text, withheld) ? CHANGED_RESULT : text
 				},
 			})
@@ -1128,64 +1135,70 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	get selectionIncluded(): boolean { return this.#attachment?.sends ?? false }
 	get contextAttachment(): AttachmentViewModel | undefined { return this.#attachment }
 
-	async read(signal: AbortSignal, id?: string): Promise<unknown> {
+	async read(signal: AbortSignal, id?: string, callId?: string): Promise<unknown> {
 		const selected = id ? undefined : this.context()
-		await this.authorizeSource(id ?? `nextcloud:files:${selected!.file.id}`, signal)
+		await this.authorizeSource(id ?? `nextcloud:files:${selected!.file.id}`, signal, 'read', callId)
 		const result = await this.discovery.read(id ?? `nextcloud:files:${selected!.file.id}`, signal, selected)
 		return result
 	}
 
-	async list(signal: AbortSignal): Promise<unknown> {
+	async list(signal: AbortSignal, callId?: string): Promise<unknown> {
 		const result = await this.files.list(this.context().id, signal)
 		for (const file of [result.folder, ...result.files]) {
-			await this.rememberSource(`nextcloud:files:${file.id}`, signal)
+			await this.rememberSource(`nextcloud:files:${file.id}`, signal, callId)
 		}
 		return result
 	}
 
-	async search(filters: Parameters<NextcloudSearchService['search']>[0], signal: AbortSignal) {
+	async search(filters: Parameters<NextcloudSearchService['search']>[0], signal: AbortSignal, callId?: string) {
 		const result = await this.discovery.search(this.#scope ? { ...filters, scope: this.#scope.searchScope(filters.scope ?? 'all') } : filters, signal)
 		for (const file of result.results) {
-			await this.rememberSource(file.resource_id, signal)
+			await this.rememberSource(file.resource_id, signal, callId)
 		}
 		return result
 	}
 
-	async metadata(id: unknown, signal: AbortSignal) {
+	async metadata(id: unknown, signal: AbortSignal, callId?: string) {
 		const selected = id === undefined ? this.context() : undefined
-		await this.authorizeSource(String(id ?? `nextcloud:files:${selected!.file.id}`), signal, 'metadata')
+		await this.authorizeSource(String(id ?? `nextcloud:files:${selected!.file.id}`), signal, 'metadata', callId)
 		return fileResource(await this.discovery.metadata(id ?? `nextcloud:files:${selected!.file.id}`, signal, selected))
 	}
 
-	async inFile(args: Readonly<Record<string, unknown>>, signal: AbortSignal) {
+	async inFile(args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string) {
 		const selected = args.resource_id === undefined ? this.context() : undefined
 		const id = args.resource_id ?? `nextcloud:files:${selected!.file.id}`
 		resourceId(id)
-		await this.authorizeSource(String(id), signal)
+		await this.authorizeSource(String(id), signal, 'read', callId)
 		return this.discovery.inFile(String(id), args.query, args.match_mode ?? 'exact_phrase', args.max_matches ?? 10, signal, selected)
 	}
 
-	async contentSearch(args: Readonly<Record<string, unknown>>, signal: AbortSignal) {
+	async contentSearch(args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string) {
 		const result = await this.discovery.content(args.query, args.limit ?? 20, args.page ?? 1, signal)
 		for (const file of result.results) {
-			await this.rememberSource(file.resource_id, signal)
+			await this.rememberSource(file.resource_id, signal, callId)
 		}
 		return result
 	}
 
-	async rememberSource(reference: string, signal: AbortSignal): Promise<void> {
+	/** `callId`: the read that put the file into the chat, passed on by name. */
+	async rememberSource(reference: string, signal: AbortSignal, callId?: string): Promise<void> {
 		if (!this.#scope) {
 			return
 		}
-		this.#sources.record(await this.#scope.bindSource(reference, signal))
+		this.#sources.record(await this.#scope.bindSource(reference, signal), 'read', callId)
 		this.discovery.rememberReference(reference)
 	}
 
-	async authorizeSource(reference: string, signal: AbortSignal, purpose: 'read' | 'metadata' | 'shares' = 'read'): Promise<void> {
+	async authorizeSource(reference: string, signal: AbortSignal, purpose: 'read' | 'metadata' | 'shares' = 'read', callId?: string): Promise<void> {
 		if (!this.#scope) {
 			return
 		}
-		this.#sources.record(await this.#scope.authorize(reference, purpose, signal), purpose)
+		this.#sources.record(await this.#scope.authorize(reference, purpose, signal), purpose, callId)
+	}
+
+	/** The fences of earlier results whose source changed since: of other apps and of files. */
+	#withheldMarkers(): string[] {
+		return [...this.#providerReads?.withheldMarkers() ?? [], ...this.#sources.withheldMarkers()]
 	}
 
 	private resultKey(context: Pick<ToolCallContext, 'sessionId' | 'turnId' | 'callId'>): string {
@@ -3678,7 +3691,20 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				}
 				this.#providerReads.begin('nc_whiteboard_read')
 				result = await this.readContent('whiteboard', { path: `nextcloud:files:${selected.file.id}` }, signal)
-			} else { result = selected.file.folder ? await this.list(signal) : await this.read(signal) }
+			} else {
+				// The included file is a read of its own: when the file changes, its text is withheld like a tool's result.
+				const call = this.#sources.beginCall(`included:${selected.file.id}`)
+				let content: string | undefined
+				try {
+					result = selected.file.folder ? await this.list(signal, call.id) : await this.read(signal, undefined, call.id)
+					content = fenceRead('files', { source: selected.file, untrustedDocumentData: result })
+				} finally {
+					this.#sources.endCall(call, fenceMarker(content))
+				}
+				this.#scope?.budget.consumeResult(result, resultRecords(result))
+				signal.throwIfAborted()
+				return { title: selected.file.name, kind: 'document', source: 'Nextcloud', reference: selected.file.url, content }
+			}
 			this.#scope?.budget.consumeResult(result, resultRecords(result))
 			signal.throwIfAborted()
 			return {

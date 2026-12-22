@@ -22,8 +22,8 @@ export interface ExtendedFilesHost {
 	resolvePath?(pathOrId: unknown, signal?: AbortSignal): Promise<{ path: string, etag: string, folder: boolean }>
 	proposeMutation?(name: string, args: Readonly<Record<string, unknown>>, callId: string, signal: AbortSignal): Promise<ExtendedProposal>
 	commitMutation?(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
-	authorizeSource?(reference: string, signal: AbortSignal, purpose?: 'read' | 'metadata' | 'shares'): Promise<void>
-	rememberSource?(reference: string, signal: AbortSignal): Promise<void>
+	authorizeSource?(reference: string, signal: AbortSignal, purpose?: 'read' | 'metadata' | 'shares', callId?: string): Promise<void>
+	rememberSource?(reference: string, signal: AbortSignal, callId?: string): Promise<void>
 }
 
 export function validateFolderName(name: unknown): string {
@@ -122,7 +122,7 @@ export function filesReadTools(host: ExtendedFilesHost) {
 					throw new Error('Folder organization read is unavailable.')
 				}
 				if (targetId && host.authorizeSource) {
-					await host.authorizeSource(targetId, c.signal, 'read')
+					await host.authorizeSource(targetId, c.signal, 'read', c.callId)
 				}
 				const raw = expectedRevision !== undefined
 					? await host.files.organizeRead(targetId, expectedRevision, c.signal)
@@ -132,7 +132,7 @@ export function filesReadTools(host: ExtendedFilesHost) {
 				if (listing?.entries && host.rememberSource) {
 					for (const entry of listing.entries) {
 						if (entry.resourceId) {
-							await host.rememberSource(entry.resourceId, c.signal)
+							await host.rememberSource(entry.resourceId, c.signal, c.callId)
 						}
 					}
 				}
@@ -169,7 +169,7 @@ export function filesReadTools(host: ExtendedFilesHost) {
 					throw new Error('Use a Nextcloud file resource ID, not a path or URL.')
 				}
 				fileReference(target)
-				await host.authorizeSource?.(target, c.signal, 'shares')
+				await host.authorizeSource?.(target, c.signal, 'shares', c.callId)
 				if (!host.files.sharesRead) {
 					throw new Error('Share inspection is unavailable.')
 				}

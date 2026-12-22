@@ -2,20 +2,46 @@ import { ScopeViolation } from './limits.ts'
 import { communicationAllows, MOVEMENT_PROTECTED } from './scope.ts'
 import type { DestinationAudience, NativeResource, ScopePolicy, SourceClass } from './scope.ts'
 
-/** Content already in a conversation keeps its original classification after a file moves or changes. */
+/** Calls one chat may remember for its files; more need a new conversation, as the 200 sources do. */
+const CALL_LIMIT = 1000
+
+/** What one read of files put into the chat: which files at which version, in which turn, and the fence of its text. */
+export interface FileCall {
+	readonly id: string
+	readonly turn: number
+	open: boolean
+	readonly reads: { readonly resourceId: string, readonly revision: string }[]
+	marker?: string
+}
+
+/**
+ * Content already in a conversation keeps its original classification after a file moves or changes. A file that changed
+ * since it was read does not lock the chat: the text read before is withheld from the model from the next turn on, as for
+ * the other apps (changedSources.ts). Its fence names it, so a repeated call id or a cut changes nothing.
+ */
 export class SourceLedger {
 	readonly #classes = new Map<string, Set<SourceClass>>()
 	readonly #shareSources = new Set<string>()
+	/** The version of each file as last authorized: at its read, then again before every model request. */
+	readonly #revisions = new Map<string, string>()
+	readonly #calls: FileCall[] = []
+	/** Each turn starts a new ledger from the last one; a read of this turn stays until its answer is done. */
+	readonly turn: number
 
 	constructor(previous?: SourceLedger) {
+		this.turn = previous ? previous.turn + 1 : 0
 		if (previous) {
 			for (const [reference, classes] of previous.#classes) {
 				this.#classes.set(reference, new Set(classes))
 			}
-		}
-		if (previous) {
 			for (const reference of previous.#shareSources) {
 				this.#shareSources.add(reference)
+			}
+			for (const [reference, revision] of previous.#revisions) {
+				this.#revisions.set(reference, revision)
+			}
+			for (const call of previous.#calls) {
+				this.#calls.push({ ...call, open: false, reads: [...call.reads] })
 			}
 		}
 	}
@@ -24,7 +50,8 @@ export class SourceLedger {
 	/** Share metadata requires current inspection permission even when file READ remains. */
 	purpose(reference: string): 'read' | 'shares' { return this.#shareSources.has(reference) ? 'shares' : 'read' }
 
-	record(resource: NativeResource, purpose: 'read' | 'metadata' | 'shares' = 'read'): void {
+	/** `callId`: the read that put the file into the chat, passed on by name, so two reads keep their own files. */
+	record(resource: NativeResource, purpose: 'read' | 'metadata' | 'shares' = 'read', callId?: string): void {
 		let classes = this.#classes.get(resource.resourceId)
 		if (!classes) {
 			if (this.#classes.size >= 200) {
@@ -37,6 +64,46 @@ export class SourceLedger {
 		if (purpose === 'shares') {
 			this.#shareSources.add(resource.resourceId)
 		}
+		this.#revisions.set(resource.resourceId, resource.revision)
+		if (callId !== undefined) {
+			for (const call of this.#calls) {
+				if (call.id === callId && call.open) {
+					call.reads.push({ resourceId: resource.resourceId, revision: resource.revision })
+				}
+			}
+		}
+	}
+
+	/** A read of files starts: a tool call, or the file the person included. An AI service may repeat an id: each gets its entry. */
+	beginCall(id: string): FileCall {
+		if (this.#calls.length >= CALL_LIMIT) {
+			throw new ScopeViolation('resource_limit', 'Start a new conversation to use more sources.')
+		}
+		const call: FileCall = { id, turn: this.turn, open: true, reads: [] }
+		this.#calls.push(call)
+		return call
+	}
+
+	/** The read ended; `marker` is the opening of the fence the model got its text in. */
+	endCall(call: FileCall, marker: string | undefined): void {
+		call.open = false
+		if (marker) {
+			call.marker = marker
+		}
+	}
+
+	/** The fences of earlier turns' reads whose file changed since. */
+	withheldMarkers(): string[] {
+		return this.#calls.filter((call) => call.marker && this.#withheld(call)).map((call) => call.marker!)
+	}
+
+	/** Whether a result with this call id is withheld: for `read_result` by id. */
+	isWithheld(id: string): boolean {
+		return this.#calls.some((call) => call.id === id && this.#withheld(call))
+	}
+
+	#withheld(call: FileCall): boolean {
+		return !call.open && call.turn !== this.turn && call.reads.some((read) => this.#revisions.get(read.resourceId) !== read.revision)
 	}
 
 	assertProcessing(policy: ScopePolicy): void {
@@ -72,5 +139,7 @@ export class SourceLedger {
 	clear(): void {
 		this.#classes.clear()
 		this.#shareSources.clear()
+		this.#revisions.clear()
+		this.#calls.length = 0
 	}
 }

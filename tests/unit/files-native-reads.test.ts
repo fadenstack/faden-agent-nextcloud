@@ -176,10 +176,11 @@ describe('NC08 native read-only Files integration: argument validation & referen
 		const tool = tools.find(t => t.name === 'nc_files_organize_read')!
 
 		const result = await tool.invoke({}, { callId: 'c1', signal: new AbortController().signal }) as FolderListing
-		expect(authorizeSource).toHaveBeenCalledWith('nextcloud:files:202', expect.any(Object), 'read')
+		// The read's call id goes with it: a change of the file withholds this result later.
+		expect(authorizeSource).toHaveBeenCalledWith('nextcloud:files:202', expect.any(Object), 'read', 'c1')
 		expect(files.organizeRead).toHaveBeenCalledWith('nextcloud:files:202', expect.any(Object))
-		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:101', expect.any(Object))
-		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:203', expect.any(Object))
+		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:101', expect.any(Object), 'c1')
+		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:203', expect.any(Object), 'c1')
 		expect(result.entries).toHaveLength(2)
 	})
 
@@ -196,7 +197,7 @@ describe('NC08 native read-only Files integration: argument validation & referen
 			.rejects.toThrow('Use a Nextcloud file resource ID, not a path or URL.')
 
 		const result = await tool.invoke({ resource_id: 'nextcloud:files:101' }, { callId: 'c3', signal: new AbortController().signal }) as ShareListing
-		expect(authorizeSource).toHaveBeenCalledWith('nextcloud:files:101', expect.any(Object), 'shares')
+		expect(authorizeSource).toHaveBeenCalledWith('nextcloud:files:101', expect.any(Object), 'shares', 'c3')
 		expect(files.sharesRead).toHaveBeenCalledWith('nextcloud:files:101', expect.any(Object))
 		expect(result.shares).toHaveLength(2)
 		expect(result.complete).toBe(false)

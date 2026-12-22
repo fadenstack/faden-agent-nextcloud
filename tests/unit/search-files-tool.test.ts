@@ -26,13 +26,14 @@ describe('nc_search_files', () => {
 		const { search, tool } = searchTool()
 		const signal = new AbortController().signal
 		await tool.invoke({ query: 'plan.md', sort_by: 'modified', sort_direction: 'desc', limit: asked }, call(signal))
-		expect(search).toHaveBeenCalledWith({ query: 'plan.md', sort_by: 'modified', sort_direction: 'desc', limit: sent }, signal)
+		// The call id goes with the search: a file it found that changes later is left out of the chat's next request.
+		expect(search).toHaveBeenCalledWith({ query: 'plan.md', sort_by: 'modified', sort_direction: 'desc', limit: sent }, signal, 'search-call')
 	})
 	it('leaves the limit to the server when the model gives none', async () => {
 		const { search, tool } = searchTool()
 		const signal = new AbortController().signal
 		await tool.invoke({ query: 'plan.md' }, call(signal))
-		expect(search).toHaveBeenCalledWith({ query: 'plan.md' }, signal)
+		expect(search).toHaveBeenCalledWith({ query: 'plan.md' }, signal, 'search-call')
 	})
 	it('tells the model how to find a file by name and what a partial result means', () => {
 		const { tool } = searchTool()
