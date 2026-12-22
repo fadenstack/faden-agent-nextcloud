@@ -501,7 +501,7 @@ describe('the included file in the request', () => {
 })
 
 describe('an older chat that opens while a message is on its way', () => {
-	it.each([['an existing chat', true], ['a new chat', false]])('sent from %s: nothing goes out, and the older chat keeps its sources', (_name, existing) => run(async (s) => {
+	it.each([['an existing chat', true], ['a new chat', false]])('sent from %s: the send does not start, nothing goes out, and the older chat keeps its sources', (_name, existing) => run(async (s) => {
 		await s.read()
 		const first = s.host.chat.currentSessionId!
 		s.host.chat.newChat()
@@ -510,19 +510,36 @@ describe('an older chat that opens while a message is on its way', () => {
 		}
 		s.refuse(404, 'The source is unavailable in the configured agent scope.')
 		const opening = openLater(s.host, first)
+		const before = s.calls()
+		// While a chat opens, the SDK's chat sends nothing (0.3.4): the message stays in the composer, no check starts.
+		const release = s.check.hold()
+		await s.say('Go on')
+		expect([s.check.started, s.host.chat.isBusy, s.host.chat.canSend]).toEqual([false, false, false])
+		release()
+		opening.release()
+		await opening.done
+		expect(s.host.chat.currentSessionId).toBe(first)
+		expect(s.calls()).toBe(before)
+		expect(s.host.refusal).toBe('')
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before)
+	}))
+
+	it('still stops a request whose chat is no longer the open one, as a second lock: nothing goes out, and the panel says so', () => run(async (s) => {
+		await s.read()
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		await s.say('Hello')
 		const release = s.check.hold()
 		const before = s.calls()
 		const sending = s.say('Go on').catch(() => {})
 		await until(() => expect(s.check.started).toBe(true))
-		opening.release()
-		await opening.done
+		// The SDK's chat no longer lets another chat open during a send; were it to happen, the request must not go out.
+		vi.spyOn(s.host.chat, 'currentSessionId', 'get').mockReturnValue(first)
 		release()
 		await sending
-		expect(s.host.chat.currentSessionId).toBe(first)
 		expect(s.calls()).toBe(before)
 		expect(s.host.refusal).toBe(REFUSAL_TEXT.switched)
-		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
-		expect(s.calls()).toBe(before)
 	}))
 })
 
@@ -551,10 +568,16 @@ describe('another chat opens and the chat of the send opens again while the mess
 			}
 		}
 		const before = s.calls()
-		await s.say('Go on').catch(() => {})
+		// While a chat opens, the SDK's chat sends nothing (0.3.4): no check starts, and the chat picked last opens.
+		await s.say('Go on')
+		expect(steps).toEqual([older, mine])
+		answers.get(older)!()
+		answers.get(mine)!()
+		await Promise.all(openings)
+		expect(s.host.chat.currentSessionId).toBe(mine)
 		expect(s.calls()).toBe(before)
 		expect(JSON.stringify(s.gateway.modelCalls.slice(before))).not.toContain('BUDGET-OLD')
-		expect(s.host.refusal).toBe(REFUSAL_TEXT.switched)
+		expect(s.host.refusal).toBe('')
 	}))
 })
 

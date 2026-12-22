@@ -465,7 +465,7 @@ describe('the read runtime keeps the list it loaded', () => {
 describe.each(['server', 'own'] as const)('an older chat that opens while a message is on its way (%s)', (mode) => {
 	const run = (body: (s: ReturnType<typeof setup>) => Promise<void>) => runIn(body, false, mode)
 
-	it.each([['an existing chat', true], ['a new chat', false]])('sent from %s: nothing goes out, and the older chat keeps its sources', (_name, existing) => run(async (s) => {
+	it.each([['an existing chat', true], ['a new chat', false]])('sent from %s: the send does not start, nothing goes out, and the older chat keeps its sources', (_name, existing) => run(async (s) => {
 		await s.read('Read the room')
 		const first = s.host.chat.currentSessionId!
 		s.host.chat.newChat()
@@ -475,17 +475,17 @@ describe.each(['server', 'own'] as const)('an older chat that opens while a mess
 		const from = s.host.chat.currentSessionId
 		s.room.gone = true
 		const opening = openLater(s.host, first)
-		const release = s.check.hold()
 		const before = s.calls()
-		const sending = s.say('Go on').catch(() => {})
-		await until(() => expect(s.check.started).toBe(true))
+		// While a chat opens, the SDK's chat sends nothing (0.3.4): the message stays in the composer, no check starts.
+		const release = s.check.hold()
+		await s.say('Go on')
+		expect([s.check.started, s.host.chat.isBusy, s.host.chat.canSend]).toEqual([false, false, false])
+		release()
 		opening.release()
 		await opening.done
-		release()
-		await sending
 		expect(s.host.chat.currentSessionId).toBe(first)
 		expect(s.calls()).toBe(before)
-		expect(s.host.refusal).toBe(REFUSAL_TEXT.switched)
+		expect(s.host.refusal).toBe('')
 		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
 		expect(s.calls()).toBe(before)
 		if (from) {
