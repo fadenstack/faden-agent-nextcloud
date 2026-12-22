@@ -65,6 +65,13 @@ command only with a pinned schema.
 | `nc_mail_send_draft` | destructive | always | - | Sends mail to other people; cannot be called back. Also needs Allow sending and Send for me. |
 | `nc_talk_read` | read | by level | - | Reads a conversation the person is in; no target, so a grant never covers it. |
 | `nc_talk_send_message` | destructive | always | - | Posts to other people; cannot be called back. Also needs Allow sending and Send for me. |
+| `nc_notes_read` | read | by level | - | Lists the person's notes; reads one note's text by its ID. |
+| `nc_deck_read` | read | by level | - | Lists the person's boards; reads a board's lists and cards, or one card by its ID. |
+| `nc_bookmarks_read` | read | by level | - | Lists the person's bookmarks, 50 per page, and searches them. |
+| `nc_forms_read` | read | by level | - | Lists the person's forms and those shared with them; reads a form's questions, not its answers. |
+| `nc_tables_read` | read | by level | - | Lists the person's tables; reads a table's columns and rows. |
+| `nc_collectives_read` | read | by level | - | Lists the person's collectives; reads a collective's page titles and a page's text. |
 
-The tools of the development-only apps (Deck, Tables, Notes, Bookmarks, Collectives, Forms, Whiteboard, Flow,
-Windmill, n8n, agent files) are not in the contract; add them only for a test installation.
+Notes, Deck, Bookmarks, Forms, Tables and Collectives are read only: the contract has their read tools and none of
+their change tools. The tools of the development-only apps (Whiteboard, Flow, Windmill, n8n, agent files) are not in
+the contract either. Add these, or the change tools of the six apps, only for a test installation.

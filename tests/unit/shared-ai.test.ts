@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EndpointDialect, endpointRequest } from '@fadenstack/client'
 import { sharedAiInstructions } from '../../src/agent/sharedAi.ts'
+import contract from '../../contracts/nextcloud-agent.json'
 
 // Shared AI's PHP relay passes a chat body only when every top-level field is one the SDK sends (lib/SharedAi/RequestBody.php).
 // These requests come from the SDK's own builder for every dialect; tests/unit/SharedAiRequestBodyTest.php sends each one
@@ -73,6 +74,15 @@ describe('shared AI relay matches the SDK', () => {
 })
 
 describe('shared AI instructions name an app only when its tool is offered', () => {
+	it('tells the model to list first when one of the six read-only apps is offered, in the contract\'s words', () => {
+		const line = 'Call the tool without an ID first; it lists what the person has, with the IDs.'
+		for (const tool of ['nc_notes_read', 'nc_deck_read', 'nc_bookmarks_read', 'nc_forms_read', 'nc_tables_read', 'nc_collectives_read']) {
+			expect(sharedAiInstructions(['nc_read_file', tool]), tool).toContain(line)
+		}
+		expect(sharedAiInstructions(['nc_read_file', 'nc_mail_read', 'nc_calendar_read'])).not.toContain(line)
+		expect(contract.version.instructions).toContain(line)
+	})
+
 	it('names notes with the Notes read tool, and not without it', () => {
 		expect(sharedAiInstructions(['nc_read_file', 'nc_notes_read'])).toContain('In this chat you can read files and notes.')
 		expect(sharedAiInstructions(['nc_read_file'])).not.toMatch(/notes/i)
