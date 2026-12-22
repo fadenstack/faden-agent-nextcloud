@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NativeViewGuard, type NativeView } from '../../src/workspace/nativeView.ts'
 import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
+import { NextcloudRequestError } from '../../src/integrations/nextcloud/files.ts'
 import { NATIVE_LOAD_MS, NativeWorkspace } from '../../src/workspace/nativeWorkspace.ts'
 
 const file = { id: 12, name: 'summary.md', path: '/Project/summary.md', mime: 'text/markdown', size: 8, etag: 'after', folder: false, permissions: 31, url: '/f/12' }
@@ -295,6 +296,23 @@ describe('Change and refresh coordination', () => {
 		workspace.failed('call', generation, file.name, new TypeError('network timeout'))
 		expect(workspace.state.latest?.outcome).toBe('unknown_completion')
 		expect(workspace.state.locked).toBe(false)
+	})
+	it.each([409, 412])('the app\'s own request error with %i reads as a conflict', (status) => {
+		const { workspace } = coordinator()
+		const binding = workspace.prepare('files')
+		const generation = workspace.begin('call', binding)
+		const answer = { response: { status, data: { message: 'changed' } } }
+		workspace.failed('call', generation, file.name, new NextcloudRequestError(status, 'changed', { cause: answer }))
+		expect(workspace.state.latest).toMatchObject({ outcome: 'conflict', message: 'The native resource changed. Review a new proposal.' })
+	})
+	it('the app\'s own request error keeps a partial outcome', () => {
+		const { workspace } = coordinator()
+		const binding = workspace.prepare('files')
+		const generation = workspace.begin('call', binding)
+		const answer = { response: { status: 502, data: { outcome: 'partial' } } }
+		workspace.failed('call', generation, file.name, new NextcloudRequestError(502, 'partial', { cause: answer }))
+		expect(workspace.state.latest?.outcome).toBe('unknown_completion')
+		expect(workspace.state.latest?.message).toContain('Some native steps completed.')
 	})
 	it('Stop releases the UI even when a read-only refresh dependency ignores cancellation', async () => {
 		const { workspace, refresh } = coordinator()

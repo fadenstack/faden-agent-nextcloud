@@ -1,5 +1,6 @@
 import { shallowReactive } from 'vue'
 import type { WriteResult } from '../integrations/nextcloud/types.ts'
+import { NextcloudRequestError, requestStatus } from '../integrations/nextcloud/files.ts'
 import type { NativeView, NativeViewGuard } from './nativeView.ts'
 
 export type ViewOutcome = 'refreshed' | 'refresh_required' | 'refresh_failed' | 'not_visible' | 'unchanged'
@@ -105,8 +106,10 @@ export class WorkspaceCoordinator {
 		if (this.#owner !== id || generation !== this.#sequence) {
 			return
 		}
-		const status = (error as { response?: { status?: number } })?.response?.status
-		const partial = (error as { response?: { data?: { outcome?: string } } })?.response?.data?.outcome === 'partial'
+		// The app's own request error keeps the server's answer as its cause.
+		const status = requestStatus(error)
+		const answer = error instanceof NextcloudRequestError ? error.cause : error
+		const partial = (answer as { response?: { data?: { outcome?: string } } } | undefined)?.response?.data?.outcome === 'partial'
 		this.state.latest = { id, operation, target, outcome: status === 409 || status === 412 ? 'conflict' : 'unknown_completion', view: 'refresh_required', message: operation === 'revalidate' ? 'File revision verification could not be confirmed. Review the file and action history before retrying.' : status === 409 || status === 412 ? 'The native resource changed. Review a new proposal.' : 'The request may have reached Nextcloud. Inspect the resource before trying again.' }
 		if (partial) {
 			this.state.latest = { ...this.state.latest, outcome: 'unknown_completion', message: 'Some native steps completed. A send may already have been accepted. Inspect the recorded action before making another change; nothing will be resent automatically.' }
