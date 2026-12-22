@@ -1157,14 +1157,20 @@ describe('The SDK panel in Nextcloud', () => {
 		document.body.append(root)
 		// The dialogs are teleported out of the panel, so hiding the chat does not reach them on its own.
 		const app = createApp({ render: () => h(AgentChat, { host: markRaw(host), context: selected, hidden: hidden.value }) })
+		// The dialog is open once its enter transition is over and, a tick later, its focus trap is on (NcModal).
+		const opened = async () => {
+			await until(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('source.md'))
+			await until(() => expect(document.querySelector('[class*="-enter-"]')).toBeNull())
+			await new Promise((resolve) => setTimeout(resolve, 0))
+		}
 		app.mount(root)
 		try {
 			root.querySelector<HTMLButtonElement>('[aria-label="Assistant details"]')!.click()
-			await until(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('source.md'))
+			await opened()
 			hidden.value = true
 			await until(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
 			hidden.value = false
-			await until(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('source.md'))
+			await opened()
 		} finally { app.unmount(); root.remove(); await host.dispose(); vi.unstubAllGlobals() }
 	})
 
