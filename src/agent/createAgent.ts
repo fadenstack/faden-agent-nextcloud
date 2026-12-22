@@ -235,7 +235,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					throw new Error('The native scope service is unavailable.')
 				}
 				for (const reference of this.#sources.references) {
-					this.#sources.record(await files.scopeResource(reference, this.#sources.purpose(reference), signal))
+					try {
+						this.#sources.record(await files.scopeResource(reference, this.#sources.purpose(reference), signal))
+					} catch (error) {
+						if (!deleted(error)) {
+							throw error
+						}
+						this.#sources.gone(reference)
+					}
 				}
 				this.#sources.assertProcessing(config.scopePolicy)
 				// The last point before the request leaves. Earlier results of sources that changed since go out as
@@ -3816,7 +3823,15 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				)
 				this.#sources.assertProcessing(this.#scope.policy)
 				for (const reference of this.#sources.references) {
-					this.#sources.record(await this.#scope.bindSource(reference, stopped))
+					try {
+						this.#sources.record(await this.#scope.bindSource(reference, stopped))
+					} catch (error) {
+						if (!deleted(error)) {
+							throw error
+						}
+						this.#sources.gone(reference)
+						continue
+					}
 					if (this.#sources.purpose(reference) === 'shares') {
 						await this.authorizeSource(reference, stopped, 'shares')
 					}
@@ -4082,6 +4097,11 @@ function nativeEventDate(proposal: DavProposal): string | undefined {
 		}
 	}
 	return undefined
+}
+
+/** The server's answer for a file the person deleted: it lies in their trash (ScopePolicy::resolve). */
+function deleted(error: unknown): boolean {
+	return (error as { response?: { status?: unknown } } | undefined)?.response?.status === 410
 }
 
 function resultRecords(result: unknown): number {

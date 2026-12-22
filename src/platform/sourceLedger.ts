@@ -25,6 +25,8 @@ export class SourceLedger {
 	/** The version of each file as last authorized: at its read, then again before every model request. */
 	readonly #revisions = new Map<string, string>()
 	readonly #calls: FileCall[] = []
+	/** Files the person deleted: not asked for again; their class stays for the checks of this chat. */
+	readonly #gone = new Set<string>()
 	/** Each turn starts a new ledger from the last one; a read of this turn stays until its answer is done. */
 	readonly turn: number
 
@@ -43,10 +45,14 @@ export class SourceLedger {
 			for (const call of previous.#calls) {
 				this.#calls.push({ ...call, open: false, reads: [...call.reads] })
 			}
+			for (const reference of previous.#gone) {
+				this.#gone.add(reference)
+			}
 		}
 	}
 
-	get references(): readonly string[] { return [...this.#classes.keys()] }
+	/** The files to authorize again before their text goes out; a deleted file is not among them. */
+	get references(): readonly string[] { return [...this.#classes.keys()].filter((reference) => !this.#gone.has(reference)) }
 	/** Share metadata requires current inspection permission even when file READ remains. */
 	purpose(reference: string): 'read' | 'shares' { return this.#shareSources.has(reference) ? 'shares' : 'read' }
 
@@ -65,6 +71,7 @@ export class SourceLedger {
 			this.#shareSources.add(resource.resourceId)
 		}
 		this.#revisions.set(resource.resourceId, resource.revision)
+		this.#gone.delete(resource.resourceId)
 		if (callId !== undefined) {
 			for (const call of this.#calls) {
 				if (call.id === callId && call.open) {
@@ -72,6 +79,15 @@ export class SourceLedger {
 				}
 			}
 		}
+	}
+
+	/**
+	 * The person deleted the file: it is gone for everyone while it lies in their trash. Every earlier text of it is left
+	 * out from the next turn on, and the chat goes on. A new read records it again, for example after a restore.
+	 */
+	gone(reference: string): void {
+		this.#gone.add(reference)
+		this.#revisions.set(reference, '')
 	}
 
 	/** A read of files starts: a tool call, or the file the person included. An AI service may repeat an id: each gets its entry. */
@@ -141,5 +157,6 @@ export class SourceLedger {
 		this.#shareSources.clear()
 		this.#revisions.clear()
 		this.#calls.length = 0
+		this.#gone.clear()
 	}
 }

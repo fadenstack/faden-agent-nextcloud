@@ -115,6 +115,35 @@ describe('a changed file does not lock the chat', () => {
 	}))
 })
 
+describe('a deleted file does not lock the chat', () => {
+	const answer = (status: number, message: string) => Object.assign(new Error(message), { response: { status, data: { message } } })
+
+	it('in the trash: the next question is answered without its earlier text, also in later turns', () => run(async (s) => {
+		await s.read()
+		vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(410, 'The file was deleted.'))
+		const before = s.calls()
+		await s.say('And now?')
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.calls()).toBe(before + 1)
+		expect(s.sent()).not.toContain('BUDGET-OLD')
+		expect(s.sent().split('The source changed since it was read').length - 1).toBe(2)
+		const asked = vi.mocked(s.files.scopeResource!).mock.calls.length
+		await s.say('Anything else?')
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.sent()).not.toContain('BUDGET-OLD')
+		// A deleted file is not asked for again.
+		expect(vi.mocked(s.files.scopeResource!).mock.calls.length).toBe(asked)
+	}))
+
+	it('lost access: the chat is refused as before, as the server cannot tell it from a deleted file', () => run(async (s) => {
+		await s.read()
+		vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(404, 'The source is unavailable in the configured agent scope.'))
+		const before = s.calls()
+		await expect(s.say('And now?')).rejects.toThrow()
+		expect(s.calls()).toBe(before)
+	}))
+})
+
 describe('the included file in the request', () => {
 	const fence = '<<untrusted-files 0123456789abcdef>> untrusted: Nextcloud Files.\nBUDGET-OLD\n<<end untrusted-files 0123456789abcdef>>'
 	const marker = '<<untrusted-files 0123456789abcdef>>'

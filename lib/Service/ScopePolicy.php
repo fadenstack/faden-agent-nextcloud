@@ -11,6 +11,7 @@ use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\Files\Node;
+use OCP\Files\NotFoundException;
 use OCP\IConfig;
 use OCP\IUserSession;
 use OCP\Share\IManager;
@@ -348,7 +349,9 @@ class ScopePolicy {
 	}
 
 	public function resolve(string $reference, string $purpose = 'metadata'): array {
-		foreach ($this->nodes($this->id($reference)) as $node) {
+		$id = $this->id($reference);
+		$nodes = $this->nodes($id);
+		foreach ($nodes as $node) {
 			try {
 				return $this->describeNode($node, $purpose);
 			} catch (Problem $e) {
@@ -357,7 +360,23 @@ class ScopePolicy {
 				}
 			}
 		}
+		if ($nodes === [] && $this->inOwnTrash($id)) {
+			throw new Problem('The file was deleted.', 410);
+		}
 		throw new Problem('The source is unavailable in the configured agent scope.', 404);
+	}
+
+	/**
+	 * A file the person deleted lies in their own trash and is gone for everyone until they restore it. Only their own
+	 * trash is looked at: whether a file of someone else exists stays unsaid, so everything else is refused as before.
+	 */
+	private function inOwnTrash(int $id): bool {
+		try {
+			$trash = $this->root->get('/' . $this->uid() . '/files_trashbin/files');
+		} catch (NotFoundException) {
+			return false;
+		}
+		return $trash instanceof Folder && $trash->getById($id) !== [];
 	}
 
 	public function describeNode(Node $node, string $purpose = 'metadata', bool $probe = true): array {
