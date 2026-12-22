@@ -1,5 +1,6 @@
 import { t } from '@nextcloud/l10n'
 import { ScopeViolation } from '../platform/limits.ts'
+import { requestStatus } from '../integrations/nextcloud/files.ts'
 
 /**
  * Why a source used earlier in a chat stops it. Before a message goes to the model, every earlier source is checked again
@@ -47,7 +48,7 @@ export function refusalReason(error: unknown): RefusalReason | undefined {
 	}
 	// The Files check of the server: 404 says the file is not available to the agent, 403 that it may not be used now.
 	// Both read as no longer available, since the server does not say which it was.
-	const status = (error as { response?: { status?: unknown } } | undefined)?.response?.status
+	const status = requestStatus(error)
 	return status === 403 || status === 404 ? 'access' : undefined
 }
 

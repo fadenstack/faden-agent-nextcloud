@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
+import axios from '@nextcloud/axios'
+import type { FetchLike } from '@fadenstack/client'
+import { OpenAiFake } from '@fadenstack/testing'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { CHANGED_RESULT, withoutChanged } from '../../src/agent/changedSources.ts'
 import { ProviderReadRuntime } from '../../src/providers/readRuntime.ts'
 import type { CalendarCollection, CalendarEvent, NativeProvidersApi } from '../../src/providers/client.ts'
+import { NextcloudFiles, NextcloudRequestError } from '../../src/integrations/nextcloud/files.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { PublishedTool, ScopePolicy } from '../../src/platform/scope.ts'
 import { ScopeViolation, TurnBudget } from '../../src/platform/limits.ts'
@@ -11,6 +15,8 @@ import { REFUSAL_TEXT, refusalReason } from '../../src/agent/refusal.ts'
 import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
+// The app's own client reads the rooms, so a refusal of the server reaches the agent as the real error.
+vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn(), request: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
 vi.mock('@nextcloud/auth', () => ({ getRequestToken: () => 'test-csrf' }))
 vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
@@ -22,39 +28,81 @@ const identity: Identity = { userId: 'alice', binding: 'b', enabled: true, agent
 	scopePolicy: { version: 't', gatewayOrigin: 'https://faden.test', sources: [{ kind: 'user-files' }], destinations: [], tools, sourceClasses: ['standard', 'protected'], downstreamPolicy: 'unverified', destinationAudiences: [], movements: [], developmentLoopback: true } } as Identity
 
 type Step = { toolCalls: { id: string, name: string, arguments: Record<string, unknown> }[] } | { text: string }
+/** With a Fadenstack server, or with own AI (the panel sends the requests itself). */
+type Mode = 'server' | 'own'
+const sharedAi = { origin: 'http://ai.lan:11434', host: 'ai.lan', model: 'qwen3:4b', kind: 'ollama', check: null }
+// The panel sends to the AI service itself, so the policy names that service as the destination of the chat.
+const ownIdentity = { ...identity, serverUrl: '', agent: '', aiMode: 'shared', sharedAi,
+	scopePolicy: { ...identity.scopePolicy!, gatewayOrigin: sharedAi.origin, aiMode: 'shared' } } as Identity
 
-function setup(sameId = false) {
-	const room = { revision: 'r1', text: 'KICKOFF-MONDAY', audience: 'shared', policyVersion: 'p1', sourceClass: 'standard', gone: false }
-	const read = vi.fn(async () => {
-		// As the real client reports the server's refusal: its status goes with it.
-		if (room.gone) throw Object.assign(new Error('The native provider refused this request.'), { response: { status: 403 } })
-		return { history: [{ message: room.text }], resource: { provider: 'talk', resourceId: 'nextcloud:talk:1', collectionId: 'abcd1234', revision: room.revision, policyVersion: room.policyVersion, sourceClass: room.sourceClass, audience: room.audience, filename: '{}' } }
-	})
+/** What axios rejects with when the server answers with an error status. */
+const failed = (status: number, message: string) => Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status, data: { message } } })
+
+type Room = { revision: string, text: string, audience: string, policyVersion: string, sourceClass: string, gone: boolean, wait?: Promise<void> }
+
+function setup(sameId = false, mode: Mode = 'server') {
+	const room: Room = { revision: 'r1', text: 'KICKOFF-MONDAY', audience: 'shared', policyVersion: 'p1', sourceClass: 'standard', gone: false }
+	// A second room, for two reads in one step.
+	const other: Room = { revision: 'o1', text: 'BUDGET-FRIDAY', audience: 'shared', policyVersion: 'p1', sourceClass: 'standard', gone: false }
+	const rooms: Record<string, Room> = { abcd1234: room, efgh5678: other }
+	const finished: string[] = []
+	vi.mocked(axios.post).mockReset()
+	vi.mocked(axios.post).mockImplementation((async (url: string, body: { args: { roomToken: string } }) => {
+		if (!url.endsWith('/apps/fadenstack_agent/providers/communications/read')) {
+			throw new Error('Unexpected request: ' + url)
+		}
+		const token = body.args.roomToken
+		const current = rooms[token]!
+		await current.wait
+		finished.push(token)
+		// As the server refuses a room the person can no longer open (NativeApiBridge).
+		if (current.gone) throw failed(403, 'The native provider refused this request.')
+		return { data: { history: [{ message: current.text }], resource: { provider: 'talk', resourceId: 'nextcloud:talk:' + token, collectionId: token, revision: current.revision, policyVersion: current.policyVersion, sourceClass: current.sourceClass, audience: current.audience, filename: '{}' } } }
+	}) as never)
+	const who = mode === 'own' ? ownIdentity : identity
+	const client = new NextcloudFiles(who)
 	const native = { capabilities: vi.fn(async () => [{ provider: 'talk', enabled: true, apiVersion: 'talk-25-v4-v1', policyVersion: 'p1', tools, conflict: 'read-only', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }]),
-		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), communicationRead: read, communicationPropose: vi.fn() } as unknown as NativeProvidersApi
-	const files = { identity: async () => identity, assertIdentity: async () => {}, select: vi.fn(), read: vi.fn(), list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native, scopeResource: vi.fn() } as unknown as FileApi
+		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), communicationRead: client.nativeProviders.communicationRead, communicationPropose: vi.fn() } as unknown as NativeProvidersApi
+	const files = { identity: async () => who, assertIdentity: async () => {}, select: vi.fn(), read: vi.fn(), list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native, scopeResource: vi.fn() } as unknown as FileApi
 	let script: Step[] = [], n = 0, between: (() => void) | undefined
-	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768, contract: tools.map((name) => ({ name, risk: 'read' })) as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
-		model: () => {
-			n++
-			const step = script.shift()
-			if (step && 'toolCalls' in step) { between?.(); return { toolCalls: step.toolCalls.map((call) => ({ ...call, id: sameId ? 'call_0' : call.id })) } }
-			return step ?? { text: 'Answer ' + n }
-		} })
-	const host = new NextcloudAgent(identity, files, gateway.fetch)
-	const readCall = () => ({ id: 'read-' + (n + 1), name: 'nc_talk_read', arguments: { roomToken: 'abcd1234' } })
+	const next = (): Step => {
+		n++
+		const step = script.shift()
+		if (step && 'toolCalls' in step) { between?.(); return { toolCalls: step.toolCalls.map((call) => ({ ...call, id: sameId ? 'call_0' : call.id })) } }
+		return step ?? { text: 'Answer ' + n }
+	}
+	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768, contract: tools.map((name) => ({ name, risk: 'read' })) as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }], model: next })
+	// Own AI: an OpenAI-compatible endpoint that answers each request with the next step.
+	const ai = new OpenAiFake()
+	const sent: Record<string, unknown>[] = []
+	const ownFetch: FetchLike = (input, init) => {
+		if (String(input).endsWith('/chat/completions')) {
+			sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>)
+			const step = next()
+			ai.answers.push('toolCalls' in step ? OpenAiFake.calls(...step.toolCalls.map((call) => [call.id, call.name, JSON.stringify(call.arguments)] as [string, string, string])) : OpenAiFake.text(step.text))
+		}
+		return ai.fetch(input, init)
+	}
+	const host = new NextcloudAgent(who, files, mode === 'own' ? ownFetch : gateway.fetch)
+	const readCall = (token = 'abcd1234') => ({ id: 'read-' + (n + 1) + (token === 'abcd1234' ? '' : '-' + token), name: 'nc_talk_read', arguments: { roomToken: token } })
+	const requests = () => mode === 'own' ? sent : gateway.modelCalls as unknown as Record<string, unknown>[]
 	return {
-		room, host, gateway,
+		room, other, finished, host, readCall,
+		start: () => mode === 'own' ? host.connectShared() : host.signIn('alice', 'test'),
 		read: async (text: string) => { script = [{ toolCalls: [readCall()] }]; await host.send(text, false) },
 		say: (text: string, steps: Step[] = []) => { script = steps; return host.send(text, false) },
-		sent: () => JSON.stringify(gateway.modelCalls.at(-1)?.messages ?? gateway.modelCalls.at(-1)),
-		calls: () => gateway.modelCalls.length,
+		sent: () => JSON.stringify(requests().at(-1)?.messages ?? requests().at(-1)),
+		calls: () => requests().length,
 		onModel: (callback: () => void) => { between = callback },
 	}
 }
-const run = async (body: (s: ReturnType<typeof setup>) => Promise<void>, sameId = false) => { const s = setup(sameId); try { await s.host.signIn('alice', 'test'); await body(s) } finally { s.host.stop(); await s.host.dispose() } }
+const runIn = async (body: (s: ReturnType<typeof setup>) => Promise<void>, sameId = false, mode: Mode = 'server') => {
+	const s = setup(sameId, mode)
+	try { await s.start(); await body(s) } finally { s.host.stop(); await s.host.dispose() }
+}
 
-describe('a changed source does not lock the chat', () => {
+describe.each(['server', 'own'] as const)('a changed source does not lock the chat (%s)', (mode) => {
+	const run = (body: (s: ReturnType<typeof setup>) => Promise<void>, sameId = false) => runIn(body, sameId, mode)
 	it('unchanged: the earlier text goes on being part of the chat', () => run(async (s) => {
 		await s.read('Read the room')
 		await s.say('What did they say?')
@@ -122,6 +170,33 @@ describe('a changed source does not lock the chat', () => {
 		expect(s.sent()).not.toContain('KICKOFF-MONDAY')
 		await s.say('Quote it', [{ toolCalls: [{ id: 'x', name: 'read_result', arguments: { id: 'call_0' } }] }])
 		expect(s.sent()).not.toContain('KICKOFF-MONDAY')
+	}, true))
+
+	it('two reads in one step: only the room that changed is withheld', () => run(async (s) => {
+		// The first room answers late. Where the reads of one step run at the same time, the second one ends first.
+		// (The SDK runs them one after the other today; the read runtime test below lets two reads overlap.)
+		let release!: () => void
+		s.room.wait = new Promise<void>((resolve) => { release = resolve })
+		setTimeout(() => release(), 50)
+		await s.say('Read both rooms', [{ toolCalls: [s.readCall('abcd1234'), s.readCall('efgh5678')] }])
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.sent()).toContain('KICKOFF-MONDAY')
+		expect(s.sent()).toContain('BUDGET-FRIDAY')
+		Object.assign(s.room, { revision: 'r2', text: 'KICKOFF-TUESDAY' })
+		await s.say('And now?')
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.sent()).not.toContain('KICKOFF-MONDAY')
+		expect(s.sent()).toContain('BUDGET-FRIDAY')
+		expect(s.sent()).toContain('The source changed since it was read')
+	}))
+
+	it('two reads in one step with the same id: only the room that changed is withheld', () => run(async (s) => {
+		await s.say('Read both rooms', [{ toolCalls: [s.readCall('abcd1234'), s.readCall('efgh5678')] }])
+		Object.assign(s.other, { revision: 'o2', text: 'BUDGET-MONDAY' })
+		await s.say('And now?')
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.sent()).not.toContain('BUDGET-FRIDAY')
+		expect(s.sent()).toContain('The source changed since it was read')
 	}, true))
 })
 
@@ -216,7 +291,9 @@ describe('the replacement in the request', () => {
 	})
 })
 
-describe('a refusal says why, and that a new chat helps', () => {
+describe.each(['server', 'own'] as const)('a refusal says why, and that a new chat helps (%s)', (mode) => {
+	const run = (body: (s: ReturnType<typeof setup>) => Promise<void>) => runIn(body, false, mode)
+
 	it('lost access to the room', () => run(async (s) => {
 		await s.read('What was said?')
 		s.room.gone = true
@@ -247,6 +324,10 @@ describe('a refusal says why, and that a new chat helps', () => {
 		expect(refusalReason(new ScopeViolation('unknown_reference', 'x'))).toBe('access')
 		expect(refusalReason(status(404))).toBe('access')
 		expect(refusalReason(status(403))).toBe('access')
+		// As the app's own client throws it.
+		expect(refusalReason(new NextcloudRequestError(404, 'x'))).toBe('access')
+		expect(refusalReason(new NextcloudRequestError(403, 'x'))).toBe('access')
+		expect(refusalReason(new NextcloudRequestError(410, 'x'))).toBeUndefined()
 		expect(refusalReason(new ScopeViolation('audience_changed', 'x'))).toBe('audience')
 		expect(refusalReason(new ScopeViolation('policy_changed', 'x'))).toBe('policy')
 		expect(refusalReason(new ScopeViolation('processing_forbidden', 'x'))).toBe('policy')

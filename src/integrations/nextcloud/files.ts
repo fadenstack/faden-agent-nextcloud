@@ -954,6 +954,17 @@ export class NextcloudRequestError extends Error {
 		this.name = requestErrorName(status)
 	}
 }
+/**
+ * The HTTP status of a failed request: from the app's own error, which `post()` throws, or from a request error not
+ * wrapped yet. Undefined when no answer came back (a time-out, a dropped connection).
+ */
+export function requestStatus(error: unknown): number | undefined {
+	if (error instanceof NextcloudRequestError) {
+		return error.status
+	}
+	const status = (error as { response?: { status?: unknown } } | undefined)?.response?.status
+	return typeof status === 'number' ? status : undefined
+}
 export function requestErrorName(status: number): string {
 	return ({ 403: 'NextcloudForbidden', 404: 'NextcloudNotFound', 409: 'NextcloudConflict', 412: 'NextcloudPreconditionFailed', 423: 'NextcloudLocked', 429: 'NextcloudTooManyRequests' } as Record<number, string>)[status] ?? (status >= 500 ? 'NextcloudServerError' : 'NextcloudRequestFailed')
 }

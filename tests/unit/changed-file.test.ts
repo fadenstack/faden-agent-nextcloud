@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import axios from '@nextcloud/axios'
 import { ApprovalPart } from '@fadenstack/ui'
 import { createApp, markRaw, nextTick } from 'vue'
 import AgentChat from '../../src/components/AgentChat.vue'
@@ -6,11 +7,14 @@ import { FakeGateway } from '../helpers/gateway071.ts'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { CHANGED_RESULT, withoutChanged } from '../../src/agent/changedSources.ts'
 import { REFUSAL_TEXT } from '../../src/agent/refusal.ts'
+import { NextcloudFiles } from '../../src/integrations/nextcloud/files.ts'
 import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
 import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
+// The app's own client asks the server whether an earlier file may still be used, so its errors are the real ones.
+vi.mock('@nextcloud/axios', () => ({ default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn(), request: vi.fn() } }))
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
 vi.mock('@nextcloud/auth', () => ({ getRequestToken: () => 'test-csrf' }))
 vi.mock('../../src/components/HeaderButton.vue', () => ({ default: { template: '<button>Fadenstack Agent</button>' } }))
@@ -26,23 +30,54 @@ const identity: Identity = { userId: 'alice', binding: 'b', enabled: true, serve
 
 type Step = { toolCalls: { id: string, name: string, arguments: Record<string, unknown> }[] } | { text: string }
 
+/** What axios rejects with when the server answers with an error status. */
+const failed = (status: number, message: string) => Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status, data: { message } } })
+
 function setup() {
 	const file = { revision: 'etag-1', text: 'BUDGET-OLD' }
-	const context = (): FileContext => ({ id: 'ctx-' + file.revision, parentId: 1, expires: 9999999999,
-		file: { id: 2, name: 'plan.md', path: '/plan.md', etag: file.revision, mime: 'text/markdown', size: file.text.length, folder: false, permissions: 31, url: 'https://cloud.test/f/2' } })
+	// A second file, for a change after the first one is gone.
+	const other = { revision: 'etag-1', text: 'OTHER-TEXT' }
+	const of = (id: number) => id === 3 ? other : file
+	// The server's answer to the check of an earlier file: its current revision, or a refusal (by file).
+	const refusals = new Map<string, { status: number, message: string }>()
+	const checks: string[] = []
+	vi.mocked(axios.post).mockReset()
+	vi.mocked(axios.post).mockImplementation((async (url: string, body: { resourceId: string }) => {
+		if (!url.endsWith('/apps/fadenstack_agent/scope/resource')) {
+			throw new Error('Unexpected request: ' + url)
+		}
+		checks.push(body.resourceId)
+		const refusal = refusals.get(body.resourceId)
+		if (refusal) {
+			throw failed(refusal.status, refusal.message)
+		}
+		return { data: { resourceId: body.resourceId, revision: of(Number(body.resourceId.split(':')[2])).revision, sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } } }
+	}) as never)
+	const client = new NextcloudFiles(identity)
+	const name = (id: number) => id === 3 ? 'other.md' : 'plan.md'
+	const context = (id = 2): FileContext => ({ id: `ctx-${id}-${of(id).revision}`, parentId: 1, expires: 9999999999,
+		file: { id, name: name(id), path: '/' + name(id), etag: of(id).revision, mime: 'text/markdown', size: of(id).text.length, folder: false, permissions: 31, url: 'https://cloud.test/f/' + id } })
+	const idOf = (contextId: string) => Number(contextId.split('-')[1])
+	let proposed = 2
 	const files = {
 		identity: async () => identity, assertIdentity: async () => {},
-		select: vi.fn(async () => context()),
-		read: vi.fn(async () => ({ file: context().file, text: file.text, partial: false, totalCharacters: file.text.length, processedCharacters: file.text.length })),
+		select: vi.fn(async (id: number) => context(id)),
+		read: vi.fn(async (contextId: string) => {
+			const id = idOf(contextId)
+			return { file: context(id).file, text: of(id).text, partial: false, totalCharacters: of(id).text.length, processedCharacters: of(id).text.length }
+		}),
 		pdf: vi.fn(), list: vi.fn(),
-		propose: vi.fn(async (contextId: string, args: Record<string, unknown>) => ({ id: 'update-1', contextId, ...args, target: '/plan.md', before: file.text })),
+		propose: vi.fn(async (contextId: string, args: Record<string, unknown>) => {
+			proposed = idOf(contextId)
+			return { id: 'update-1', contextId, ...args, target: '/' + name(proposed), before: of(proposed).text }
+		}),
 		approve: vi.fn(async () => {}),
 		// The agent's own change: the file has a new version afterwards.
 		commit: vi.fn(async () => {
-			Object.assign(file, { revision: 'etag-2', text: 'BUDGET-WRITTEN' })
-			return { operation: 'update', file: context().file }
+			Object.assign(of(proposed), { revision: 'etag-2', text: proposed === 3 ? 'OTHER-WRITTEN' : 'BUDGET-WRITTEN' })
+			return { operation: 'update', file: context(proposed).file }
 		}),
-		scopeResource: vi.fn(async (reference: string) => ({ resourceId: reference, revision: file.revision, sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } })),
+		scopeResource: client.scopeResource.bind(client),
 	} as unknown as FileApi
 	let script: Step[] = [], n = 0, between: (() => void) | undefined
 	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768,
@@ -57,7 +92,8 @@ function setup() {
 	} })
 	const host = new NextcloudAgent(identity, files, gateway.fetch)
 	return {
-		file, host, gateway, files,
+		file, host, gateway, files, checks,
+		refuse: (status: number, message: string, reference = 'nextcloud:files:2') => { refusals.set(reference, { status, message }) },
 		// The person includes the file, and the model reads it with the tool as well: the text is in the chat twice.
 		read: async () => {
 			host.offerSelection(await host.selection.select(2))
@@ -124,28 +160,44 @@ describe('a changed file does not lock the chat', () => {
 })
 
 describe('a deleted file does not lock the chat', () => {
-	const answer = (status: number, message: string) => Object.assign(new Error(message), { response: { status, data: { message } } })
-
 	it('in the trash: the next question is answered without its earlier text, also in later turns', () => run(async (s) => {
 		await s.read()
-		vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(410, 'The file was deleted.'))
+		s.refuse(410, 'The file was deleted.')
 		const before = s.calls()
 		await s.say('And now?')
 		expect(s.host.chat.error ?? '').toBe('')
 		expect(s.calls()).toBe(before + 1)
 		expect(s.sent()).not.toContain('BUDGET-OLD')
 		expect(s.sent().split('The source changed since it was read').length - 1).toBe(2)
-		const asked = vi.mocked(s.files.scopeResource!).mock.calls.length
+		const asked = s.checks.length
 		await s.say('Anything else?')
 		expect(s.host.chat.error ?? '').toBe('')
 		expect(s.sent()).not.toContain('BUDGET-OLD')
 		// A deleted file is not asked for again.
-		expect(vi.mocked(s.files.scopeResource!).mock.calls.length).toBe(asked)
+		expect(s.checks.length).toBe(asked)
+	}))
+
+	it('deleted while the model answers: a change of another file still asks for approval', () => run(async (s) => {
+		await s.read()
+		s.host.offerSelection(await s.host.selection.select(3))
+		// The first file goes to the trash between the model's request and its change of the second file.
+		s.onModel(() => s.refuse(410, 'The file was deleted.'))
+		const work = s.say('Shorten the other file', [{ toolCalls: [{ id: 'write-2', name: 'nc_update_text_file', arguments: { content: 'OTHER-WRITTEN', expectedEtag: 'etag-1' } }] }], true)
+		let part: ApprovalPart | undefined
+		await until(() => {
+			part = s.host.chat.turns.flatMap((turn) => [...turn.parts]).find((p) => p instanceof ApprovalPart) as ApprovalPart | undefined
+			expect(part?.isPending).toBe(true)
+		}, { chat: s.host.chat })
+		await s.host.approve(part!)
+		await work
+		expect(s.files.commit).toHaveBeenCalled()
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.sent()).not.toContain('BUDGET-OLD')
 	}))
 
 	it('lost access: the chat is refused as before, as the server cannot tell it from a deleted file', () => run(async (s) => {
 		await s.read()
-		vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(404, 'The source is unavailable in the configured agent scope.'))
+		s.refuse(404, 'The source is unavailable in the configured agent scope.')
 		const before = s.calls()
 		// The refusal says why, and that a new chat helps.
 		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
@@ -155,7 +207,7 @@ describe('a deleted file does not lock the chat', () => {
 
 	it('lost access during an answer: the answer stops with the reason, not with "Something went wrong"', () => run(async (s) => {
 		await s.read()
-		s.onModel(() => vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(404, 'The source is unavailable in the configured agent scope.')))
+		s.onModel(() => s.refuse(404, 'The source is unavailable in the configured agent scope.'))
 		const before = s.calls()
 		await s.say('Read it once more', [{ toolCalls: [{ id: 'read-2', name: 'nc_read_file', arguments: { resource_id: 'nextcloud:files:2' } }] }])
 		expect(s.calls()).toBe(before + 1)
@@ -168,6 +220,26 @@ describe('a deleted file does not lock the chat', () => {
 		expect(s.host.refusal).toBe('')
 	}))
 
+	it.each([
+		['the share was removed, or its owner deleted the file', 404, 'The source is unavailable in the configured agent scope.'],
+		['download was turned off', 403, 'This file is shared with you without download permission. The agent can see its name and details, not its contents.'],
+	])('%s: the chat stops with the reason in the person\'s language', (_name, status, message) => run(async (s) => {
+		await s.read()
+		s.refuse(status, message)
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
+		// During an answer too, and not with "Something went wrong".
+		const t = setup()
+		try {
+			await t.host.signIn('alice', 'test')
+			await t.read()
+			t.onModel(() => t.refuse(status, message))
+			await t.say('Read it once more', [{ toolCalls: [{ id: 'read-2', name: 'nc_read_file', arguments: { resource_id: 'nextcloud:files:2' } }] }])
+			expect(t.host.chat.turns.at(-1)!.state).toBe('stopped')
+			expect(t.host.chat.turns.at(-1)!.errorMessage ?? '').not.toContain('Something went wrong')
+			expect(t.host.refusal).toBe(REFUSAL_TEXT.access)
+		} finally { t.host.stop(); await t.host.dispose() }
+	}))
+
 	it('the panel shows the reason above the composer, and a new chat clears it', () => run(async (s) => {
 		const root = document.createElement('div')
 		document.body.append(root)
@@ -175,7 +247,7 @@ describe('a deleted file does not lock the chat', () => {
 		app.mount(root)
 		try {
 			await s.read()
-			s.onModel(() => vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(404, 'The source is unavailable in the configured agent scope.')))
+			s.onModel(() => s.refuse(404, 'The source is unavailable in the configured agent scope.'))
 			await s.say('Read it once more', [{ toolCalls: [{ id: 'read-2', name: 'nc_read_file', arguments: { resource_id: 'nextcloud:files:2' } }] }])
 			await nextTick()
 			const line = root.querySelector('.fadenstack-refusal')

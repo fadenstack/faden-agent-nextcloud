@@ -107,7 +107,7 @@ import { interruptibleRead } from '../platform/cancellation.ts'
 import { SourceLedger } from '../platform/sourceLedger.ts'
 import { shallowReactive } from 'vue'
 import { commandChat } from './commands.ts'
-import { errorMessage, isAgentDisabled } from '../integrations/nextcloud/files.ts'
+import { errorMessage, isAgentDisabled, requestStatus } from '../integrations/nextcloud/files.ts'
 import { timeNote, withTimeNote } from './timeNote.ts'
 import { folderOutcome, folderProposal } from '../integrations/nextcloud/folderCreate.ts'
 import { nativeCalendarReadTools, nativeContactsTools, nativeTasksTools, ProviderReadRuntime } from '../providers/readRuntime.ts'
@@ -612,7 +612,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				const target = await this.writeContext(request.toolName, request.arguments.resource_id, signal)
 				if (this.#scope) {
 					const destination = await this.#scope.bindDestination(`nextcloud:files:${request.toolName === 'nc_create_text_file' ? target.parentId : target.file.id}`, signal)
-					const sources = await Promise.all(this.#sources.references.map((reference) => this.#scope!.authorize(reference, this.#sources.purpose(reference), signal)))
+					const sources = await this.#authorizeEarlierFiles(signal)
 					await this.#scope.assertMovement(sources, destination, signal)
 					this.#sources.assertMovement(this.#scope.policy, destination.audience)
 				}
@@ -1416,12 +1416,31 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		return folderProposal(result, targetId, folderName, expectedRevision)
 	}
 
+	/**
+	 * The earlier files, checked again before a change. A file deleted since is left out, so it does not refuse the change
+	 * of another file; its protection class still counts (SourceLedger.assertMovement).
+	 */
+	async #authorizeEarlierFiles(signal: AbortSignal) {
+		const sources = await Promise.all(this.#sources.references.map(async (reference) => {
+			try {
+				return await this.#scope!.authorize(reference, this.#sources.purpose(reference), signal)
+			} catch (error) {
+				if (!deleted(error)) {
+					throw error
+				}
+				this.#sources.gone(reference)
+				return undefined
+			}
+		}))
+		return sources.filter((source) => source !== undefined)
+	}
+
 	private async authorizeFolderDestination(reference: string, signal: AbortSignal) {
 		if (!this.#scope) {
 			throw new Error('Folder creation requires the native scope policy.')
 		}
 		const destination = await this.#scope.authorizeDestination(reference, signal)
-		const sources = await Promise.all(this.#sources.references.map((source) => this.#scope!.authorize(source, this.#sources.purpose(source), signal)))
+		const sources = await this.#authorizeEarlierFiles(signal)
 		await this.#scope.assertMovement(sources, destination, signal)
 		this.#sources.assertMovement(this.#scope.policy, destination.audience)
 		return destination
@@ -4142,7 +4161,7 @@ function nativeEventDate(proposal: DavProposal): string | undefined {
 
 /** The server's answer for a file the person deleted: it lies in their trash (ScopePolicy::resolve). */
 function deleted(error: unknown): boolean {
-	return (error as { response?: { status?: unknown } } | undefined)?.response?.status === 410
+	return requestStatus(error) === 410
 }
 
 function resultRecords(result: unknown): number {
