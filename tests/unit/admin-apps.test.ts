@@ -87,4 +87,17 @@ describe('the card of an app the agent only reads', () => {
 			expect(deck.querySelector('.fadenstack-app__version')?.textContent).toContain('Deck 1.15.2 is installed')
 		} finally { unmount() }
 	})
+
+	it('has a card for Bookmarks: the person\'s own, read only, and the version notice', async () => {
+		const { root, unmount } = mount({ notes: app(false), bookmarks: app(true, true) }, ['notes', 'bookmarks'], { bookmarks: { version: '15.4.0', supported: ['16.2.8', '17.0.0'], laterMinorRead: false } })
+		try {
+			await nextTick()
+			const bookmarks = card(root, 'Bookmarks')!
+			expect(bookmarks.textContent).toContain('The agent may read in Bookmarks')
+			expect(bookmarks.textContent).not.toContain('propose changes')
+			expect(bookmarks.textContent).toContain('Enter personal for each person\'s own bookmarks.')
+			expect(bookmarks.querySelector('svg path')?.getAttribute('d')).toBeTruthy()
+			expect(bookmarks.querySelector('.fadenstack-app__version')?.textContent).toContain('Bookmarks 15.4.0 is installed')
+		} finally { unmount() }
+	})
 })

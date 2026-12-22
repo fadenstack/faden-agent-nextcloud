@@ -87,6 +87,7 @@ const ICONS: Record<string, string> = {
 	talk: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z',
 	notes: 'M19 5v9h-5v5H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zm-7 11H7v-2h5v2zm5-4H7V8h10v2z',
 	deck: 'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM8 18H4V6h4v12zm6 0h-4V6h4v12zm6 0h-4V6h4v12z',
+	bookmarks: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z',
 }
 
 function appName(name: string): string {
@@ -98,6 +99,7 @@ function appName(name: string): string {
 		talk: t('fadenstack_agent', 'Talk'),
 		notes: t('fadenstack_agent', 'Notes'),
 		deck: t('fadenstack_agent', 'Deck'),
+		bookmarks: t('fadenstack_agent', 'Bookmarks'),
 	} as Record<string, string>)[name] ?? name
 }
 
@@ -110,6 +112,7 @@ function collectionLabel(name: string): string {
 		talk: t('fadenstack_agent', 'Conversations'),
 		notes: t('fadenstack_agent', 'Notes'),
 		deck: t('fadenstack_agent', 'Boards'),
+		bookmarks: t('fadenstack_agent', 'Bookmarks'),
 	} as Record<string, string>)[name] ?? ''
 }
 
@@ -122,6 +125,9 @@ function collectionHelp(name: string): string {
 	}
 	if (name === 'notes') {
 		return t('fadenstack_agent', 'Enter personal for each person\'s own notes.')
+	}
+	if (name === 'bookmarks') {
+		return t('fadenstack_agent', 'Enter personal for each person\'s own bookmarks.')
 	}
 	if (name === 'deck') {
 		return t('fadenstack_agent', 'Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.')

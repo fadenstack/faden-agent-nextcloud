@@ -46,6 +46,11 @@ final class AdminSettingsTest extends TestCase {
 		self::assertSame('[]', $this->states('6.1.2', 'notes')['admin-unsupported-versions']);
 	}
 
+	public function testThePageLearnsABookmarksVersionItDoesNotSupport(): void {
+		self::assertSame('{"bookmarks":{"version":"15.4.0","supported":["16.2.8","17.0.0"],"laterMinorRead":false}}', $this->states('15.4.0', 'bookmarks')['admin-unsupported-versions']);
+		self::assertSame('[]', $this->states('17.0.3', 'bookmarks')['admin-unsupported-versions']);
+	}
+
 	public function testThePageLearnsADeckVersionItDoesNotSupport(): void {
 		self::assertSame('{"deck":{"version":"1.15.2","supported":["1.16.9","1.17.8","1.18.7","1.19.0"],"laterMinorRead":false}}', $this->states('1.15.2', 'deck')['admin-unsupported-versions']);
 		self::assertSame('[]', $this->states('1.19.3', 'deck')['admin-unsupported-versions']);
