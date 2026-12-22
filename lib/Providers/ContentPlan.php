@@ -17,6 +17,8 @@ final class ContentPlan {
 	private const BOOKMARK = ['id' => 'id', 'title' => 'string', 'address' => 'string@url', 'tags' => 'strings', 'added' => 'utc'];
 	/** A note's text comes in parts of this many characters. */
 	public const NOTE_PART_CHARS = 50000;
+	/** A bookmark's address is cut after this many characters, so 50 long ones still fit in one answer. */
+	public const ADDRESS_CHARS = 2000;
 
 	public function __construct(
 		private ContentAuthority $native,
@@ -114,14 +116,21 @@ final class ContentPlan {
 			}
 			// The app's own list, newest first, 50 at a time; a search is the app's own. Only the named fields.
 			$items = NativeFields::list($this->native->bookmarks($policy, NativeList::LIMIT, $page - 1, $query), self::BOOKMARK);
+			// The user name and password go first; then a long address is cut, so the page is answered whole.
+			$cut = false;
 			foreach ($items as &$bookmark) {
 				$bookmark['address'] = self::withoutCredentials($bookmark['address']);
+				if (mb_strlen($bookmark['address']) > self::ADDRESS_CHARS) {
+					$bookmark['address'] = mb_substr($bookmark['address'], 0, self::ADDRESS_CHARS) . '…';
+					$cut = true;
+				}
 			}
 			unset($bookmark);
 			// Exactly 50: the app is asked for the next one, to tell whether the list goes on.
 			$more = count($items) === NativeList::LIMIT && $this->native->bookmarks($policy, 1, $page * NativeList::LIMIT, $query) !== [];
 			$snapshot = NativeList::answer('bookmarks', ['entries' => $items, 'complete' => !$more], 0,
-				'There are more bookmarks than the 50 shown. Ask for page ' . ($page + 1) . ', or search with query.');
+				'There are more bookmarks than the 50 shown. Ask for page ' . ($page + 1) . ', or search with query.',
+				$cut ? 'Addresses longer than 2,000 characters are cut, and end with "…".' : null);
 		}
 		if ($this->native->policy($provider, $audit)['policyVersion'] !== $policy['policyVersion']) {
 			throw new Problem('The content policy changed.', 409);
