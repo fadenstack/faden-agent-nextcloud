@@ -118,9 +118,11 @@ final class ContentPlan {
 			}
 			// The app's own list, newest first, 50 at a time; a search is the app's own. Only the named fields.
 			$items = NativeFields::list($this->native->bookmarks($policy, NativeList::LIMIT, $page - 1, $query), self::BOOKMARK);
-			// The user name and password go first; then a long title or address is cut, so the page is answered whole.
+			// The user name and password go first, also from a title, which Bookmarks takes from the address when the page
+			// gives none; then a long title or address is cut, so the page is answered whole.
 			$cut = ['title' => false, 'address' => false];
 			foreach ($items as &$bookmark) {
+				$bookmark['title'] = self::withoutCredentials($bookmark['title']);
 				$bookmark['address'] = self::withoutCredentials($bookmark['address']);
 				foreach (['title' => self::TITLE_CHARS, 'address' => self::ADDRESS_CHARS] as $field => $chars) {
 					if (mb_strlen($bookmark[$field]) > $chars) {
@@ -368,8 +370,12 @@ final class ContentPlan {
 	}
 	/** A bookmark's address without a user name or password (everything up to the last @ before the host). */
 	/** An address without its user name and password; Bookmarks and Tables links use it. */
-	public static function withoutCredentials(string $address): string {
-		return preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#]*@~i', '$1', $address) ?? throw NativeFields::unexpected();
+	/**
+	 * A text without the user name and password of any address in it: after a scheme and any slashes or backslashes,
+	 * everything up to the last @ before the path goes. Applied to whole texts, so an address inside a title is cleaned too.
+	 */
+	public static function withoutCredentials(string $text): string {
+		return preg_replace('~([a-z][a-z0-9+.-]*:)([/\\\\]*)[^/?#\\\\\s]*@~i', '$1$2', $text) ?? throw NativeFields::unexpected();
 	}
 
 	/** Restricted canonical URL surface avoids native WHATWG normalization merging an existing bookmark. */

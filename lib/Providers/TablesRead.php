@@ -96,7 +96,8 @@ final class TablesRead {
 					[$value, $missing] = self::people($cell['value']);
 					$nameless = $nameless || $missing;
 				} elseif ($types[$column] === 'link' && is_string($cell['value'])) {
-					$value = ['value' => self::link($cell['value'])];
+					$link = self::link($cell['value']);
+					$value = $link === null ? null : ['value' => $link];
 				} else {
 					$value = self::cell($cell['value'], $labels[$column] ?? null);
 				}
@@ -149,16 +150,17 @@ final class TablesRead {
 
 	/**
 	 * A link cell, which Tables keeps as JSON text: "title (address)", or the address alone when the title is empty or the
-	 * address. The user name and password leave both. Text that is not such JSON stays as it is.
+	 * address. The user name and password leave both. Text that is not JSON stays as it is, without them; JSON of another
+	 * form gives null, and the cell is left out.
 	 */
-	private static function link(string $value): string {
+	private static function link(string $value): ?string {
 		try {
 			$link = json_decode($value, true, 4, JSON_THROW_ON_ERROR);
 		} catch (\JsonException) {
-			return $value;
+			return ContentPlan::withoutCredentials($value);
 		}
 		if (!is_array($link) || !is_string($link['value'] ?? null) || !(is_string($link['title'] ?? null) || !isset($link['title']))) {
-			return $value;
+			return null;
 		}
 		$address = ContentPlan::withoutCredentials($link['value']);
 		$title = ContentPlan::withoutCredentials(trim($link['title'] ?? ''));

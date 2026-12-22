@@ -242,15 +242,43 @@ final class TablesReadTest extends TestCase {
 			$link(['title' => 'https://reader:secret@example.org/y', 'value' => 'https://reader:secret@example.org/y', 'providerId' => 'url']),
 			$link(['title' => '', 'value' => 'https://example.org/empty', 'providerId' => 'url']),
 			['columnId' => 3, 'value' => 'https://plain.example/x'],
-			$link(['title' => 'No address']),
+			$link(['title' => 'See https://reader:secret@example.org/z here', 'value' => 'https:reader:secret@example.org/z', 'providerId' => 'url']),
+			$link(['title' => 'Back', 'value' => 'https:\\\\reader:secret@example.org/b', 'providerId' => 'url']),
+			['columnId' => 3, 'value' => 'https:/reader:secret@plain.example/y'],
 		];
 		$rows = array_map(static fn (array $cell, array $row): array => ['data' => [$cell]] + $row, $values, self::rows('2.5.0', count($values)));
 		$answer = $this->read($this->provider('2.5.0', rows: $rows, columns: $columns), ['tableId' => 1]);
 		self::assertSame(['id' => 3, 'title' => 'Site', 'type' => 'text-link'], $answer['columns'][2]);
 		self::assertSame(['Our site (https://example.org/desc)', 'https://example.org', 'Login (https://example.org/x)', 'https://example.org/y', 'https://example.org/empty',
-			'https://plain.example/x', '{"title":"No address"}'], array_map(static fn (array $row): mixed => $row['cells'][0]['value'], $answer['rows']));
+			'https://plain.example/x', 'See https://example.org/z here (https:example.org/z)', 'Back (https:\\\\example.org/b)', 'https:/plain.example/y'],
+			array_map(static fn (array $row): mixed => $row['cells'][0]['value'], $answer['rows']));
 		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
+		self::assertStringNotContainsString('reader', json_encode($answer, JSON_THROW_ON_ERROR));
 		self::assertNull($answer['note']);
+	}
+
+	/** JSON in a link cell that is not a link (no address, another shape) is not shown, with the note for such cells. */
+	#[DataProvider('oddLinks')]
+	public function testJsonThatIsNotALinkIsNotShown(string $value): void {
+		$columns = self::recorded('2.5.0', 'columns');
+		$columns[] = ['id' => 3, 'tableId' => 1, 'title' => 'Site', 'type' => 'text', 'subtype' => 'link'] + $columns[0];
+		$rows = self::rows('2.5.0', 1);
+		$rows[0]['data'] = [['columnId' => 3, 'value' => $value]];
+		$answer = $this->read($this->provider('2.5.0', rows: $rows, columns: $columns), ['tableId' => 1]);
+		self::assertSame([], $answer['rows'][0]['cells']);
+		self::assertSame('Some cells hold a kind of value this tool does not read, and are not shown.', $answer['note']);
+		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
+	}
+
+	public static function oddLinks(): array {
+		return [
+			'no address' => ['{"title":"No address"}'],
+			'an address that is not text' => ['{"title":"x","value":["https://reader:secret@example.org"]}'],
+			'a title that is not text' => ['{"title":{"a":"https://reader:secret@example.org"},"value":"https://example.org"}'],
+			'a list' => ['["https://reader:secret@example.org"]'],
+			'a number' => ['42'],
+			'a JSON text' => ['"https://reader:secret@example.org"'],
+		];
 	}
 
 	/**

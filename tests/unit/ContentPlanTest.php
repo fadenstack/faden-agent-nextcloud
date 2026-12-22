@@ -93,6 +93,30 @@ final class ContentPlanTest extends TestCase {
 		self::assertSame($complete ? null : 'The collective has more pages than the 100 shown, which are the ones changed last. Search the titles with query.', $answer['note']);
 	}
 
+	public static function addressesWithCredentials(): array {
+		return [
+			'two slashes' => ['https://u:p@example.org/x', 'https://example.org/x'],
+			'no slash' => ['https:u:p@example.org/x', 'https:example.org/x'],
+			'one slash' => ['https:/u:p@example.org/x', 'https:/example.org/x'],
+			'backslashes' => ['https:\\\\u:p@example.org/x', 'https:\\\\example.org/x'],
+			'three slashes' => ['https:///u:p@example.org', 'https:///example.org'],
+			'upper case' => ['HTTPS://U:P@example.org', 'HTTPS://example.org'],
+			'several @' => ['https://a@b:c@example.org/x', 'https://example.org/x'],
+			'an @ in the path stays' => ['https://example.org/a@b', 'https://example.org/a@b'],
+			'an @ in the query stays' => ['https://example.org?to=a@b', 'https://example.org?to=a@b'],
+			'inside a longer text' => ['See https://u:p@example.org/x and ftp://v:q@example.net here.', 'See https://example.org/x and ftp://example.net here.'],
+			'in brackets' => ['Login (https://u:p@example.org)', 'Login (https://example.org)'],
+			'no address' => ['Write to alice@example.org', 'Write to alice@example.org'],
+			'empty' => ['', ''],
+		];
+	}
+
+	/** The user name and password leave every address in a text: scheme, any slashes or backslashes, up to the last @. */
+	#[DataProvider('addressesWithCredentials')]
+	public function testEveryAddressLosesItsUserNameAndPassword(string $text, string $clean): void {
+		self::assertSame($clean, ContentPlan::withoutCredentials($text));
+	}
+
 	public function testCanonicalRootUrlIsBoundBeforeApproval(): void {
 		self::assertSame('https://example.invalid/', ContentPlan::bookmarkUrl('https://example.invalid'));
 		self::assertSame('https://example.invalid/a?q=1#part', ContentPlan::bookmarkUrl('https://example.invalid/a?q=1#part'));

@@ -203,7 +203,7 @@ final class BookmarksReadTest extends TestCase {
 			'with a fragment' => ['https://u:secret@example.org#part', 'https://example.org#part'],
 			'another scheme' => ['ftp://u:secret@files.example.org/', 'ftp://files.example.org/'],
 			'an @ in the path' => ['https://example.org/path@x', 'https://example.org/path@x'],
-			'an address in the query' => ['https://example.org/?next=https://u:p@other.example', 'https://example.org/?next=https://u:p@other.example'],
+			'an address in the query loses them too' => ['https://example.org/?next=https://u:p@other.example', 'https://example.org/?next=https://other.example'],
 		];
 	}
 
@@ -265,6 +265,21 @@ final class BookmarksReadTest extends TestCase {
 		$answer = $this->plan('17.0.3', $all)->read('bookmarks', []);
 		self::assertSame(['https://example.org/x', $short], array_column($answer['bookmarks'], 'address'));
 		self::assertNull($answer['note']);
+	}
+
+	/**
+	 * Bookmarks takes the address as the title when the page gives none: a title loses the user name and password of every
+	 * address in it, before it is cut, so a cut does not leave part of a password.
+	 */
+	public function testATitleKeepsNoUserNameOrPassword(): void {
+		$url = 'https://reader:secret@example.org/t';
+		$long = str_repeat('t', 185) . ' https://reader:secret@example.org/long';
+		$all = [['title' => $url] + self::bookmarks('17.0.3', 1)[0], ['title' => $long] + self::bookmarks('17.0.3', 2)[1],
+			['title' => 'Login https:\\\\reader:secret@example.org'] + self::bookmarks('17.0.3', 3)[2]];
+		$answer = $this->plan('17.0.3', $all)->read('bookmarks', []);
+		self::assertSame(['https://example.org/t', str_repeat('t', 185) . ' https://exampl…', 'Login https:\\\\example.org'], array_column($answer['bookmarks'], 'title'));
+		self::assertStringNotContainsString('reader', json_encode($answer, JSON_THROW_ON_ERROR));
+		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
 	}
 
 	public static function arguments(): array {
