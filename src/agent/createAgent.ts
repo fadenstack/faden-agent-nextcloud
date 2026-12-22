@@ -1132,7 +1132,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		if (!this.marks && carriesMark && !marked.marked && marked.refused !== true && marked.exemptBecause === undefined) {
 			if (signing.noMarks && !signing.other) {
 				this.#copyUnmarked('server', copy.file === true)
-				return marked
+				return withoutSdkNote(marked)
 			}
 			return refusedCopy(copy)
 		}
@@ -4542,11 +4542,13 @@ function unmarkedCopy(copy: AnswerCopy): MarkedCopy {
 }
 
 /**
- * A copy's result without the field that makes the SDK's chat say that it went without its AI mark (`unsigned`): the
- * panel's own note says it, once, and stays until the person closes it. The button says "Copied".
+ * A copy's result without the fields that make the SDK's chat say that it went without its AI mark (`markingOff`,
+ * `unsigned`): the panel's own note says it, once, for a copy and a saved chat, and stays until the person closes it. The
+ * button says "Copied".
  */
 function withoutSdkNote(marked: MarkedCopy): MarkedCopy {
 	const result = { ...marked }
+	delete result.markingOff
 	delete result.unsigned
 	return result
 }

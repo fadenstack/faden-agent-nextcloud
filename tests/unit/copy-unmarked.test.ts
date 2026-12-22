@@ -291,15 +291,35 @@ describe('the organisation\'s server adds no AI marks', () => {
 		} finally { run.host.stop(); await run.host.dispose() }
 	})
 
-	it('keeps the organisation\'s refusal when its policy was "refuse" before the server stopped adding marks', async () => {
+	it('lets a copy go with the note when its policy was "refuse" before the server stopped adding marks, as the SDK does', async () => {
 		const run = fixture('server', SHORT, { on_missing: 'refuse' })
 		try {
 			await run.start()
 			await run.host.send('What does the report say?')
 			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: true })
 			run.state.fault = 'noMarks'
-			expect(await run.act('copy')).toEqual({ result: 'refused' })
-			expect(run.host.copyNotes.unmarked).toBe(0)
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: false })
+			expect(run.host.copyNotes).toMatchObject({ unmarked: 1, cause: 'server' })
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it('after the rule "refuse", then "adds no AI marks": a copy and a saved chat go, with one message each, the panel\'s note', async () => {
+		const run = fixture('server', SHORT, { on_missing: 'refuse' })
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: true })
+			run.state.fault = 'noMarks'
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: false })
+			expect(run.host.chat.turns.at(-1)!.copyStatus).toBe(strings.copied)
+			expect(await run.act('file')).toMatchObject({ result: 'saved', marked: false })
+			expect(run.host.chat.error).toBeFalsy()
+			expect(run.host.copyNotes).toMatchObject({ unmarked: 2, cause: 'server' })
+			const ours = run.warn.mock.calls.map((call) => String(call[0])).filter((line) => line.startsWith('Fadenstack Agent:'))
+			expect(ours).toEqual([
+				'Fadenstack Agent: a copied answer left without its AI mark, because the organisation\'s server adds no AI marks.',
+				'Fadenstack Agent: a saved chat left without its AI mark, because the organisation\'s server adds no AI marks.',
+			])
 		} finally { run.host.stop(); await run.host.dispose() }
 	})
 
