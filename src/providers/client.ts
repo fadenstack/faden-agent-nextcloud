@@ -183,7 +183,8 @@ export interface NativeProvidersApi {
 	communicationApprove?(proposal: CommunicationProposal, signal: AbortSignal): Promise<unknown>
 	communicationCommit?(proposal: CommunicationProposal, signal: AbortSignal, step: number): Promise<CommunicationOutcome>
 	communicationCancel?(proposal: CommunicationProposal): Promise<unknown>
-	structuredRead?(provider: 'tables' | 'deck', collectionId: number, signal: AbortSignal): Promise<StructuredRead>
+	/** `args`: a Deck read's arguments (boardId, stackId, cardId); without them, the board or table `collectionId`. */
+	structuredRead?(provider: 'tables' | 'deck', collectionId: number, signal: AbortSignal, args?: Readonly<Record<string, unknown>>): Promise<StructuredRead>
 	structuredPropose?(toolName: string, args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<StructuredProposal>
 	structuredApprove?(proposal: StructuredProposal, signal: AbortSignal): Promise<{ readonly approved: boolean }>
 	structuredCommit?(proposal: StructuredProposal, signal: AbortSignal): Promise<StructuredOutcome>
@@ -279,7 +280,7 @@ export function nativeProvidersApi(post: <T>(path: string, body: unknown, signal
 		communicationApprove: (p, signal) => post(`/providers/communications/${p.id}/approve`, { digest: p.digest }, signal),
 		communicationCommit: (p, signal, step) => post(`/providers/communications/${p.id}/commit`, { digest: p.digest, step }, signal),
 		communicationCancel: (p) => post(`/providers/communications/${p.id}/cancel`, {}, new AbortController().signal),
-		structuredRead: async (provider, collectionId, signal) => post<StructuredRead>('/providers/structured/read', { provider, collectionId }, signal),
+		structuredRead: async (provider, collectionId, signal, args) => post<StructuredRead>('/providers/structured/read', { provider, collectionId, ...args ? { args } : {} }, signal),
 		structuredPropose: async (toolName, args, signal) => {
 			const requestId = [...crypto.getRandomValues(new Uint8Array(24))].map((value) => value.toString(16).padStart(2, '0')).join('')
 			let value: StructuredProposal

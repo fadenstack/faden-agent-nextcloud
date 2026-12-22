@@ -2201,11 +2201,27 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 	}
 
-	async readDeck(boardId?: number, signal?: AbortSignal, callId?: string): Promise<unknown> {
+	/**
+	 * Deck through the server: the person's boards, a board in part or a card with its text, as the arguments ask. The
+	 * board of a change and the adapters without the server keep the board snapshot with card revisions.
+	 */
+	async readDeck(args?: number | Readonly<Record<string, unknown>>, signal?: AbortSignal, callId?: string): Promise<unknown> {
 		if (!this.files.deck) {
 			throw new Error('Deck app is unavailable.')
 		}
 		await this.files.assertIdentity(signal)
+		if (typeof args === 'object' && this.#providerReads && this.files.nativeProviders?.structuredRead) {
+			const guard = this.#providerReads.readGuard()
+			const result = await this.files.nativeProviders.structuredRead('deck', 0, signal ?? new AbortController().signal, args)
+			guard()
+			signal?.throwIfAborted()
+			if (result.resource.provider !== 'deck') {
+				throw new Error('Invalid native Deck source.')
+			}
+			this.#providerReads.recordSource(result.resource, callId)
+			return result.snapshot
+		}
+		const boardId = typeof args === 'object' ? args.boardId as number | undefined : args
 		const guard = this.#providerReads?.readGuard()
 		const b = await this.files.deck.readBoard(boardId, signal)
 		guard?.()
