@@ -13,6 +13,8 @@ use OCA\FadenstackAgent\Service\Problem;
  */
 final class NativeList {
 	public const LIMIT = 50;
+	/** The newest entries a search gives instead when nothing the agent may read fits it. */
+	public const RECENT = 20;
 	/** One answer stays below this many bytes of JSON, as one part of a note does, so the chat's history keeps it with the next question. */
 	public const BYTES = 50000;
 

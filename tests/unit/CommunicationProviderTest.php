@@ -163,9 +163,24 @@ final class CommunicationProviderTest extends TestCase {
 		$responses = $this->mailResponses(['/apps/mail/api/mailboxes/4/sync' => [], '/apps/mail/api/messages?mailboxId=4&limit=20&view=singleton' => $messages]);
 		$responses['/apps/mail/api/mailboxes?accountId=1']['mailboxes'][] = ['databaseId' => 4, 'accountId' => 1, 'displayName' => 'Inbox', 'specialRole' => 'inbox', 'mailboxes' => []];
 		$provider = $this->provider('mail', $responses);
-		foreach ([['carol', [11]], ['the invoice from carol', [11]], ['LUNCH', [12]], ['bob@example.test', [12]], ['travel', []], ['', [12, 11]]] as [$query, $ids]) {
-			self::assertSame($ids, array_column($provider->read('mail', ['accountId' => 1, 'query' => $query])['messages'], 'databaseId'), $query);
+		foreach ([['carol', [11]], ['the invoice from carol', [11]], ['LUNCH', [12]], ['bob@example.test', [12]], ['', [12, 11]]] as [$query, $ids]) {
+			$answer = $provider->read('mail', ['accountId' => 1, 'query' => $query]);
+			self::assertSame($ids, array_column($answer['messages'], 'databaseId'), $query);
+			self::assertArrayNotHasKey('note', $answer, $query);
 		}
+		// A search that no mail fits gives the latest mails of the mailbox instead, with a note.
+		$none = $provider->read('mail', ['accountId' => 1, 'query' => 'travel']);
+		self::assertSame([12, 11], array_column($none['messages'], 'databaseId'));
+		self::assertSame('No mail fits these words. These are the latest mails of this mailbox; choose one by its subject and sender.', $none['note']);
+	}
+
+	/** In an empty mailbox a search stays empty, without a note. */
+	public function testAMailSearchInAnEmptyMailboxStaysEmpty(): void {
+		$responses = $this->mailResponses(['/apps/mail/api/mailboxes/4/sync' => [], '/apps/mail/api/messages?mailboxId=4&limit=20&view=singleton' => []]);
+		$responses['/apps/mail/api/mailboxes?accountId=1']['mailboxes'][] = ['databaseId' => 4, 'accountId' => 1, 'displayName' => 'Inbox', 'specialRole' => 'inbox', 'mailboxes' => []];
+		$answer = $this->provider('mail', $responses)->read('mail', ['accountId' => 1, 'query' => 'travel']);
+		self::assertSame([], $answer['messages']);
+		self::assertArrayNotHasKey('note', $answer);
 	}
 
 	public function testTheAgentsDraftCarriesTheFlagTheRecordAndTheLineAndTheCardNamesEveryRecipient(): void {

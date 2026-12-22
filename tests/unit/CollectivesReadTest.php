@@ -277,7 +277,7 @@ final class CollectivesReadTest extends TestCase {
 
 	/**
 	 * query searches the titles before the class check and the limit, so an old page of a large collective is found. Upper
-	 * and lower case do not matter, umlauts included. Without a match the list is empty and complete.
+	 * and lower case do not matter, umlauts included. Without a match the 20 pages changed last come instead.
 	 */
 	public function testQuerySearchesTheTitles(): void {
 		$titles = [1 => 'Travel policy', 2 => 'Über die Reisekasse'];
@@ -288,8 +288,9 @@ final class CollectivesReadTest extends TestCase {
 		self::assertNull($answer['note']);
 		self::assertSame([1002], array_column($this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'über'])['pages'], 'id'));
 		self::assertSame([1002], array_column($this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'ÜBER DIE'])['pages'], 'id'));
+		// Without a match the 20 pages changed last come instead, with a note, and the list is not complete.
 		$none = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'Budget']);
-		self::assertSame([[], true, null], [$none['pages'], $none['complete'], $none['note']]);
+		self::assertSame([range(1300, 1281), false, 'No page title fits these words. These are the pages changed last; choose one by its title.'], [array_column($none['pages'], 'id'), $none['complete'], $none['note']]);
 		$many = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'page']);
 		self::assertCount(100, $many['pages']);
 		self::assertSame('The collective has more pages than the 100 shown, which fit the search best. Search the titles with query.', $many['note']);
@@ -315,11 +316,17 @@ final class CollectivesReadTest extends TestCase {
 		self::assertSame(0, $answer['withheld']);
 		self::assertSame('Entries the agent may not read are not shown.', $answer['note']);
 		self::assertNotContains(1003, $this->lookedUp, 'A page that does not match is not looked up.');
-		foreach (['Budget 2026', 'Holidays', 'nothing'] as $query) {
+		foreach (['Budget 2026', 'Holidays'] as $query) {
 			$answer = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => $query]);
 			self::assertSame([0, 'Entries the agent may not read are not shown.'], [$answer['withheld'], $answer['note']], $query);
 		}
-		self::assertStringNotContainsString('Budget 2026', json_encode($answer, JSON_THROW_ON_ERROR));
+		// "2026" fits only the protected page: exactly the answer of a search that fits nothing, the pages changed last.
+		$hidden = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => '2026']);
+		$none = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'nothing']);
+		unset($hidden['resource'], $none['resource']);
+		self::assertSame($none, $hidden);
+		self::assertSame([[1003, 1001], false, 0, 'No page title fits these words. These are the pages changed last; choose one by its title. Entries the agent may not read are not shown.'], [array_column($none['pages'], 'id'), $none['complete'], $none['withheld'], $none['note']]);
+		self::assertStringNotContainsString('Budget 2026', json_encode($hidden, JSON_THROW_ON_ERROR));
 	}
 
 	/**

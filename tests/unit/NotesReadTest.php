@@ -354,7 +354,7 @@ final class NotesReadTest extends TestCase {
 	 */
 	public function testUnderClassRulesASearchOrACategoryGivesNoCount(): void {
 		$list = $this->protectedFolder();
-		foreach ([[['query' => 'budget'], [3]], [['category' => 'Work'], [2]], [['query' => 'Holiday'], [2]], [['query' => 'Budget p'], [3]], [['query' => 'nothing'], []]] as [$args, $ids]) {
+		foreach ([[['query' => 'budget'], [3]], [['category' => 'Work'], [2]], [['query' => 'Holiday'], [2]], [['query' => 'Budget p'], [3]]] as [$args, $ids]) {
 			$answer = $this->plan('6.1.2', $list)->read('notes', $args);
 			self::assertSame($ids, array_column($answer['notes'], 'id'), json_encode($args));
 			self::assertSame(0, $answer['withheld'], json_encode($args));
@@ -365,6 +365,37 @@ final class NotesReadTest extends TestCase {
 		// Without class rules, a search says nothing of the kind.
 		$this->classRules = [];
 		self::assertNull($this->plan('6.1.2', $list)->read('notes', ['query' => 'budget'])['note']);
+	}
+
+	/**
+	 * A search that no note the agent may read fits gives the notes changed last instead, with a note, and is not
+	 * complete. A match the agent may not read changes nothing: "plan" fits only the protected note, and gets exactly the
+	 * answer of a search that fits nothing.
+	 */
+	public function testASearchThatFitsNothingReadableGivesTheNotesChangedLast(): void {
+		$list = $this->protectedFolder();
+		$hidden = $this->plan('6.1.2', $list)->read('notes', ['query' => 'plan']);
+		$none = $this->plan('6.1.2', $list)->read('notes', ['query' => 'nothing']);
+		unset($hidden['resource'], $none['resource']);
+		self::assertSame($none, $hidden);
+		self::assertSame([3, 2], array_column($none['notes'], 'id'));
+		self::assertSame([false, 0, 'No note title fits these words. These are the notes changed last; choose one by its title. Entries the agent may not read are not shown.'], [$none['complete'], $none['withheld'], $none['note']]);
+		self::assertStringNotContainsString('Budget plan', json_encode($hidden, JSON_THROW_ON_ERROR));
+		// The category stays in force.
+		$work = $this->plan('6.1.2', $list)->read('notes', ['query' => 'nothing', 'category' => 'Work']);
+		self::assertSame([2], array_column($work['notes'], 'id'));
+		self::assertSame('No note title fits these words. These are the notes changed last in this category; choose one by its title. Entries the agent may not read are not shown.', $work['note']);
+		// A search that a readable note fits is answered as before.
+		self::assertSame([3], array_column($this->plan('6.1.2', $list)->read('notes', ['query' => 'budget'])['notes'], 'id'));
+	}
+
+	/** Instead of an empty list, the 20 notes changed last, and no more. */
+	public function testASearchThatFitsNothingGivesTheNewestTwentyOnly(): void {
+		$answer = $this->plan('6.1.2', self::list('6.1.2', 30))->read('notes', ['query' => 'nothing']);
+		self::assertSame(range(1030, 1011), array_column($answer['notes'], 'id'));
+		self::assertSame([false, 0, 'No note title fits these words. These are the notes changed last; choose one by its title.'], [$answer['complete'], $answer['withheld'], $answer['note']]);
+		// With no notes at all, the list stays empty.
+		self::assertSame([], $this->plan('6.1.2', [])->read('notes', ['query' => 'nothing'])['notes']);
 	}
 
 	/**
@@ -460,7 +491,9 @@ final class NotesReadTest extends TestCase {
 		self::assertSame([1, 3, 2], array_column($answer['notes'], 'id'));
 		// The phrase first, even before a newer note; then the most words.
 		self::assertSame([3, 1, 5, 2], array_column($this->plan('6.1.2', $list)->read('notes', ['query' => 'plan 2027'])['notes'], 'id'));
-		self::assertSame([], $this->plan('6.1.2', $list)->read('notes', ['query' => 'travel budget policy'])['notes']);
+		// Too few of the words: no note fits, so the notes changed last come instead.
+		$none = $this->plan('6.1.2', $list)->read('notes', ['query' => 'travel budget policy']);
+		self::assertSame([[5, 4, 3, 2, 1], 'No note title fits these words. These are the notes changed last; choose one by its title.'], [array_column($none['notes'], 'id'), $none['note']]);
 	}
 
 	/**

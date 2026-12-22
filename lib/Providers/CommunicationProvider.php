@@ -171,9 +171,15 @@ final class CommunicationProvider {
 			$value = $this->native->mailboxes($accountId);
 			$box = isset($args['mailboxId']) ? self::id($args['mailboxId']) : (array_values(array_filter($value['mailboxes'], static fn ($b) => $b['specialRole'] === 'inbox'))[0]['databaseId'] ?? 0);
 			$messages = $box ? $this->native->mailMessages($value, $box) : [];
-			$messages = array_values(array_filter($messages, static fn ($m) => NativeList::score(self::searchText($m), $query) > 0));
-			$messages = array_map(static fn ($m) => array_intersect_key($m, array_flip(['databaseId', 'mailboxId', 'subject', 'from', 'to', 'cc', 'bcc', 'flags', 'dateInt', 'previewText'])), $messages);
-			$snapshot = ['accounts' => array_column($accounts, 'account'), 'account' => $value['account'], 'mailboxes' => $value['mailboxes'], 'messages' => $messages, 'partial' => true, 'searchWindow' => 'latest 20 messages in the selected mailbox'];
+			$fitting = array_values(array_filter($messages, static fn ($m) => NativeList::score(self::searchText($m), $query) > 0));
+			// A search that no mail of the window fits gives the window's latest mails instead, so the model has subjects to
+			// choose from; an empty mailbox stays empty.
+			$recent = $query !== '' && $fitting === [] && $messages !== [];
+			$messages = array_map(static fn ($m) => array_intersect_key($m, array_flip(['databaseId', 'mailboxId', 'subject', 'from', 'to', 'cc', 'bcc', 'flags', 'dateInt', 'previewText'])),
+				$recent ? $messages : $fitting);
+			$snapshot = ['accounts' => array_column($accounts, 'account'), 'account' => $value['account'], 'mailboxes' => $value['mailboxes'], 'messages' => $messages, 'partial' => true,
+				'searchWindow' => 'latest 20 messages in the selected mailbox',
+				...($recent ? ['note' => 'No mail fits these words. These are the latest mails of this mailbox; choose one by its subject and sender.'] : [])];
 			$selection = json_encode($args ?: new \stdClass(), JSON_THROW_ON_ERROR);
 		}
 		return [...$snapshot, 'resource' => $this->resource('mail', (string)$accountId, $value, $snapshot, $selection)];

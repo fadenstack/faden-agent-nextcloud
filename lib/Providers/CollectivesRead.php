@@ -90,19 +90,23 @@ final class CollectivesRead {
 	/**
 	 * The page titles that fit the search, the best fit first, then the ones changed last. Under class rules the check
 	 * stops at 100 the agent may read; fewer when long titles do not fit in one answer. A search gives no count under
-	 * class rules, and always the same note.
+	 * class rules, and always the same note. A search that nothing readable fits gives the 20 pages changed last.
 	 */
 	private function pages(array $policy, array $collective, array $pages, string $query): array {
-		// The search goes first, so the class check and the limit see only the pages that fit it.
-		$fit = [];
-		foreach ($pages as $p) {
-			$fit[$p['id']] = NativeList::score($p['title'], $query);
+		[$shown, $checked, $withheld, $fitting] = $this->fittingPages($policy, $pages, $query, self::PAGES);
+		// A search that no page the agent may read fits gives the pages changed last instead, so the model has titles to
+		// choose from. The choice looks only at the pages the agent may read: with or without a hidden match, the answer
+		// is the same.
+		$recent = false;
+		if ($query !== '' && $shown === []) {
+			$newest = $this->fittingPages($policy, $pages, '', NativeList::RECENT);
+			if ($newest[0] !== []) {
+				[$shown, $checked, $withheld, $fitting] = $newest;
+				// Without class rules the check does not stop at the limit.
+				$shown = array_slice($shown, 0, NativeList::RECENT);
+				$recent = true;
+			}
 		}
-		$pages = array_values(array_filter($pages, static fn (array $p): bool => $fit[$p['id']] > 0));
-		$pages = NativeList::part($pages, PHP_INT_MAX, static fn (array $p): array => [-$fit[$p['id']], $p['changed'] === null ? 0 : -(int)strtotime($p['changed']), -$p['id']])['entries'];
-		[$readable, $checked] = $this->native->readableNotes($policy, array_column($pages, 'id'), self::PAGES);
-		$readable = array_flip($readable);
-		$shown = array_values(array_filter(array_slice($pages, 0, $checked), static fn (array $p): bool => isset($readable[$p['id']])));
 		$part = NativeList::part($shown, self::PAGES);
 		$size = strlen(json_encode(['collective' => $collective], JSON_THROW_ON_ERROR)) + 400;
 		$fitted = [];
@@ -116,13 +120,37 @@ final class CollectivesRead {
 		// Under class rules a search is complete only with fewer pages shown than one answer holds and a check that ended
 		// before its limit, so a hidden match does not change it.
 		$hidden = $query !== '' && $this->native->classRules();
-		$complete = ($hidden ? count($part['entries']) < self::PAGES && $checked < ContentAuthority::CHECKS : $part['complete'] && $checked === count($pages))
+		$complete = !$recent && ($hidden ? count($part['entries']) < self::PAGES && $checked < ContentAuthority::CHECKS : $part['complete'] && $checked === $fitting)
 			&& count($fitted) === count($part['entries']);
-		$more = count($fitted) === self::PAGES
-			? 'The collective has more pages than the 100 shown, ' . ($query === '' ? 'which are the ones changed last' : 'which fit the search best') . '. Search the titles with query.'
-			: 'The collective has more pages than the ' . count($fitted) . ' shown, as more do not fit in one answer. Search the titles with query.';
-		return ['collective' => $collective, ...NativeList::answer('pages', ['entries' => $fitted, 'complete' => $complete], $hidden ? 0 : $checked - count($readable), $more,
-			$hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: $checked < count($pages))];
+		$more = match (true) {
+			$recent => 'No page title fits these words. These are the pages changed last; choose one by its title.',
+			count($fitted) === self::PAGES => 'The collective has more pages than the 100 shown, ' . ($query === '' ? 'which are the ones changed last' : 'which fit the search best')
+				. '. Search the titles with query.',
+			default => 'The collective has more pages than the ' . count($fitted) . ' shown, as more do not fit in one answer. Search the titles with query.',
+		};
+		return ['collective' => $collective, ...NativeList::answer('pages', ['entries' => $fitted, 'complete' => $complete], $hidden ? 0 : $withheld, $more,
+			$hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: $checked < $fitting)];
+	}
+
+	/**
+	 * The pages that fit the search, the best fit first, then the ones changed last, and the class check over them until
+	 * `$limit` are found that the agent may read. The search goes first, so the class check and the limit see only the
+	 * pages that fit it.
+	 *
+	 * @param list<array<string, mixed>> $pages
+	 * @return array{0: list<array<string, mixed>>, 1: int, 2: int, 3: int} the pages shown, the pages checked, those withheld among them, and all that fit
+	 */
+	private function fittingPages(array $policy, array $pages, string $query, int $limit): array {
+		$fit = [];
+		foreach ($pages as $p) {
+			$fit[$p['id']] = NativeList::score($p['title'], $query);
+		}
+		$pages = array_values(array_filter($pages, static fn (array $p): bool => $fit[$p['id']] > 0));
+		$pages = NativeList::part($pages, PHP_INT_MAX, static fn (array $p): array => [-$fit[$p['id']], $p['changed'] === null ? 0 : -(int)strtotime($p['changed']), -$p['id']])['entries'];
+		[$readable, $checked] = $this->native->readableNotes($policy, array_column($pages, 'id'), $limit);
+		$readableIds = array_flip($readable);
+		$shown = array_values(array_filter(array_slice($pages, 0, $checked), static fn (array $p): bool => isset($readableIds[$p['id']])));
+		return [$shown, $checked, $checked - count($readable), count($pages)];
 	}
 
 	/** What the source stands on: the collection, and the collectives the app lists for the person now. */

@@ -95,19 +95,20 @@ final class ContentPlan {
 			if (isset($args['noteId'])) {
 				[$snapshot, $class, $audience] = $this->note($policy, $notes, ContentAuthority::argumentId($args['noteId'], 'noteId'), $args['part'] ?? 1);
 			} else {
-				$fit = [];
-				foreach ($notes as $note) {
-					$fit[$note['id']] = NativeList::score($note['title'], $query);
+				[$shown, $checked, $withheld, $fitting] = $this->fittingNotes($policy, $notes, $category, $query, NativeList::LIMIT);
+				// A search that no note the agent may read fits gives the notes changed last instead (in the category, if one
+				// is chosen), so the model has titles to choose from. The choice looks only at the notes the agent may read:
+				// with or without a hidden match, the answer is the same.
+				$recent = false;
+				if ($query !== '' && $shown === []) {
+					$newest = $this->fittingNotes($policy, $notes, $category, '', NativeList::RECENT);
+					if ($newest[0] !== []) {
+						[$shown, $checked, $withheld, $fitting] = $newest;
+						// Without class rules the check does not stop at the limit.
+						$shown = array_slice($shown, 0, NativeList::RECENT);
+						$recent = true;
+					}
 				}
-				$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category) && $fit[$note['id']] > 0));
-				// A note whose file the agent may not read by its class is left out, and counted.
-				// The best fit to the search first, then the notes changed last; under class rules the check stops at 50 the
-				// agent may read.
-				$notes = NativeList::part($notes, PHP_INT_MAX, static fn (array $note): array => [-$fit[$note['id']], $note['changed'] === null ? 0 : -(int)strtotime($note['changed'])])['entries'];
-				[$readable, $checked] = $this->native->readableNotes($policy, array_column($notes, 'id'), NativeList::LIMIT);
-				$withheld = $checked - count($readable);
-				$readable = array_flip($readable);
-				$shown = array_values(array_filter(array_slice($notes, 0, $checked), static fn (array $note): bool => isset($readable[$note['id']])));
 				$part = NativeList::part($shown);
 				// Under class rules a search or a category gives no count: search by search, it would tell which titles
 				// the agent may not read. The same note stands with or without a hit. Such a list is complete only with
@@ -115,13 +116,14 @@ final class ContentPlan {
 				// not change it either.
 				$hidden = ($category !== null || $query !== '') && $this->native->classRules();
 				// Otherwise, notes left unchecked: the list goes on, and the number withheld is a lower bound.
-				$part['complete'] = $hidden
+				$part['complete'] = !$recent && ($hidden
 					? count($part['entries']) < NativeList::LIMIT && $checked < ContentAuthority::CHECKS
-					: $part['complete'] && $checked === count($notes);
-				$snapshot = NativeList::answer('notes', $part, $hidden ? 0 : $withheld,
-					'More notes match than the ' . count($part['entries']) . ' shown, ' . ($query === '' ? 'which are the ones changed last' : 'which fit the search best')
-					. '. Search the titles with query, or choose a category.',
-					$hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: !$part['complete']);
+					: $part['complete'] && $checked === $fitting);
+				$more = $recent
+					? 'No note title fits these words. These are the notes changed last' . ($category === null ? '' : ' in this category') . '; choose one by its title.'
+					: 'More notes match than the ' . count($part['entries']) . ' shown, ' . ($query === '' ? 'which are the ones changed last' : 'which fit the search best')
+						. '. Search the titles with query, or choose a category.';
+				$snapshot = NativeList::answer('notes', $part, $hidden ? 0 : $withheld, $more, $hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: !$part['complete']);
 			}
 		} else {
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';
@@ -156,6 +158,26 @@ final class ContentPlan {
 			throw new Problem('The content policy changed.', 409);
 		}
 		return [...$snapshot, 'resource' => $this->resource($provider, $id, $value, $snapshot, $args, $class, $audience)];
+	}
+
+	/**
+	 * The notes that fit the search and the category, the best fit first, then the ones changed last, and the class check
+	 * over them until `$limit` are found that the agent may read. A note the agent may not read is left out, and counted.
+	 *
+	 * @param list<array<string, mixed>> $notes
+	 * @return array{0: list<array<string, mixed>>, 1: int, 2: int, 3: int} the notes shown, the notes checked, those withheld among them, and all that fit
+	 */
+	private function fittingNotes(array $policy, array $notes, ?string $category, string $query, int $limit): array {
+		$fit = [];
+		foreach ($notes as $note) {
+			$fit[$note['id']] = NativeList::score($note['title'], $query);
+		}
+		$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category) && $fit[$note['id']] > 0));
+		$notes = NativeList::part($notes, PHP_INT_MAX, static fn (array $note): array => [-$fit[$note['id']], $note['changed'] === null ? 0 : -(int)strtotime($note['changed'])])['entries'];
+		[$readable, $checked] = $this->native->readableNotes($policy, array_column($notes, 'id'), $limit);
+		$readableIds = array_flip($readable);
+		$shown = array_values(array_filter(array_slice($notes, 0, $checked), static fn (array $note): bool => isset($readableIds[$note['id']])));
+		return [$shown, $checked, $checked - count($readable), count($notes)];
 	}
 
 	/**
