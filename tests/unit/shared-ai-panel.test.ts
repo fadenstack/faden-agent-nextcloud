@@ -448,6 +448,30 @@ describe('shared AI: the instructions name only the tools of each request', () =
 		}
 	})
 
+	it('names forms and no other app when only Forms is on', async () => {
+		const formsPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-forms-1', tools: [...fileTools, 'nc_forms_read'] }
+		const hostIdentity: Identity = { ...identity, providerSections: ['forms'], scopePolicy: formsPolicy }
+		const forms = (): NativeProvidersApi => ({
+			capabilities: vi.fn(async () => [{ ...calendarCapability, provider: 'forms', apiVersion: 'forms-v3', tools: ['nc_forms_read'] }]),
+			contentRead: vi.fn(), contentPropose: vi.fn(),
+		}) as unknown as NativeProvidersApi
+		const { host, sent } = fixture([OpenAiFake.text('You have no form on that.')], hostIdentity, { scopeResource: scopeResource(formsPolicy), nativeProviders: forms() })
+		try {
+			await host.connectShared()
+			await host.send('Which forms do I have?')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining(['nc_forms_read', 'nc_read_file']))
+			for (const write of ['nc_forms_create_form', 'nc_forms_submit_response']) expect(request!.tools).not.toContain(write)
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('In this chat you can read files and forms.')
+			expect(request!.system).not.toMatch(/calendar|tasks|contacts|mail|talk|notes|deck|bookmark/i)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
+
 	it('names Deck boards and no other app when only Deck is on', async () => {
 		const deckPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-deck-1', tools: [...fileTools, 'nc_deck_read'] }
 		const hostIdentity: Identity = { ...identity, providerSections: ['deck'], scopePolicy: deckPolicy }

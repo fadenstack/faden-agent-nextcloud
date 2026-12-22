@@ -85,6 +85,14 @@ class ReleasedProvidersTest extends TestCase {
 		self::assertSame('0', $this->values['provider_writes_enabled']);
 	}
 
+	public function testFormsAreReadWithoutTheDevelopmentOptionAndTheirChangesStayOff(): void {
+		$configuration = new Configuration($this->config(['development' => '0', 'provider_reads_enabled' => '1']));
+		self::assertTrue($configuration->providerReadsEnabled('forms'));
+		$configuration->saveProviders(['forms' => ['enabled' => true, 'writesEnabled' => true, 'collections' => ['personal'], 'sourceClass' => 'standard']], []);
+		self::assertSame(['enabled' => true, 'collections' => ['personal'], 'sourceClass' => 'standard', 'writesEnabled' => false], ProviderPolicyDocument::decode($this->values['provider_policy'])['forms']);
+		self::assertSame('0', $this->values['provider_writes_enabled']);
+	}
+
 	public function testThePageKnowsWhichAppsTheAgentOnlyReads(): void {
 		self::assertSame(ProviderPolicy::READ_ONLY, (new Configuration($this->config([])))->providers()['readOnly']);
 	}
@@ -130,6 +138,7 @@ class ReleasedProvidersTest extends TestCase {
 			'a path in a collection' => [['contacts' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['../x'], 'sourceClass' => 'standard']], []],
 			'a mail account by name' => [['mail' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
 			'a Bookmarks collection other than personal' => [['bookmarks' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
+			'a Forms collection other than personal' => [['forms' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['7'], 'sourceClass' => 'standard']], []],
 			'a Deck board by name' => [['deck' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['launch'], 'sourceClass' => 'standard']], []],
 			'a Notes collection other than personal' => [['notes' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
 			'an unknown data class' => [['talk' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['personal'], 'sourceClass' => 'unknown']], []],

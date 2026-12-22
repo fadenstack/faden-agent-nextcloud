@@ -220,6 +220,10 @@
       {
         "name": "nc_bookmarks_read",
         "risk": "read"
+      },
+      {
+        "name": "nc_forms_read",
+        "risk": "read"
       }
     ],
     "approvals": {

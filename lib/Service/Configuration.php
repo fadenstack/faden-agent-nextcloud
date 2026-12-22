@@ -98,7 +98,7 @@ class Configuration {
 	 * needs the administrator's switches (provider_policy, provider_reads_enabled, provider_writes_enabled), off by
 	 * default. An app leaves this list, and stays development-only, when its code, marks or checks are not ready.
 	 */
-	public const RELEASED_PROVIDERS = ['calendar', 'tasks', 'contacts', 'mail', 'talk', 'notes', 'deck', 'bookmarks'];
+	public const RELEASED_PROVIDERS = ['calendar', 'tasks', 'contacts', 'mail', 'talk', 'notes', 'deck', 'bookmarks', 'forms'];
 
 	/**
 	 * The person's time zone as set in their Nextcloud (personal settings, Language and locale), or '' when unset. The
@@ -276,7 +276,7 @@ class Configuration {
 				'calendar', 'tasks', 'contacts' => true,
 				'mail' => $id === 'personal' || preg_match('/^[1-9][0-9]{0,14}$/D', $id) === 1,
 				'talk' => $id === 'personal' || preg_match('/^[a-z0-9]{4,30}$/D', $id) === 1,
-				'notes', 'bookmarks' => $id === 'personal',
+				'notes', 'bookmarks', 'forms' => $id === 'personal',
 				'deck' => $id === 'personal' || preg_match('/^[1-9][0-9]{0,14}$/D', $id) === 1,
 				default => false,
 			};
