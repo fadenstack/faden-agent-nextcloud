@@ -175,7 +175,7 @@ final class TablesReadTest extends TestCase {
 		self::assertGreaterThan(5, $shown);
 		self::assertLessThan(100, $shown);
 		self::assertSame(range(1, $shown), array_column($answer['rows'], 'id'));
-		self::assertLessThanOrEqual(NativeList::BYTES + 10000, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
+		self::assertLessThanOrEqual(NativeList::BYTES, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
 		self::assertFalse($answer['complete']);
 		self::assertSame('The table has more rows than the ' . $shown . ' shown, as more do not fit in one answer. Ask again with offset ' . $shown . ' to go on.', $answer['note']);
 		$next = $this->read($this->provider('2.5.0', rows: $rows), ['tableId' => 1, 'offset' => $shown]);
@@ -190,7 +190,7 @@ final class TablesReadTest extends TestCase {
 		$cell = $answer['rows'][0]['cells'][0]['value'];
 		self::assertStringEndsWith('…', $cell);
 		self::assertLessThan(300000, mb_strlen($cell));
-		self::assertLessThanOrEqual(NativeList::BYTES + 10000, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
+		self::assertLessThanOrEqual(NativeList::BYTES, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
 		self::assertSame('The table has more rows than the 1 shown, as more do not fit in one answer. Ask again with offset 1 to go on. '
 			. 'Long cells in row 1 are cut, and end with "…".', $answer['note']);
 	}

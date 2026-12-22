@@ -57,6 +57,7 @@ function turn(mode: Mode, text: string) {
 	return {
 		native, host,
 		start: () => (mode === 'own' ? host.connectShared() : host.signIn('alice', 'test')),
+		requests,
 		/** The tool result the model got for the read. */
 		result: () => ((requests().at(-1)?.messages ?? []) as { role: string, tool_call_id?: string, content: unknown }[]).find((message) => message.role === 'tool' && message.tool_call_id === 'read')?.content,
 	}
@@ -131,6 +132,28 @@ describe.each(['server', 'own'] as const)('a form\'s text reaches the model fenc
 				expect(cut).toMatch(/^\[Cut at [\d,]+ of [\d,]+ characters\. To read on, call read_result with id "read"/u)
 				expect(fence.body).toContain(text.slice(0, 200))
 			}
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+})
+
+// The longest answer the server gives for one read (NativeList::BYTES) stays in the next request, with its question:
+// the history the SDK keeps (about 96,000 characters) holds it, so the next question can build on it.
+const answerBytes = Number(/public const BYTES = (\d+);/u.exec(readFileSync(resolve(process.cwd(), 'lib/Providers/NativeList.php'), 'utf8'))![1])
+
+describe.each(['server', 'own'] as const)('the longest answer of one read stays in the next request (%s)', (mode) => {
+	it('the next question still holds the first one and its answer', async () => {
+		const title = 'Lunch order for the workshop, '.repeat(Math.ceil(answerBytes / 30)).slice(0, answerBytes - JSON.stringify(list('')).length)
+		expect(JSON.stringify(list(title)).length).toBe(answerBytes)
+		const run = turn(mode, title)
+		try {
+			await run.start()
+			await run.host.send('What does the lunch form ask?', false)
+			await run.host.send('And which of its questions must be answered?', false)
+			expect(run.host.chat.error ?? '').toBe('')
+			const messages = (run.requests().at(-1)?.messages ?? []) as { role: string, tool_call_id?: string, content: unknown }[]
+			expect(JSON.stringify(messages.filter((message) => message.role === 'user'))).toContain('What does the lunch form ask?')
+			const answer = messages.find((message) => message.role === 'tool' && message.tool_call_id === 'read')
+			expect(String(answer?.content)).toContain('Lunch order for the workshop, Lunch order')
 		} finally { run.host.stop(); await run.host.dispose() }
 	})
 })

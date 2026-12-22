@@ -7,6 +7,7 @@ namespace OCA\FadenstackAgent\Tests\Unit;
 use OCA\FadenstackAgent\Providers\ContentAuthority;
 use OCA\FadenstackAgent\Providers\ContentPlan;
 use OCA\FadenstackAgent\Providers\NativeApiBridge;
+use OCA\FadenstackAgent\Providers\NativeList;
 use OCA\FadenstackAgent\Providers\ProviderPolicy;
 use OCA\FadenstackAgent\Service\Configuration;
 use OCA\FadenstackAgent\Service\Problem;
@@ -192,13 +193,15 @@ final class FormsReadTest extends TestCase {
 
 	/** A form with more questions than fit in one answer gives the first ones that fit, in order, and the note says so. */
 	public function testAFormTooLongForOneAnswerGivesItsFirstQuestions(): void {
+		// One answer is as large as one part of a note, so the chat keeps it with the next question.
+		self::assertSame(50000, NativeList::BYTES);
 		$questions = array_map(static fn (int $i): array => self::question($i, $i . ' ' . str_repeat('q', 2040)), range(1, 200));
 		$answer = $this->long($questions)->read('forms', ['formId' => 1]);
 		$shown = count($answer['form']['questions']);
 		self::assertGreaterThan(10, $shown);
 		self::assertLessThan(200, $shown);
 		self::assertSame(range(1, $shown), array_map(static fn (array $q): int => (int)$q['question'], $answer['form']['questions']));
-		self::assertLessThanOrEqual(110000, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
+		self::assertLessThanOrEqual(NativeList::BYTES, strlen(json_encode(array_diff_key($answer, ['resource' => true]), JSON_THROW_ON_ERROR)));
 		self::assertFalse($answer['complete']);
 		self::assertSame('This form has 200 questions. The first ' . $shown . ' are shown, as more do not fit in one answer.', $answer['note']);
 	}
@@ -211,7 +214,7 @@ final class FormsReadTest extends TestCase {
 		$options = $answer['form']['questions'][0]['options'];
 		self::assertGreaterThan(10, count($options));
 		self::assertLessThan(1000, count($options));
-		self::assertLessThanOrEqual(110000, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
+		self::assertLessThanOrEqual(NativeList::BYTES, strlen(json_encode(array_diff_key($answer, ['resource' => true]), JSON_THROW_ON_ERROR)));
 		self::assertFalse($answer['complete']);
 		self::assertSame('This form has 2 questions. The first 1 are shown, as more do not fit in one answer. Question 1 has 1000 options. The first '
 			. count($options) . ' are shown.', $answer['note']);
