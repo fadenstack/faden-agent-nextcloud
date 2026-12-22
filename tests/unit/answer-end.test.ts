@@ -146,6 +146,37 @@ describe('the end of a streamed answer, on the wire', () => {
 		expect(length.error).toMatchObject({ name: 'FadenstackStreamError' })
 	})
 
+	it('reads 16 MiB of empty and comment lines fast, and every byte goes on', async () => {
+		const blank = new Uint8Array(64 * 1024).fill(0x0a)
+		const comments = encoder.encode(': keep-alive\r\n'.repeat(64 * 1024 / 16))
+		const pieces = [text('Hi'), ...Array.from({ length: 280 }, (_, i) => (i % 2 ? comments : blank)), finish('stop'), DONE]
+		const size = pieces.reduce((sum, piece) => sum + (typeof piece === 'string' ? encoder.encode(piece).length : piece.length), 0)
+		const started = performance.now()
+		const reader = checkedAnswer(answer(stream(pieces)), signal).body!.getReader()
+		let read = 0
+		for (;;) {
+			const next = await reader.read()
+			if (next.done) {
+				break
+			}
+			read += next.value.length
+		}
+		expect(read).toBe(size)
+		expect(size).toBeGreaterThan(16 * 1024 * 1024)
+		// Before, each line was copied and decoded: 16 MiB took 9 to 20 s.
+		expect(performance.now() - started).toBeLessThan(3000)
+	})
+
+	it('takes no event from a comment line, also one split over chunks, and reads a field split after its name', async () => {
+		const comment = ': ' + finish('length').trim()
+		const cut = await readAll(checkedAnswer(answer(stream([text('Hi'), comment.slice(0, 1), comment.slice(1, 30), comment.slice(30) + '\n\n', finish('stop'), DONE])), signal))
+		expect(cut.error).toBeUndefined()
+		const split = finish('length')
+		const length = await readAll(checkedAnswer(answer(stream([text('Hi'), split.slice(0, 4), split.slice(4), DONE])), signal))
+		expect(length.error).toMatchObject({ name: 'FadenstackStreamError' })
+		expect(length.text).toBe(text('Hi') + split.slice(0, -1))
+	})
+
 	it('leaves an error event of the service or the relay as it is, and a cut connection as it came', async () => {
 		const failed = event({ error: { message: 'The AI service could not be reached.', code: 'unreachable' } })
 		const result = await readAll(checkedAnswer(answer(stream([text('Hi'), failed])), signal))

@@ -2,6 +2,7 @@ import { FadenstackStreamError } from '@fadenstack/client'
 
 const LF = 0x0a
 const CR = 0x0d
+const COLON = 0x3a
 
 /**
  * The finish reasons that end an answer well, by the kinds of server Settings::KINDS names: OpenAI and Azure OpenAI
@@ -34,6 +35,8 @@ class AnswerEnd {
 	readonly #decoder = new TextDecoder()
 	/** The parts of a line still without its end. */
 	#line: Uint8Array[] = []
+	/** The line without its end so far is a comment: its bytes are not kept. */
+	#comment = false
 	/** The last byte was a CR: a LF right after it ends the same line. */
 	#cr = false
 	#name = ''
@@ -60,24 +63,59 @@ class AnswerEnd {
 				continue
 			}
 			this.#cr = byte === CR
-			const line = this.#take(chunk.subarray(start, i))
+			const cut = this.#ended(chunk, start, i)
 			start = i + 1
-			if (this.#lineEnded(line)) {
+			if (cut) {
 				return i
 			}
 		}
 		if (start < chunk.length) {
-			this.#line.push(chunk.slice(start))
+			this.#keep(chunk.subarray(start))
 		}
 		return -1
 	}
 
+	/**
+	 * The line that ends at `end` of the chunk, from `start` and the parts kept before it. An empty line and a comment are
+	 * neither copied nor decoded, nor is a line that comes whole in one chunk copied: a stream of keep-alive lines costs
+	 * no more than reading its bytes. True as for #lineEnded.
+	 */
+	#ended(chunk: Uint8Array, start: number, end: number): boolean {
+		if (this.#comment) {
+			this.#comment = false
+			return false
+		}
+		if (this.#line.length > 0) {
+			return this.#lineEnded(this.#take(chunk.subarray(start, end)))
+		}
+		if (end === start) {
+			return this.#lineEnded('')
+		}
+		if (chunk[start] === COLON) {
+			return false
+		}
+		return this.#lineEnded(this.#decoder.decode(chunk.subarray(start, end)))
+	}
+
+	/** Keeps the start of a line that has no end yet, but not a comment's. */
+	#keep(part: Uint8Array): void {
+		if (this.#comment) {
+			return
+		}
+		if (this.#line.length === 0 && part[0] === COLON) {
+			this.#comment = true
+			return
+		}
+		this.#line.push(part.slice())
+	}
+
 	/** The stream ended: true when the answer is not whole. An event without its blank line counts, as the SDK reads it. */
 	close(): boolean {
-		const rest = this.#take(new Uint8Array())
 		let cut = false
-		if (rest !== '') {
-			cut = this.#lineEnded(rest)
+		if (this.#comment) {
+			this.#comment = false
+		} else if (this.#line.length > 0) {
+			cut = this.#lineEnded(this.#take(new Uint8Array()))
 		}
 		cut ||= this.#lineEnded('')
 		return !this.#error && (cut || (!this.#done && !this.#finished))
@@ -93,6 +131,9 @@ class AnswerEnd {
 	/** One line: true when it is the blank line that ends an event that ends the answer early. */
 	#lineEnded(line: string): boolean {
 		if (line === '') {
+			if (this.#data.length === 0 && this.#name === '') {
+				return false
+			}
 			const cut = this.#event()
 			this.#name = ''
 			this.#data = []
