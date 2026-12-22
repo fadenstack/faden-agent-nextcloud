@@ -144,10 +144,24 @@ check('notes: the 50 changed last, and the answer says there are more', () => {
 check('notes: the list has the named fields of each note, never its text', () => {
 	for (const note of noteList.notes) assert.deepEqual(Object.keys(note).sort(), ['category', 'changed', 'favourite', 'id', 'title'])
 })
-const searched = await read(alice, '/providers/content/read', { provider: 'notes', args: { query: 'Note 07' } })
+// A title fits with the whole phrase or half of the words; words of one or two letters count only without longer ones.
+const searched = await read(alice, '/providers/content/read', { provider: 'notes', args: { query: 'Long' } })
 check('notes: query searches the titles', () => {
-	assert.deepEqual(searched.notes.map((note) => note.title), ['Note 07'])
+	assert.deepEqual(searched.notes.map((note) => note.title), ['Long note'])
 	assert.equal(searched.complete, true)
+})
+const phrase = await read(alice, '/providers/content/read', { provider: 'notes', args: { query: 'Note 07' } })
+check('notes: the whole phrase comes first, then the other titles that fit', () => {
+	assert.equal(phrase.notes[0].title, 'Note 07')
+	assert.equal(phrase.notes.length, 50)
+	assert.equal(phrase.complete, false)
+	assert.match(phrase.note, /which fit the search best/)
+})
+const nothing = await read(alice, '/providers/content/read', { provider: 'notes', args: { query: 'xylophone' } })
+check('notes: a search that fits nothing gives the 20 notes changed last, with a note', () => {
+	assert.deepEqual(nothing.notes.map((note) => note.id), noteList.notes.slice(0, 20).map((note) => note.id))
+	assert.equal(nothing.complete, false)
+	assert.match(nothing.note, /^No note title fits these words\./)
 })
 const work = await read(alice, '/providers/content/read', { provider: 'notes', args: { category: 'Work' } })
 check('notes: category filters', () => {
