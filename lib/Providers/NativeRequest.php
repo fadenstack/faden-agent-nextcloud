@@ -235,7 +235,7 @@ final class NativeRequest {
 			// Use the same closed CSRF-protected HTTP routes as the native UI.
 			$base = '/apps/bookmarks';
 			[$method, $path, $keys] = match ($operation) {
-				'list' => ['GET', '/bookmark?limit=51&page=0', []], 'root' => ['GET', '/folder?root=-1&layers=0', []],
+				'root' => ['GET', '/folder?root=-1&layers=0', []],
 				'bookmark' => ['GET', "/bookmark/{$item}", []], 'create' => ['POST', '/bookmark', ['url', 'title', 'description', 'tags']],
 				default => throw new Problem('Unsupported native Bookmarks operation.', 400),
 			};
@@ -249,6 +249,18 @@ final class NativeRequest {
 			throw new Problem('Unexpected native content fields.', 400);
 		}
 		return self::jsonRequest($actor, $method, $base . $path, $payload, list: in_array($operation, self::LISTS['content'], true));
+	}
+
+	/**
+	 * The person's bookmarks as the app lists them, newest first: `$limit` of them from `$limit` x `$page` on, as the app
+	 * pages. `$search` goes to the app's own search as one term. The same closed routes as the app's own pages.
+	 */
+	public static function bookmarks(string $actor, int $limit, int $page, string $search): self {
+		if ($limit < 1 || $limit > NativeList::LIMIT || $page < 0 || $page > 10000) {
+			throw new Problem('Invalid native Bookmarks page.', 400);
+		}
+		$path = "/apps/bookmarks/bookmark?limit={$limit}&page={$page}&sortby=added" . ($search === '' ? '' : '&search[]=' . rawurlencode($search));
+		return self::jsonRequest($actor, 'GET', $path, [], list: true);
 	}
 
 	public static function mailAttachment(string $actor, int $messageId, string $part): self {

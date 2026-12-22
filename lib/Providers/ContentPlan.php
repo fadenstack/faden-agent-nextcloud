@@ -14,6 +14,7 @@ final class ContentPlan {
 	public const LIMITATION = 'Native last-write-wins: native editors are not locked by our final check. Individual approval applies to this exact payload and audience. Native notifications may occur. Stop prevents subsequent dispatch, not an in-flight native request. Partial private Forms and known native identifiers are retained; an uncertain request is never repeated automatically. Audit only; no Undo or Redo. Collaborative bodies are never replaced.';
 	/** A note in a list: the named fields only (NativeFields), never its text. */
 	private const NOTE = ['id' => 'id', 'title' => 'string', 'category' => 'string', 'changed' => 'utc@modified', 'favourite' => 'bool@favorite'];
+	private const BOOKMARK = ['id' => 'id', 'title' => 'string', 'address' => 'string@url', 'tags' => 'strings', 'added' => 'utc'];
 	/** A note's text comes in parts of this many characters. */
 	public const NOTE_PART_CHARS = 50000;
 
@@ -60,7 +61,7 @@ final class ContentPlan {
 			throw new Problem('Unsupported native content provider.', 400);
 		}
 		$allowed = match ($provider) {
-			'collectives' => ['collectiveId'], 'forms' => ['formId'], 'notes' => ['query', 'category', 'noteId', 'part'], 'bookmarks' => ['query']
+			'collectives' => ['collectiveId'], 'forms' => ['formId'], 'notes' => ['query', 'category', 'noteId', 'part'], 'bookmarks' => ['query', 'page']
 		};
 		if (array_diff(array_keys($args), $allowed)) {
 			throw new Problem('Unexpected native content read fields.', 400);
@@ -108,10 +109,20 @@ final class ContentPlan {
 			}
 		} else {
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';
-			$items = NativeList::entries($this->native->request($policy, $provider, 'list')['data'] ?? null);
-			$items = array_values(array_filter($items, static fn ($b) => $query === '' || mb_stripos(($b['title'] ?? '') . ' ' . ($b['url'] ?? ''), $query) !== false));
-			// The app sends at most 51; the 51st only tells that there are more.
-			$snapshot = NativeList::answer('bookmarks', NativeList::part($items), 0, 'There are more bookmarks than the 50 shown. Search with query to find others.');
+			$page = $args['page'] ?? 1;
+			if (!is_int($page) || $page < 1 || $page > 200) {
+				throw new Problem('Use a page from 1 to 200.', 400);
+			}
+			// The app's own list, newest first, 50 at a time; a search is the app's own. Only the named fields.
+			$items = NativeFields::list($this->native->bookmarks($policy, NativeList::LIMIT, $page - 1, $query), self::BOOKMARK);
+			foreach ($items as &$bookmark) {
+				$bookmark['address'] = self::withoutCredentials($bookmark['address']);
+			}
+			unset($bookmark);
+			// Exactly 50: the app is asked for the next one, to tell whether the list goes on.
+			$more = count($items) === NativeList::LIMIT && $this->native->bookmarks($policy, 1, $page * NativeList::LIMIT, $query) !== [];
+			$snapshot = NativeList::answer('bookmarks', ['entries' => $items, 'complete' => !$more], 0,
+				'There are more bookmarks than the 50 shown. Ask for page ' . ($page + 1) . ', or search with query.');
 		}
 		if ($this->native->policy($provider, $audit)['policyVersion'] !== $policy['policyVersion']) {
 			throw new Problem('The content policy changed.', 409);
@@ -287,7 +298,7 @@ final class ContentPlan {
 			$payload = ['url' => $url, 'title' => isset($args['title']) ? trim(self::text($args['title'], 255)) : $url, 'description' => '', 'tags' => $tags];
 			$current = $this->read($provider, []);
 			foreach ($current['bookmarks'] as $bookmark) {
-				if (($bookmark['url'] ?? null) === $url) {
+				if (($bookmark['address'] ?? null) === $url) {
 					throw new Problem('That bookmark already exists. The create tool will not merge or overwrite it.', 409);
 				}
 			}
@@ -332,6 +343,11 @@ final class ContentPlan {
 		return ['provider' => $provider, 'toolName' => $tool, 'args' => $args, 'operation' => $operation, 'collectionId' => $id, 'itemId' => $item, 'payload' => $payload, 'before' => $before, 'destinationBinding' => $destinationBinding,
 			'target' => $target, 'resource' => $resource, 'authority' => $value['authorityRevision'], 'display' => $display, 'steps' => $steps, 'history' => 'audit-only', 'limitation' => self::LIMITATION];
 	}
+	/** A bookmark's address without a user name or password (everything up to the last @ before the host). */
+	private static function withoutCredentials(string $address): string {
+		return preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#]*@~i', '$1', $address) ?? throw NativeFields::unexpected();
+	}
+
 	/** Restricted canonical URL surface avoids native WHATWG normalization merging an existing bookmark. */
 	public static function bookmarkUrl(mixed $input): string {
 		$url = trim(self::text($input, 2048));

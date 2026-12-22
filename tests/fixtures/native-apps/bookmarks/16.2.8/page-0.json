@@ -1,0 +1,70 @@
+{
+	"version": "16.2.8",
+	"path": "/index.php/apps/bookmarks/bookmark?limit=51&page=0&sortby=added",
+	"status": 200,
+	"body": {
+		"data": [
+			{
+				"id": 52,
+				"url": "https://example.org/page-51",
+				"target": "https://example.org/page-51",
+				"title": "Page 51",
+				"description": "",
+				"lastmodified": 1797899637,
+				"added": 1797899637,
+				"clickcount": 0,
+				"lastPreview": 0,
+				"available": true,
+				"archivedFile": null,
+				"userId": "bob",
+				"tags": [],
+				"folders": [
+					-1
+				],
+				"textContent": null,
+				"htmlContent": null
+			},
+			{
+				"id": 53,
+				"url": "https://example.org/page-52",
+				"target": "https://example.org/page-52",
+				"title": "Page 52",
+				"description": "",
+				"lastmodified": 1797899637,
+				"added": 1797899637,
+				"clickcount": 0,
+				"lastPreview": 0,
+				"available": true,
+				"archivedFile": null,
+				"userId": "bob",
+				"tags": [],
+				"folders": [
+					-1
+				],
+				"textContent": null,
+				"htmlContent": null
+			},
+			{
+				"id": 54,
+				"url": "https://example.org/page-53",
+				"target": "https://example.org/page-53",
+				"title": "Page 53",
+				"description": "",
+				"lastmodified": 1797899637,
+				"added": 1797899637,
+				"clickcount": 0,
+				"lastPreview": 0,
+				"available": true,
+				"archivedFile": null,
+				"userId": "bob",
+				"tags": [],
+				"folders": [
+					-1
+				],
+				"textContent": null,
+				"htmlContent": null
+			}
+		],
+		"status": "success"
+	}
+}

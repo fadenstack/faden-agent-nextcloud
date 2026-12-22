@@ -24,7 +24,6 @@ final class ContentRequestTest extends TestCase {
 		self::assertSame('/apps/bookmarks/bookmark', $request->path);
 		self::assertSame('POST', $request->method);
 		self::assertArrayNotHasKey('Authorization', $request->headers);
-		self::assertSame('/apps/bookmarks/bookmark?limit=51&page=0', NativeRequest::content('alice', 'bookmarks', 'list')->path);
 	}
 	public function testNativePageDeletionUsesTrashRouteAndNeverPermanentDeletion(): void {
 		$request = NativeRequest::content('alice', 'collectives', 'delete_page', 1, 2);

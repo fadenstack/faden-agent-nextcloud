@@ -93,7 +93,15 @@ final class ContentAuthority {
 		return $policy;
 	}
 	public function request(array $policy, string $provider, string $operation, int $collection = 0, int $item = 0, array $payload = []): mixed {
-		$response = $this->bridge->send(NativeRequest::content($policy['actor'], $provider, $operation, $collection, $item, $payload));
+		return $this->answer($provider, $this->bridge->send(NativeRequest::content($policy['actor'], $provider, $operation, $collection, $item, $payload)));
+	}
+
+	/** The person's bookmarks as the app lists them now (NativeRequest::bookmarks). */
+	public function bookmarks(array $policy, int $limit, int $page, string $search): array {
+		return NativeList::entries($this->answer('bookmarks', $this->bridge->send(NativeRequest::bookmarks($policy['actor'], $limit, $page, $search)))['data'] ?? null);
+	}
+
+	private function answer(string $provider, array $response): mixed {
 		try {
 			$data = json_decode($response['body'], true, 64, JSON_THROW_ON_ERROR);
 		} catch (\Throwable) {

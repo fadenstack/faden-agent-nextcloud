@@ -1,0 +1,9 @@
+{
+	"version": "17.0.0",
+	"path": "/index.php/apps/bookmarks/folder?root=-1&layers=0",
+	"status": 200,
+	"body": {
+		"status": "success",
+		"data": []
+	}
+}

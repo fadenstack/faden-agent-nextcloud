@@ -93,18 +93,6 @@ final class ContentPlanTest extends TestCase {
 		self::assertSame($complete ? null : 'The collective has more pages than the 100 shown. Ask for a page by its ID, or name the page you are looking for.', $answer['note']);
 	}
 
-	/** The 51st bookmark is not cut silently: the answer holds 50 and says that there are more. */
-	public function testTheNewestBookmarksAreAnsweredInPart(): void {
-		$items = array_map(static fn (int $i): array => ['id' => $i, 'url' => 'https://example.invalid/' . $i, 'title' => 'Bookmark ' . $i, 'added' => 1797800000 + $i], range(1, 51));
-		$answer = $this->plan(static fn (string $path): array => match ($path) {
-			'/apps/bookmarks/folder?root=-1&layers=0' => ['status' => 'success', 'data' => []],
-			'/apps/bookmarks/bookmark?limit=51&page=0' => ['status' => 'success', 'data' => $items],
-		})->read('bookmarks', []);
-		self::assertCount(50, $answer['bookmarks']);
-		self::assertFalse($answer['complete']);
-		self::assertNotNull($answer['note']);
-	}
-
 	public function testCanonicalRootUrlIsBoundBeforeApproval(): void {
 		self::assertSame('https://example.invalid/', ContentPlan::bookmarkUrl('https://example.invalid'));
 		self::assertSame('https://example.invalid/a?q=1#part', ContentPlan::bookmarkUrl('https://example.invalid/a?q=1#part'));
