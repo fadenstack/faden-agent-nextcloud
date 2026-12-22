@@ -1173,7 +1173,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	async list(signal: AbortSignal, callId?: string): Promise<unknown> {
 		const result = await this.files.list(this.context().id, signal)
 		for (const file of [result.folder, ...result.files]) {
-			await this.rememberSource(`nextcloud:files:${file.id}`, signal, callId)
+			await this.rememberSource(`nextcloud:files:${file.id}`, signal, callId, file.etag)
 		}
 		return result
 	}
@@ -1181,7 +1181,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	async search(filters: Parameters<NextcloudSearchService['search']>[0], signal: AbortSignal, callId?: string) {
 		const result = await this.discovery.search(this.#scope ? { ...filters, scope: this.#scope.searchScope(filters.scope ?? 'all') } : filters, signal)
 		for (const file of result.results) {
-			await this.rememberSource(file.resource_id, signal, callId)
+			await this.rememberSource(file.resource_id, signal, callId, file.etag)
 		}
 		return result
 	}
@@ -1203,17 +1203,21 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	async contentSearch(args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string) {
 		const result = await this.discovery.content(args.query, args.limit ?? 20, args.page ?? 1, signal)
 		for (const file of result.results) {
-			await this.rememberSource(file.resource_id, signal, callId)
+			// An excerpt of the search index may be older than the file's version, so it gets a version no file has.
+			await this.rememberSource(file.resource_id, signal, callId, result.search_mode === 'indexed-content' ? '' : file.etag)
 		}
 		return result
 	}
 
-	/** `callId`: the read that put the file into the chat, passed on by name. */
-	async rememberSource(reference: string, signal: AbortSignal, callId?: string): Promise<void> {
+	/**
+	 * `callId`: the read that put the file into the chat, passed on by name. `revision`: the version that came with the
+	 * result. The chat counts the result with it, and the file with its version now.
+	 */
+	async rememberSource(reference: string, signal: AbortSignal, callId?: string, revision?: string): Promise<void> {
 		if (!this.#scope) {
 			return
 		}
-		this.#sources.record(await this.#scope.bindSource(reference, signal), 'read', callId)
+		this.#sources.record(await this.#scope.bindSource(reference, signal), 'read', callId, revision)
 		this.discovery.rememberReference(reference)
 	}
 

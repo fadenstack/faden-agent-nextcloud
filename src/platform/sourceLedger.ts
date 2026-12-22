@@ -56,8 +56,11 @@ export class SourceLedger {
 	/** Share metadata requires current inspection permission even when file READ remains. */
 	purpose(reference: string): 'read' | 'shares' { return this.#shareSources.has(reference) ? 'shares' : 'read' }
 
-	/** `callId`: the read that put the file into the chat, passed on by name, so two reads keep their own files. */
-	record(resource: NativeResource, purpose: 'read' | 'metadata' | 'shares' = 'read', callId?: string): void {
+	/**
+	 * `callId`: the read that put the file into the chat, passed on by name, so two reads keep their own files. `read`:
+	 * the version the read's result came with, where the file was checked after it.
+	 */
+	record(resource: NativeResource, purpose: 'read' | 'metadata' | 'shares' = 'read', callId?: string, read = resource.revision): void {
 		let classes = this.#classes.get(resource.resourceId)
 		if (!classes) {
 			if (this.#classes.size >= 200) {
@@ -75,7 +78,7 @@ export class SourceLedger {
 		if (callId !== undefined) {
 			for (const call of this.#calls) {
 				if (call.id === callId && call.open) {
-					call.reads.push({ resourceId: resource.resourceId, revision: resource.revision })
+					call.reads.push({ resourceId: resource.resourceId, revision: read })
 				}
 			}
 		}

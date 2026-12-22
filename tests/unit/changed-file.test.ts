@@ -25,7 +25,7 @@ vi.mock('../../src/components/HeaderButton.vue', () => ({ default: { template: '
 // does not go to the model again. The model is told that the source changed and can read it again.
 const policy: ScopePolicy = {
 	version: 'files-1', gatewayOrigin: 'https://faden.test', sources: [{ kind: 'user-files' }], destinations: [{ kind: 'user-files' }],
-	tools: ['nc_read_file', 'nc_update_text_file'], sourceClasses: ['standard'], downstreamPolicy: 'unverified', destinationAudiences: ['private'],
+	tools: ['nc_read_file', 'nc_update_text_file', 'nc_search_content', 'nc_search_files', 'nc_list_folder'], sourceClasses: ['standard'], downstreamPolicy: 'unverified', destinationAudiences: ['private'],
 	movements: [{ source: 'standard', destination: 'private' }], developmentLoopback: true,
 }
 const identity: Identity = { userId: 'alice', binding: 'b', enabled: true, serverUrl: 'https://faden.test', agent: 'nc', development: false, scopePolicy: policy }
@@ -62,6 +62,17 @@ function setup() {
 		file: { id, name: name(id), path: '/' + name(id), etag: of(id).revision, mime: 'text/markdown', size: of(id).text.length, folder: false, permissions: 31, url: 'https://cloud.test/f/' + id } })
 	const idOf = (contextId: string) => Number(contextId.split('-')[1])
 	let proposed = 2
+	// A change of the file right after a search or a listing has its answer, before the answer is recorded.
+	type Answer = 'list' | 'resolve' | 'content'
+	let afterAnswer: Answer | undefined
+	const answered = <T>(answer: Answer, result: T): T => {
+		if (afterAnswer === answer) {
+			afterAnswer = undefined
+			Object.assign(file, { revision: 'etag-2', text: 'BUDGET-NEW' })
+		}
+		return result
+	}
+	const folder = { id: 1, name: 'Plans', path: '/Plans', etag: 'folder-1', mime: 'httpd/unix-directory', size: 0, folder: true, permissions: 31, url: 'https://cloud.test/f/1' }
 	const files = {
 		identity: async () => identity, assertIdentity: check.run,
 		select: vi.fn(async (id: number) => context(id)),
@@ -69,7 +80,15 @@ function setup() {
 			const id = idOf(contextId)
 			return { file: context(id).file, text: of(id).text, partial: false, totalCharacters: of(id).text.length, processedCharacters: of(id).text.length }
 		}),
-		pdf: vi.fn(), list: vi.fn(),
+		pdf: vi.fn(),
+		list: vi.fn(async () => answered('list', { folder, files: [context(2).file], partial: false })),
+		searchTransport: {
+			plan: vi.fn(async () => ({ filters: { query: 'plan', scope: 'all', limit: 20, sort_by: 'relevance', sort_direction: 'desc' }, queries: ['native query'], backend: 'webdav-search' })),
+			dav: vi.fn(async () => '<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:propstat><d:prop><oc:fileid>2</oc:fileid></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>'),
+			resolve: vi.fn(async (ids: string[]) => answered('resolve', ids.map((id) => context(Number(id.split(':')[2])).file))),
+			capabilities: vi.fn(async () => ({ filename_search: true, document_search: false, indexed_content_search: true, bounded_content_search: false, provider: 'test', explanation: '' })),
+			content: vi.fn(async () => answered('content', { available: true, provider: 'test', explanation: '', partial: false, next_page: null, results: [{ file: context(2).file, excerpt: 'EXCERPT ' + file.text }] })),
+		},
 		propose: vi.fn(async (contextId: string, args: Record<string, unknown>) => {
 			proposed = idOf(contextId)
 			return { id: 'update-1', contextId, ...args, target: '/' + name(proposed), before: of(proposed).text }
@@ -84,7 +103,8 @@ function setup() {
 	} as unknown as FileApi
 	let script: Step[] = [], n = 0, between: (() => void) | undefined
 	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768,
-		contract: [{ name: 'nc_read_file', risk: 'read' }, { name: 'nc_update_text_file', risk: 'write' }] as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
+		contract: [{ name: 'nc_read_file', risk: 'read' }, { name: 'nc_update_text_file', risk: 'write' }, { name: 'nc_search_content', risk: 'read' },
+			{ name: 'nc_search_files', risk: 'read' }, { name: 'nc_list_folder', risk: 'read' }] as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
 	model: () => {
 		n++
 		const step = script.shift()
@@ -107,6 +127,8 @@ function setup() {
 		sent: () => JSON.stringify(gateway.modelCalls.at(-1)?.messages),
 		calls: () => gateway.modelCalls.length,
 		onModel: (callback: () => void) => { between = callback },
+		/** The file changes right after the next search or listing of this kind has its answer. */
+		changeAfterAnswer: (answer: Answer) => { afterAnswer = answer },
 	}
 }
 const run = async (body: (s: ReturnType<typeof setup>) => Promise<void>) => { const s = setup(); try { await s.host.signIn('alice', 'test'); await body(s) } finally { s.host.stop(); await s.host.dispose() } }
@@ -383,5 +405,53 @@ describe('a chat opened again', () => {
 		await s.host.chat.openSession(first)
 		await expect(s.say('And now, please?')).rejects.toThrow(REFUSAL_TEXT.access)
 		expect(s.calls()).toBe(before + 1)
+	}))
+})
+
+describe('a search or a listing counts with the version it came with', () => {
+	const call = (name: string, args: Record<string, unknown> = {}) => [{ toolCalls: [{ id: 'found-1', name, arguments: args }] }]
+
+	it('content search: the file changes right after the answer', () => run(async (s) => {
+		s.changeAfterAnswer('content')
+		await s.say('Search', call('nc_search_content', { query: 'budget' }))
+		expect(s.sent()).toContain('EXCERPT BUDGET-OLD')
+		await s.say('Next question')
+		expect(s.sent()).not.toContain('BUDGET-OLD')
+		expect(s.sent()).toContain(CHANGED_RESULT)
+	}))
+
+	it('content search in the text of the files: unchanged, the excerpt stays', () => run(async (s) => {
+		const content = s.files.searchTransport.content
+		content.mockImplementationOnce(async () => ({ ...await content.getMockImplementation()!(), provider: 'nextcloud-bounded-text' }))
+		await s.say('Search', call('nc_search_content', { query: 'budget' }))
+		await s.say('Next question')
+		expect(s.sent()).toContain('EXCERPT BUDGET-OLD')
+	}))
+
+	// The search index may hold an older text of the file than its current version, so its excerpt counts as changed.
+	it('content search in the index: the excerpt is left out from the next question on, though the file is unchanged', () => run(async (s) => {
+		await s.say('Search', call('nc_search_content', { query: 'budget' }))
+		expect(s.sent()).toContain('EXCERPT BUDGET-OLD')
+		await s.say('Next question')
+		expect(s.sent()).not.toContain('EXCERPT BUDGET-OLD')
+		expect(s.sent()).toContain(CHANGED_RESULT)
+	}))
+
+	it('file name search: the file changes right after the answer', () => run(async (s) => {
+		s.changeAfterAnswer('resolve')
+		await s.say('Find the plan', call('nc_search_files', { query: 'plan' }))
+		expect(s.sent()).toContain('etag-1')
+		await s.say('Next question')
+		expect(s.sent()).not.toContain('etag-1')
+		expect(s.sent()).toContain(CHANGED_RESULT)
+	}))
+
+	it('folder list: the file changes right after the answer', () => run(async (s) => {
+		s.host.offerSelection(await s.host.selection.select(2))
+		s.changeAfterAnswer('list')
+		await s.say('What else is in the folder?', call('nc_list_folder'), true)
+		expect(s.sent()).toMatch(/files.{0,8}:\[\{.{0,8}id.{0,8}:2/)
+		await s.say('Next question')
+		expect(s.sent()).not.toContain('etag-1')
 	}))
 })

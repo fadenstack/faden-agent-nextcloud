@@ -23,7 +23,7 @@ export interface ExtendedFilesHost {
 	proposeMutation?(name: string, args: Readonly<Record<string, unknown>>, callId: string, signal: AbortSignal): Promise<ExtendedProposal>
 	commitMutation?(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
 	authorizeSource?(reference: string, signal: AbortSignal, purpose?: 'read' | 'metadata' | 'shares', callId?: string): Promise<void>
-	rememberSource?(reference: string, signal: AbortSignal, callId?: string): Promise<void>
+	rememberSource?(reference: string, signal: AbortSignal, callId?: string, revision?: string): Promise<void>
 }
 
 export function validateFolderName(name: unknown): string {
@@ -132,7 +132,7 @@ export function filesReadTools(host: ExtendedFilesHost) {
 				if (listing?.entries && host.rememberSource) {
 					for (const entry of listing.entries) {
 						if (entry.resourceId) {
-							await host.rememberSource(entry.resourceId, c.signal, c.callId)
+							await host.rememberSource(entry.resourceId, c.signal, c.callId, entry.etag)
 						}
 					}
 				}
