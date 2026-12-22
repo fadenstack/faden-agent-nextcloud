@@ -845,7 +845,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					}
 					// SDK 0.3.4 also asks for identities whose data stays (`removing: false`): only read, so not taken.
 					if (!identity.isOwnAi && (identity as { removing?: boolean }).removing !== false) {
-						for (const user of nextcloudUsersSignedInAs(identity)) {
+						for (const user of nextcloudUsersSignedInAs(identity, identity.inUse ? this.#serverIds() : undefined)) {
 							this.#removingPreferences.add(user)
 						}
 					}
@@ -1076,7 +1076,16 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		if (this.agent.profile.draft || this.agent.profile.version === null) {
 			throw new Error('Use a published agent version for the Nextcloud integration.')
 		}
-		recordSignedInAs(this.config.userId, this.agent.profile.principal)
+		recordSignedInAs(this.config.userId, this.agent.profile.principal, this.#serverIds())
+	}
+
+	/**
+	 * The server's own ids of the identity in use, where the SDK gives them apart from the ids it uses in this browser
+	 * (`serverPrincipal`, from SDK 0.3.4 on); else none: then the ids in use are the server's.
+	 */
+	#serverIds(): SignedInIds | undefined {
+		const server = (this.agent as { serverPrincipal?: unknown }).serverPrincipal
+		return isSignedInIds(server) ? { tenantId: server.tenantId, userId: server.userId } : undefined
 	}
 
 	/** Who the turn's scope is bound to: the Fadenstack sign-in's device, or with shared AI the Nextcloud session's binding. */
@@ -4583,38 +4592,78 @@ function preferencePrefix(userId: string): string {
 /** Under this name among a Nextcloud user's preferences: the server identity (tenant and user) they last signed in as here. */
 const SIGNED_IN_AS = 'principal'
 
+/** An identity's tenant and user ids. */
+interface SignedInIds { tenantId: string, userId: string }
+
+function isSignedInIds(value: unknown): value is SignedInIds {
+	return typeof value === 'object' && value !== null
+		&& typeof (value as SignedInIds).tenantId === 'string' && typeof (value as SignedInIds).userId === 'string'
+}
+
+function sameIds(a: SignedInIds, b: SignedInIds): boolean {
+	return a.tenantId === b.tenantId && a.userId === b.userId
+}
+
 /**
- * Records which server identity this Nextcloud user signed in as in this browser, so that "Remove my data" for that identity
- * finds their panel preferences when another identity is in use. The ids are the server's, as the SDK's database names in
- * this browser already carry them; the record goes with the user's preferences.
+ * Records which identity this Nextcloud user signed in as in this browser, so that "Remove my data" for that identity finds
+ * their panel preferences when another identity is in use. The ids are those the SDK names the identity by in this browser,
+ * as its database names carry them; where the SDK gives the server's own ids apart (`server`), the record has them too. A
+ * record without `server` was written with the server's own ids. The record goes with the user's preferences.
  */
-function recordSignedInAs(userId: string, principal: { tenantId: string, userId: string } | undefined): void {
+function recordSignedInAs(userId: string, principal: SignedInIds | undefined, server: SignedInIds | undefined): void {
 	if (!principal) {
 		return
 	}
+	const record = { tenantId: principal.tenantId, userId: principal.userId, ...(server ? { server } : {}) }
 	try {
-		localStorage.setItem(preferencePrefix(userId) + SIGNED_IN_AS, JSON.stringify({ tenantId: principal.tenantId, userId: principal.userId }))
+		localStorage.setItem(preferencePrefix(userId) + SIGNED_IN_AS, JSON.stringify(record))
 	} catch { /* storage refused (private mode): nothing kept, nothing to find */ }
 }
 
-/** The Nextcloud users whose record says they signed in here as this server identity. Preferences from before the record stay. */
-function nextcloudUsersSignedInAs(identity: { tenantId: string, userId: string }): string[] {
+/** Each record of a Nextcloud user who signed in here: the user, and the record's ids. A record that is not ours is skipped. */
+function signedInRecords(): Array<{ user: string, ids: SignedInIds, server?: SignedInIds | undefined }> {
 	const start = PREFERENCES
 	const end = '.' + SIGNED_IN_AS
-	const users: string[] = []
+	const records: Array<{ user: string, ids: SignedInIds, server?: SignedInIds | undefined }> = []
 	for (let i = 0; i < localStorage.length; i++) {
 		const name = localStorage.key(i)
 		if (name === null || !name.startsWith(start) || !name.endsWith(end) || name.length <= start.length + end.length) {
 			continue
 		}
 		try {
-			const recorded = JSON.parse(localStorage.getItem(name) ?? '') as { tenantId?: unknown, userId?: unknown }
-			if (recorded.tenantId === identity.tenantId && recorded.userId === identity.userId) {
-				users.push(name.slice(start.length, -end.length))
+			const recorded = JSON.parse(localStorage.getItem(name) ?? '') as { server?: unknown }
+			if (isSignedInIds(recorded)) {
+				const user = name.slice(start.length, -end.length)
+				const ids = { tenantId: recorded.tenantId, userId: recorded.userId }
+				const server = recorded.server
+				// A record with `server` that is not ids keeps the key, so that it never counts as one with the server's ids only.
+				records.push(server === undefined ? { user, ids } : { user, ids, server: isSignedInIds(server) ? server : undefined })
 			}
 		} catch { /* not a record of ours: skipped */ }
 	}
-	return users
+	return records
+}
+
+/**
+ * The Nextcloud users whose record says they signed in here as this identity. A record with the ids this browser names the
+ * identity by matches them exactly. A record written with the server's own ids only (no `server`) matches the server's own
+ * ids of the identity: `server`, as the SDK gives them for the identity in use; else those that the records with this
+ * identity's ids hold, when they all agree. A record whose ids in this browser differ is another identity, whatever server
+ * ids it holds. Preferences from before the record stay.
+ */
+export function nextcloudUsersSignedInAs(identity: SignedInIds, server?: SignedInIds): string[] {
+	const records = signedInRecords()
+	const serverIds = server ?? agreedServerIds(records.filter((record) => sameIds(record.ids, identity)))
+	return records
+		.filter((record) => sameIds(record.ids, identity)
+			|| (!Object.hasOwn(record, 'server') && serverIds !== undefined && sameIds(record.ids, serverIds)))
+		.map((record) => record.user)
+}
+
+/** The server's own ids that all these records hold; none when one has none, or two differ. */
+function agreedServerIds(records: Array<{ server?: SignedInIds | undefined }>): SignedInIds | undefined {
+	const [first, ...rest] = records
+	return first?.server && rest.every((record) => record.server && sameIds(record.server, first.server!)) ? first.server : undefined
 }
 
 /**

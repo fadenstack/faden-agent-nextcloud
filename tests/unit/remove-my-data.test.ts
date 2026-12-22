@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeGateway } from '../helpers/gateway071.ts'
-import { NextcloudAgent, panelPreferenceKeys, removePanelPreferences, userPreferences } from '../../src/agent/createAgent.ts'
+import { NextcloudAgent, nextcloudUsersSignedInAs, panelPreferenceKeys, removePanelPreferences, userPreferences } from '../../src/agent/createAgent.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
@@ -69,6 +69,67 @@ describe('"Remove my data" takes exactly the person\'s panel preferences', () =>
 			await host.agent.deleteMyData()
 			expect(left()).toEqual([...keysOf('anna.berg.c'), 'fadenstack_agent.anna.berg.c.principal', ...keysOf('anna.bergx')].sort())
 		} finally { await host.dispose() }
+	})
+
+	it('with ids this browser gives the person: also finds those recorded before by the server\'s own ids, and no stranger', async () => {
+		const host = fixture('anna')
+		try {
+			await host.signIn('alice', 'test')
+			const server = { ...host.agent.profile.principal! }
+			// From SDK 0.3.4 on, a person without earlier data in this browser gets ids of this browser; the server's own
+			// ids stay readable. A record without them was written before, with the server's own ids.
+			const here = { tenantId: server.tenantId, userId: `s.k1.${server.userId}` }
+			const profile = host.agent.profile
+			vi.spyOn(host.agent, 'profile', 'get').mockReturnValue({ ...profile, principal: here })
+			Object.defineProperty(host.agent, 'serverPrincipal', { value: server, configurable: true })
+			store('bert', 'carl', 'dora', 'emma', 'fred')
+			localStorage.setItem('fadenstack_agent.bert.principal', JSON.stringify(server))
+			localStorage.setItem('fadenstack_agent.carl.principal', JSON.stringify({ tenantId: server.tenantId, userId: 'someone-else' }))
+			localStorage.setItem('fadenstack_agent.dora.principal', JSON.stringify({ ...here, userId: `s.k2.${server.userId}`, server }))
+			localStorage.setItem('fadenstack_agent.emma.principal', JSON.stringify({ ...here, server }))
+			localStorage.setItem('fadenstack_agent.fred.principal', JSON.stringify({ ...here, server: { tenantId: server.tenantId, userId: 'someone-else' } }))
+			await host.agent.deleteMyData()
+			// bert: recorded before, by the server's own ids of the person in use. emma and fred: by the ids of this browser.
+			// carl: another person. dora: another browser key, so not the person in use, even with the same server ids.
+			expect(left()).toEqual([
+				...keysOf('carl'), 'fadenstack_agent.carl.principal', ...keysOf('dora'), 'fadenstack_agent.dora.principal',
+			].sort())
+		} finally { await host.dispose() }
+	})
+
+	it('for a ticked identity: finds a record from before by the server\'s own ids only when its records here agree on them', () => {
+		const server = { tenantId: 'acme', userId: 'u-7' }
+		const ticked = { tenantId: 'acme', userId: 's.k1.u-7' }
+		const record = (user: string, value: object) => localStorage.setItem(`fadenstack_agent.${user}.principal`, JSON.stringify(value))
+		record('bert', server)
+		record('emma', { ...ticked, server })
+		expect(nextcloudUsersSignedInAs(ticked).sort()).toEqual(['bert', 'emma'])
+		record('fred', { ...ticked, server: { tenantId: 'acme', userId: 'u-8' } })
+		expect(nextcloudUsersSignedInAs(ticked).sort()).toEqual(['emma', 'fred'])
+		record('fred', ticked)
+		expect(nextcloudUsersSignedInAs(ticked).sort()).toEqual(['emma', 'fred'])
+		expect(nextcloudUsersSignedInAs(ticked, server).sort()).toEqual(['bert', 'emma', 'fred'])
+	})
+
+	it('records the ids the person signed in with here, and the server\'s own ids when the SDK gives them', async () => {
+		const host = fixture('anna')
+		try {
+			await host.signIn('alice', 'test')
+			const principal = host.agent.profile.principal!
+			expect(JSON.parse(localStorage.getItem('fadenstack_agent.anna.principal')!)).toEqual({ tenantId: principal.tenantId, userId: principal.userId })
+		} finally { await host.dispose() }
+		const server = { tenantId: 'acme', userId: 'u-7' }
+		const later = fixture('anna')
+		try {
+			const initialize = later.chat.initialize.bind(later.chat)
+			vi.spyOn(later.chat, 'initialize').mockImplementation(async () => {
+				await initialize()
+				Object.defineProperty(later.agent, 'serverPrincipal', { value: server, configurable: true })
+			})
+			await later.signIn('alice', 'test')
+			const principal = later.agent.profile.principal!
+			expect(JSON.parse(localStorage.getItem('fadenstack_agent.anna.principal')!)).toEqual({ tenantId: principal.tenantId, userId: principal.userId, server })
+		} finally { await later.dispose() }
 	})
 
 	it('counts each key it removes once, and no key of another person', () => {
