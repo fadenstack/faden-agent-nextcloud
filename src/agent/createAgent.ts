@@ -142,12 +142,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly marks: SharedAiMarks | undefined
 	/**
 	 * Copies that left the chat without their AI mark since the panel opened, and why the last one did: the panel says so
-	 * (Compliance, 17 Dec). `browser`: this browser could not sign it (own AI); `off`: marking is switched off on the
-	 * organisation's server.
+	 * (Compliance, 17 Dec). `browser`: this browser could not sign it (own AI); `server`: the organisation's server adds
+	 * no AI marks, as its marking is switched off or was never set up.
 	 */
 	readonly copyNotes = shallowReactive({ unmarked: 0, cause: 'browser' as CopyNoteCause })
 	/** The copies being marked now, with what the server answered to their signing (#markCopy, the fetch below). */
-	readonly #signings = new Set<{ off: boolean, other: boolean }>()
+	readonly #signings = new Set<{ noMarks: boolean, other: boolean }>()
 	/** The Nextcloud users whose panel preferences the running "Remove my data" takes (useHostData). */
 	#removingPreferences = new Set<string>()
 	readonly agent: FadenstackAgent
@@ -300,7 +300,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				throw error
 			}
 			if (signing) {
-				this.#signed(await markingOff(response))
+				this.#signed(await addsNoMarks(response))
 			}
 			// A chat answer that stops before its end shows as broken off, in both modes (answerEnd.ts).
 			return chat ? checkedAnswer(response, signal, init?.body) : response
@@ -1074,18 +1074,18 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	 * AI mark: a copy with its HTML or a saved chat that does not get its signed record is refused, and the chat says
 	 * "Not copied" or "Not saved" (the SDK's `refused`). That is so while Nextcloud does not answer, as every request checks
 	 * the Nextcloud session first, and while the server does not sign. The same when the marking fails on its own, which
-	 * the SDK's chat would copy or save as it is. One exception: the administrator has switched marking off on the
-	 * server, and the server says so to this copy's signing, as a 503 with the code `provenance_off` (markingOff). Then the
-	 * copy or the saved chat goes without its mark, and the panel's note names the cause. Each copy asks anew; any other
+	 * the SDK's chat would copy or save as it is. One exception: the organisation's server adds no AI marks, as its marking
+	 * is switched off or was never set up, and it says so to this copy's signing, as a 503 with the code `provenance_off`
+	 * (addsNoMarks). Then the copy or the saved chat goes without its mark, and the panel's note names the cause. Each copy asks anew; any other
 	 * answer to its signing, or none, keeps the refusal. Code, an exempt copy and a copy of text alone carry no mark and
 	 * go as they are; an answer whose record is signed goes with its mark, with or without a watermark; a refusal by the
-	 * organisation's policy stays the SDK's, also the last one the panel read while marking is off. With the person's
+	 * organisation's policy stays the SDK's, also the last one the panel read while the server adds no marks. With the person's
 	 * own AI this browser signs: a copy that leaves without its mark gets the panel's note (#copyUnmarked).
 	 * EU AI Act Art. 50(2); ASVS 5.0 V2.3.3.
 	 */
 	async #markCopy(markCopy: (copy: AnswerCopy, signal?: AbortSignal) => Promise<MarkedCopy>, copy: AnswerCopy, signal?: AbortSignal): Promise<MarkedCopy> {
 		const carriesMark = copy.code !== true && (copy.file === true || (copy.html ?? '') !== '')
-		const signing = { off: false, other: false }
+		const signing = { noMarks: false, other: false }
 		this.#signings.add(signing)
 		let marked: MarkedCopy
 		try {
@@ -1104,8 +1104,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.#signings.delete(signing)
 		}
 		if (!this.marks && carriesMark && !marked.marked && marked.refused !== true && marked.exemptBecause === undefined) {
-			if (signing.off && !signing.other) {
-				this.#copyUnmarked('off', copy.file === true)
+			if (signing.noMarks && !signing.other) {
+				this.#copyUnmarked('server', copy.file === true)
 				return marked
 			}
 			return refusedCopy(copy)
@@ -1113,11 +1113,11 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		return marked
 	}
 
-	/** The server answered a copy's signing: `off` when it said that marking is switched off there (markingOff). */
-	#signed(off: boolean): void {
+	/** The server answered a copy's signing: `noMarks` when it said that it adds no AI marks (addsNoMarks). */
+	#signed(noMarks: boolean): void {
 		for (const signing of this.#signings) {
-			if (off) {
-				signing.off = true
+			if (noMarks) {
+				signing.noMarks = true
 			} else {
 				signing.other = true
 			}
@@ -1125,15 +1125,15 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	}
 
 	/**
-	 * A copy left the chat without its AI mark: this browser could not sign it (shared AI), or marking is switched off on
-	 * the organisation's server. The panel shows a note that names the cause, and the browser's console gets one line
+	 * A copy left the chat without its AI mark: this browser could not sign it (shared AI), or the organisation's server
+	 * adds no AI marks. The panel shows a note that names the cause, and the browser's console gets one line
 	 * without content: no text, record or key (ASVS 5.0 V16.2.5).
 	 */
 	#copyUnmarked(cause: CopyNoteCause = 'browser', file = false): void {
 		this.copyNotes.cause = cause
 		this.copyNotes.unmarked++
 		const what = file ? 'a saved chat' : 'a copied answer'
-		const why = cause === 'off' ? 'marking is switched off on the server' : 'this browser could not sign it'
+		const why = cause === 'server' ? 'the organisation\'s server adds no AI marks' : 'this browser could not sign it'
 		// eslint-disable-next-line no-console -- Compliance's condition: a failed signing is logged, without content.
 		console.warn(`Fadenstack Agent: ${what} left without its AI mark, because ${why}.`)
 	}
@@ -4461,21 +4461,21 @@ function resultRecords(result: unknown): number {
 }
 
 /** Why the last copy left without its AI mark (NextcloudAgent.copyNotes). */
-export type CopyNoteCause = 'browser' | 'off'
+export type CopyNoteCause = 'browser' | 'server'
 
 /** The server's signing of a copy's record: POST .../v1/agents/<agent>/provenance/records. */
 const SIGN_RECORD = /\/v1\/agents\/[^/]+\/provenance\/records$/
 
-/** The most of the server's answer to a signing that markingOff reads. */
+/** The most of the server's answer to a signing that addsNoMarks reads. */
 const SIGNING_ANSWER_LIMIT = 16 * 1024
 
 /**
- * Whether the server's answer to a copy's signing says that marking is switched off there: a 503 in JSON whose error has
- * exactly the code `provenance_off`, as the server answers with its marking module off. A redirect never counts (the
+ * Whether the server's answer to a copy's signing says that it adds no AI marks: a 503 in JSON whose error has exactly the
+ * code `provenance_off`, as the server answers while its marking is switched off or was never set up. A redirect never counts (the
  * request refuses one, and `redirected` stays false), nor another status, another code, an empty body, a page of a proxy
  * in HTML, or an answer larger than a few KiB. The answer is read from a copy of it: the SDK reads its own.
  */
-async function markingOff(response: Response): Promise<boolean> {
+async function addsNoMarks(response: Response): Promise<boolean> {
 	if (response.status !== 503 || response.redirected || !response.body || !/^\s*application\/json\s*(;|$)/i.test(response.headers.get('content-type') ?? '')) {
 		return false
 	}

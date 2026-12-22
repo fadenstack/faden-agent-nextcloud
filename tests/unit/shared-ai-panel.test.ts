@@ -319,7 +319,7 @@ describe('shared AI: the chat shows where the text goes', () => {
 			await nextTick()
 			const note = root.querySelector<HTMLElement>('.fadenstack-copy-note')!
 			expect(note.getAttribute('role')).toBe('alert')
-			expect(note.textContent).toContain('no AI mark')
+			expect(note.textContent).toContain('No AI mark: it could not be signed.')
 			note.querySelector<HTMLButtonElement>('button')!.click()
 			await nextTick()
 			expect(root.querySelector('.fadenstack-copy-note')).toBeNull()

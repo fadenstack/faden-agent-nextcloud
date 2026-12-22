@@ -350,8 +350,8 @@ function openSourceCode() {
 					{{ refusal }}
 				</p>
 				<div v-if="copyNoteOpen" class="fdn-banner fadenstack-copy-note" role="alert">
-					<span v-if="host.copyNotes.cause === 'off'">{{ t('fadenstack_agent', 'This copy has no AI mark, because marking is switched off on your organisation\'s server. Say that the text was made with AI where you use it.') }}</span>
-					<span v-else>{{ t('fadenstack_agent', 'This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.') }}</span>
+					<span v-if="host.copyNotes.cause === 'server'">{{ t('fadenstack_agent', 'No AI mark: your organisation\'s server adds no AI marks. Where you use the text, say that it is AI-generated.') }}</span>
+					<span v-else>{{ t('fadenstack_agent', 'No AI mark: it could not be signed. Where you use the text, say that it is AI-generated.') }}</span>
 					<button type="button" class="fdn-link" @click="copyNoteSeen = host.copyNotes.unmarked">
 						{{ t('fadenstack_agent', 'Close') }}
 					</button>

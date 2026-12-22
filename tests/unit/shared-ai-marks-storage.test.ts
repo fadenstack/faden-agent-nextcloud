@@ -387,7 +387,7 @@ describe('shared AI: marks on copies when the browser\'s storage fails (release 
 			const note = root.querySelector<HTMLElement>('.fadenstack-copy-note')
 			expect(note).not.toBeNull()
 			expect(note!.getAttribute('role')).toBe('alert')
-			expect(note!.textContent).toContain('no AI mark')
+			expect(note!.textContent).toContain('No AI mark: it could not be signed.')
 		} finally { app.unmount(); root.remove(); host.stop(); await host.dispose() }
 	})
 })
