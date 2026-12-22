@@ -4,6 +4,26 @@ const LF = 0x0a
 const CR = 0x0d
 
 /**
+ * The finish reasons that end an answer well, by the kinds of server Settings::KINDS names: OpenAI and Azure OpenAI
+ * (stop, tool_calls, function_call, content_filter), Ollama, LM Studio, llama.cpp, vLLM, SGLang, LiteLLM, OpenRouter and
+ * Mistral (stop, tool_calls), and servers that pass a model's own end on (end_turn, eos). content_filter is the SDK's
+ * refusal, which it shows as such. Every other reason ends an answer early: length and Mistral's model_length (a length
+ * limit), error (OpenRouter, Mistral), abort (vLLM, SGLang), and any reason this list does not know.
+ */
+const GOOD_ENDS: ReadonlySet<string> = new Set(['stop', 'tool_calls', 'function_call', 'end_turn', 'eos', 'content_filter'])
+
+/** How one choice of an answer ends: its finish reason, and whether it calls a tool. */
+function choiceEnd(choice: unknown, part: 'delta' | 'message'): { reason?: string, call: boolean } {
+	if (choice === null || typeof choice !== 'object') {
+		return { call: false }
+	}
+	const { finish_reason: reason, [part]: content } = choice as Record<string, unknown>
+	const body = content !== null && typeof content === 'object' ? content as { tool_calls?: unknown, function_call?: unknown } : {}
+	const call = (Array.isArray(body.tool_calls) && body.tool_calls.length > 0) || (body.function_call !== null && typeof body.function_call === 'object')
+	return { ...(typeof reason === 'string' && reason !== '' ? { reason } : {}), call }
+}
+
+/**
  * Follows the events of a `text/event-stream` answer across chunk borders, by the WHATWG rules the SDK reads them by
  * (`event:` and `data:` lines, comments, any line ending), and notes how the answer ends.
  */
@@ -18,8 +38,10 @@ class AnswerEnd {
 	#done = false
 	#finished = false
 	#error = false
+	/** A tool call came: [DONE] without a finish reason does not end it. */
+	#call = false
 
-	/** Reads a chunk: -1, or where to cut it, before the line end that would hand the SDK a `length` event. */
+	/** Reads a chunk: -1, or where to cut it, before the line end that would hand the SDK an event that ends the answer early. */
 	read(chunk: Uint8Array): number {
 		let start = 0
 		for (let i = 0; i < chunk.length; i++) {
@@ -59,19 +81,13 @@ class AnswerEnd {
 	}
 
 	#take(last: Uint8Array): string {
-		const parts = [...this.#line, last]
+		const bytes = joined([...this.#line, last])
 		this.#line = []
-		const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
-		let at = 0
-		for (const part of parts) {
-			bytes.set(part, at)
-			at += part.length
-		}
 		// A line end is never part of a UTF-8 character, so each line decodes on its own.
 		return this.#decoder.decode(bytes)
 	}
 
-	/** One line: true when it is the blank line that ends a `length` event. */
+	/** One line: true when it is the blank line that ends an event that ends the answer early. */
 	#lineEnded(line: string): boolean {
 		if (line === '') {
 			const cut = this.#event()
@@ -96,7 +112,10 @@ class AnswerEnd {
 		return false
 	}
 
-	/** One event: notes `[DONE]`, a finish reason and an error; true for a finish reason `length`. */
+	/**
+	 * One event: notes `[DONE]`, a finish reason, a tool call and an error. True for an event that ends the answer early: a
+	 * finish reason that is not a good one, and `[DONE]` without a finish reason after a tool call.
+	 */
 	#event(): boolean {
 		if (this.#data.length === 0 || (this.#name !== '' && this.#name !== 'message')) {
 			return false
@@ -104,9 +123,9 @@ class AnswerEnd {
 		const data = this.#data.join('\n')
 		if (data === '[DONE]') {
 			this.#done = true
-			return false
+			return this.#call && !this.#finished
 		}
-		if (!data.includes('finish_reason') && !data.includes('error')) {
+		if (!data.includes('finish_reason') && !data.includes('error') && !data.includes('tool_calls') && !data.includes('function_call')) {
 			return false
 		}
 		let root: unknown
@@ -126,14 +145,26 @@ class AnswerEnd {
 		}
 		let cut = false
 		for (const choice of choices) {
-			const reason = choice !== null && typeof choice === 'object' ? (choice as { finish_reason?: unknown }).finish_reason : undefined
-			if (typeof reason === 'string' && reason !== '') {
+			const { reason, call } = choiceEnd(choice, 'delta')
+			this.#call ||= call
+			if (reason !== undefined) {
 				this.#finished = true
-				cut ||= reason === 'length'
+				cut ||= !GOOD_ENDS.has(reason)
 			}
 		}
 		return cut
 	}
+}
+
+/** The parts as one. */
+function joined(parts: Uint8Array[]): Uint8Array {
+	const bytes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0))
+	let at = 0
+	for (const part of parts) {
+		bytes.set(part, at)
+		at += part.length
+	}
+	return bytes
 }
 
 /** The SDK's own error for an answer that broke off; the panel says "The answer broke off. Try again." in its language. */
@@ -145,11 +176,12 @@ function brokeOff(): FadenstackStreamError {
 
 /**
  * A streamed chat answer that stops before its end shows as broken off, not as a whole answer. Without a finish reason
- * and without `[DONE]`, or with the finish reason `length` (the service's length limit), the stream ends with an error
- * for the SDK: the person sees "The answer broke off. Try again." and keeps the text that came. Every byte goes on
- * unchanged and at once, with one exception: the event that says `length` is held back, since the SDK would end the
- * turn on it and run a tool call cut by the limit. Stop stays Stop, and an error event of the service or the relay
- * stays as it is (ASVS 5.0 V16.5.3: a failed answer is not taken as a good one).
+ * and without `[DONE]`, with a finish reason that is not a good one (GOOD_ENDS: `length` and the like), or with `[DONE]`
+ * without a finish reason after a tool call, the stream ends with an error for the SDK: the person sees "The answer broke
+ * off. Try again." and keeps the text that came. Every byte goes on unchanged and at once, with one exception: the event
+ * that ends the answer early is held back, since the SDK would end the turn on it and run a tool call cut short. Stop
+ * stays Stop, and an error event of the service or the relay stays as it is (ASVS 5.0 V16.5.3: a failed answer is not
+ * taken as a good one).
  */
 export function checkedAnswer(response: Response, signal: AbortSignal): Response {
 	const type = response.headers.get('content-type') ?? ''

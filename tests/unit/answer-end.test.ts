@@ -14,8 +14,10 @@ vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location
 vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
 
 /**
- * How a streamed answer ends. Without a finish reason and without [DONE], or with the finish reason "length", the answer
- * is shown as broken off and keeps the text that came; Stop stays Stop; an error event stays as it is.
+ * How a streamed answer ends. Only a good finish reason ends it well: stop, tool_calls, function_call, end_turn, eos and
+ * content_filter. Without a finish reason and without [DONE], with any other finish reason ("length" and the like), or with
+ * [DONE] without a finish reason after a tool call, the answer is shown as broken off and keeps the text that came; Stop
+ * stays Stop; an error event stays as it is.
  */
 const encoder = new TextEncoder()
 const BROKE_OFF = 'The answer broke off. Try again.'
@@ -23,6 +25,10 @@ const event = (body: unknown) => `data: ${JSON.stringify(body)}\n\n`
 const text = (content: string) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: { content }, finish_reason: null }] })
 const finish = (reason: string) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: {}, finish_reason: reason }] })
 const DONE = 'data: [DONE]\n\n'
+const toolCall = (args: string) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: args } }] }, finish_reason: null }] })
+const GOOD = ['stop', 'tool_calls', 'function_call', 'end_turn', 'eos', 'content_filter']
+// "length" by every kind of server; "model_length" by Mistral; "error" by OpenRouter and Mistral; "abort" by vLLM and SGLang.
+const BAD = ['length', 'model_length', 'error', 'abort', 'cancelled', 'STOP']
 
 /** A stream of the pieces as they are, each its own chunk; an Error ends it as a cut connection does. */
 function stream(pieces: (string | Uint8Array | Error)[], options: { open?: boolean } = {}): ReadableStream<Uint8Array> {
@@ -87,6 +93,26 @@ describe('the end of a streamed answer, on the wire', () => {
 		const result = await readAll(checkedAnswer(answer(stream(pieces)), signal))
 		expect(result.error).toBeUndefined()
 		expect(result.text).toBe(pieces.join(''))
+	})
+
+	it.each(GOOD)('takes an answer that ends with the finish reason "%s" as whole', async (reason) => {
+		const pieces = [text('Hi'), finish(reason), DONE]
+		const result = await readAll(checkedAnswer(answer(stream(pieces)), signal))
+		expect(result).toEqual({ text: pieces.join('') })
+	})
+
+	it.each(BAD)('holds back the event with the finish reason "%s" and ends with the broken-off error', async (reason) => {
+		const result = await readAll(checkedAnswer(answer(stream([text('Cut'), finish(reason) + DONE])), signal))
+		expect(result.text).toBe(text('Cut') + finish(reason).slice(0, -1))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it('holds back [DONE] without a finish reason after a tool call, and only its blank line', async () => {
+		const result = await readAll(checkedAnswer(answer(stream([toolCall('{"noteId":'), DONE])), signal))
+		expect(result.text).toBe(toolCall('{"noteId":') + DONE.slice(0, -1))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+		const ended = [toolCall('{"noteId":7}'), finish('tool_calls'), DONE]
+		expect(await readAll(checkedAnswer(answer(stream(ended)), signal))).toEqual({ text: ended.join('') })
 	})
 
 	it('ends an answer without a finish reason and without [DONE] with the SDK\'s broken-off error, after all its bytes', async () => {
@@ -237,6 +263,39 @@ describe.each(['server', 'own'] as Mode[])('a streamed answer that ends early, %
 			const failed = await run.ask()
 			expect(failed.errorMessage).toBe(BROKE_OFF)
 			expect(run.native.contentRead).not.toHaveBeenCalled()
+		} finally { await run.host.dispose() }
+	})
+
+	it.each(['model_length', 'error', 'abort'])('shows an answer with the finish reason "%s" as broken off and keeps its text', async (reason) => {
+		const run = turn(mode, () => stream([text('Half an '), text('answer'), finish(reason), DONE]))
+		try {
+			await run.start()
+			const failed = await run.ask()
+			expect(failed.state).toBe('failed')
+			expect(failed.errorMessage).toBe(BROKE_OFF)
+			expect(failed.answerText).toBe('Half an answer')
+		} finally { await run.host.dispose() }
+	})
+
+	it.each(['end_turn', 'eos'])('shows an answer with the finish reason "%s" as whole', async (reason) => {
+		const run = turn(mode, () => stream([text('Whole '), text('answer.'), finish(reason), DONE]))
+		try {
+			await run.start()
+			const done = await run.ask()
+			expect(done.state).toBe('completed')
+			expect(done.answerText).toBe('Whole answer.')
+		} finally { await run.host.dispose() }
+	})
+
+	it('runs no tool call of an answer that ends with [DONE] without a finish reason', async () => {
+		const run = turn(mode, () => stream([toolCall(''), toolCall('{"noteId":'), DONE]))
+		try {
+			await run.start()
+			const failed = await run.ask()
+			expect(failed.state).toBe('failed')
+			expect(failed.errorMessage).toBe(BROKE_OFF)
+			expect(run.native.contentRead).not.toHaveBeenCalled()
+			expect(run.chats()).toBe(1)
 		} finally { await run.host.dispose() }
 	})
 
