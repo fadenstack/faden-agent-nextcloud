@@ -101,12 +101,17 @@ final class ContentPlan {
 				$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category)
 					&& ($query === '' || mb_stripos($note['title'], $query) !== false)));
 				// A note whose file the agent may not read by its class is left out, and counted.
-				$readable = array_flip($this->native->readableNotes($policy, array_column($notes, 'id')));
-				$withheld = count($notes) - count($readable);
-				$notes = array_values(array_filter($notes, static fn (array $note): bool => isset($readable[$note['id']])));
-				// The 50 notes changed last; more are answered in part.
-				$part = NativeList::part($notes, NativeList::LIMIT, static fn (array $note): int => -(int)strtotime($note['changed']));
-				$snapshot = NativeList::answer('notes', $part, $withheld, 'More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category.');
+				// The notes changed last first; under class rules the check stops at 50 the agent may read.
+				$notes = NativeList::part($notes, PHP_INT_MAX, static fn (array $note): int => -(int)strtotime($note['changed']))['entries'];
+				[$readable, $checked] = $this->native->readableNotes($policy, array_column($notes, 'id'), NativeList::LIMIT);
+				$withheld = $checked - count($readable);
+				$readable = array_flip($readable);
+				$shown = array_values(array_filter(array_slice($notes, 0, $checked), static fn (array $note): bool => isset($readable[$note['id']])));
+				$part = NativeList::part($shown);
+				// Notes left unchecked: the list goes on, and the number withheld is a lower bound.
+				$part['complete'] = $part['complete'] && $checked === count($notes);
+				$snapshot = NativeList::answer('notes', $part, $withheld, 'More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category.',
+					atLeast: !$part['complete']);
 			}
 		} else {
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';

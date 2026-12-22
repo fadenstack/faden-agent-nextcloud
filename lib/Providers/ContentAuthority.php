@@ -85,28 +85,37 @@ final class ContentAuthority {
 	 * only then. A note in a protected folder is left out, so its title does not reach the AI. Under class rules, a note
 	 * whose file is not found cannot be checked and is left out as well. Without class rules, and with a default class
 	 * the agent may read, no file is looked up. ASVS 5.0 V8.2.2.
+	 * The IDs are checked in their order, and the check stops once `$limit` readable notes are found, so a long list is
+	 * not looked up whole.
 	 *
 	 * @param list<int> $ids
-	 * @return list<int>
+	 * @return array{0: list<int>, 1: int} the readable IDs in their order, and how many IDs were checked
 	 */
-	public function readableNotes(array $policy, array $ids): array {
+	public function readableNotes(array $policy, array $ids, int $limit = PHP_INT_MAX): array {
 		if ($ids === [] || $this->files->everyClassAllowed()) {
-			return $ids;
+			return [$ids, count($ids)];
 		}
 		$home = $this->root->getUserFolder($policy['actor']);
-		return array_values(array_filter($ids, function (int $id) use ($home): bool {
+		$readable = [];
+		$checked = 0;
+		foreach ($ids as $id) {
+			if (count($readable) >= $limit) {
+				break;
+			}
+			$checked++;
 			try {
 				foreach ($home->getById($id) as $node) {
 					if ($node instanceof File) {
 						$this->files->readClass($node);
-						return true;
+						$readable[] = $id;
+						break;
 					}
 				}
 			} catch (\Throwable) {
 				// A class that is not allowed (403), or a file that cannot be checked: the note is left out.
 			}
-			return false;
-		}));
+		}
+		return [$readable, $checked];
 	}
 	public function policy(string $provider, bool $audit = false): array {
 		$policy = $this->policies->content($provider, $audit);

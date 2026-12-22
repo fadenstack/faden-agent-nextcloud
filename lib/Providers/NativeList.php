@@ -55,19 +55,20 @@ final class NativeList {
 
 	/**
 	 * The answer for the AI. `$more` says how to narrow the list; it is given only when the part is not complete.
-	 * `$also`: one more note, such as on texts that were cut.
+	 * `$also`: one more note, such as on texts that were cut. `$atLeast`: the entries withheld were counted only up to
+	 * where the part stops, so the note says "at least".
 	 *
 	 * @param array{entries: list<array<string, mixed>>, complete: bool} $part
 	 * @return array{complete: bool, withheld: int, note: ?string}
 	 */
-	public static function answer(string $name, array $part, int $withheld, string $more, ?string $also = null): array {
+	public static function answer(string $name, array $part, int $withheld, string $more, ?string $also = null, bool $atLeast = false): array {
 		$notes = [];
 		if (!$part['complete']) {
 			$notes[] = $more;
 		}
 		if ($withheld > 0) {
-			$notes[] = $withheld === 1 ? '1 entry is not shown, because the configured policy does not let the assistant read it.'
-				: $withheld . ' entries are not shown, because the configured policy does not let the assistant read them.';
+			$notes[] = ($atLeast ? 'At least ' : '') . ($withheld === 1 ? '1 entry is not shown, because the configured policy does not let the assistant read it.'
+				: $withheld . ' entries are not shown, because the configured policy does not let the assistant read them.');
 		}
 		if ($also !== null) {
 			$notes[] = $also;

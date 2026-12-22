@@ -51,6 +51,8 @@ final class NotesReadTest extends TestCase {
 	private array $classRules = [];
 	/** How often a file was looked up by its ID. */
 	private int $lookups = 0;
+	/** @var list<int> the IDs looked up, in order */
+	private array $lookedUp = [];
 
 	public static function versions(): array {
 		return ['5.0.2' => ['5.0.2'], '6.1.0' => ['6.1.0'], '6.1.2' => ['6.1.2']];
@@ -159,6 +161,7 @@ final class NotesReadTest extends TestCase {
 		$home->method('get')->willReturn($notesFolder);
 		$home->method('getById')->willReturnCallback(function (int $id) {
 			$this->lookups++;
+			$this->lookedUp[] = $id;
 			return isset($this->files[$id]) ? [$this->files[$id]] : [];
 		});
 		$root = $this->createMock(IRootFolder::class);
@@ -360,6 +363,26 @@ final class NotesReadTest extends TestCase {
 		$answer = $this->plan('6.1.2', $list)->read('notes', []);
 		self::assertSame([2], array_column($answer['notes'], 'id'));
 		self::assertSame(2, $answer['withheld']);
+	}
+
+	/**
+	 * Under class rules, the notes are checked newest first, and the check stops at 50 the agent may read: of 3,000 notes,
+	 * 50 and the 2 left out on the way are looked up. The list goes on, so the note says "at least".
+	 */
+	public function testUnderClassRulesTheCheckStopsAtFiftyReadableNotes(): void {
+		$this->protectedFolder();
+		$list = self::list('6.1.2', 3000);
+		foreach (range(3941, 4000) as $id) {
+			$this->files[$id] = $this->file($id, 'Text ' . $id, folder: in_array($id, [4000, 3990], true) ? 'Secret' : '');
+		}
+		$answer = $this->plan('6.1.2', $list)->read('notes', []);
+		$shown = array_values(array_diff(range(3999, 3949), [3990]));
+		self::assertSame($shown, array_column($answer['notes'], 'id'));
+		self::assertSame(2, $answer['withheld']);
+		self::assertFalse($answer['complete']);
+		self::assertSame('More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category. '
+			. 'At least 2 entries are not shown, because the configured policy does not let the assistant read them.', $answer['note']);
+		self::assertSame(range(4000, 3949), array_values(array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000)));
 	}
 
 	/** Without class rules, and with a default class the agent may read, every note's file has it: none is looked up. */
