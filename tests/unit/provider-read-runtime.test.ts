@@ -8,6 +8,7 @@ import type { ProviderCapability } from '../../src/providers/registry.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { PublishedTool, ScopePolicy } from '../../src/platform/scope.ts'
 import { TurnBudget } from '../../src/platform/limits.ts'
+import { REFUSAL_TEXT } from '../../src/agent/refusal.ts'
 import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
 // These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
@@ -327,8 +328,10 @@ describe('Native Calendar through the composed published SDK (mock gateway/nativ
 		await host.signIn('alice', 'test')
 		await host.send('Read my allowed calendar.', false)
 		expect(round).toBe(2)
-		expect(host.chat.turns[0].state).toBe('failed')
-		expect(host.chat.turns[0].errorMessage).toBe(host.chat.strings.failureGeneric) // the fetch guard refused before the model request: the SDK's sentence, not "unreachable" (SDK 0.3.1, the transport's fix)
+		// The fetch guard refused before the model request. The answer stops, and the panel says why and that a new chat
+		// helps, instead of the SDK's "Something went wrong" for an error of the app's own request.
+		expect(host.chat.turns[0].state).toBe('stopped')
+		expect(host.refusal).toBe(REFUSAL_TEXT.access)
 		await host.dispose()
 	})
 

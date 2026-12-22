@@ -18,6 +18,7 @@ import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
 import { fenceRead, modelResult } from './untrusted.ts'
 import { CHANGED_RESULT, fenceMarker, holdsWithheld, withoutChanged } from './changedSources.ts'
+import { asRefusal, ChatRefusal } from './refusal.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS, filesFolderCreateTool, filesMutationTools, filesReadTools, validateCopyMoveArgs, validateFolderName, validateShareReadonlyArgs } from '../integrations/nextcloud/filesExtended.ts'
 import type { ExtendedProposal } from '../integrations/nextcloud/filesExtended.ts'
@@ -183,6 +184,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	#sources = new SourceLedger()
 	#scope: TurnScope | undefined
 	#active: FileContext | undefined
+	#refusal = ''
+	#refusalTurn: unknown
 	#closed = false
 	#writeBlocked = false
 	#include: boolean | undefined
@@ -229,22 +232,27 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// Only data-bearing model requests replay native content. Sign-out and minimal reports
 			// must remain possible after a source is revoked. Reauthorize before every replay.
 			if (new URL(String(input)).pathname.endsWith('/chat/completions') && config.scopePolicy) {
-				this.#sources.assertProcessing(config.scopePolicy)
-				await this.#providerReads?.assertProcessing(signal)
 				if (!files.scopeResource) {
 					throw new Error('The native scope service is unavailable.')
 				}
-				for (const reference of this.#sources.references) {
-					try {
-						this.#sources.record(await files.scopeResource(reference, this.#sources.purpose(reference), signal))
-					} catch (error) {
-						if (!deleted(error)) {
-							throw error
+				try {
+					this.#sources.assertProcessing(config.scopePolicy)
+					await this.#providerReads?.assertProcessing(signal)
+					for (const reference of this.#sources.references) {
+						try {
+							this.#sources.record(await files.scopeResource(reference, this.#sources.purpose(reference), signal))
+						} catch (error) {
+							if (!deleted(error)) {
+								throw error
+							}
+							this.#sources.gone(reference)
 						}
-						this.#sources.gone(reference)
 					}
+					this.#sources.assertProcessing(config.scopePolicy)
+				} catch (error) {
+					this.#stopForRefusal(error)
+					throw error
 				}
-				this.#sources.assertProcessing(config.scopePolicy)
 				// The last point before the request leaves. Earlier results of sources that changed since go out as
 				// a fixed sentence (changedSources.ts).
 				const withheld = this.#withheldMarkers()
@@ -3752,6 +3760,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 
 	/** Before a message goes: the Nextcloud session still holds, and the file context it includes is taken. */
 	async #prepare(signal: AbortSignal, command = false): Promise<void> {
+		this.#refusal = ''
 		const include = !command && (this.#include ?? this.#attachment?.sends ?? false)
 		this.#include = undefined
 		try {
@@ -3821,32 +3830,36 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					() => ({ ...identity, fadenstackPrincipal: { kind: 'session', id: this.#scopePrincipal() }, contractVersion: JSON.stringify(this.agent.profile) === frozen ? identity.contractVersion : 'changed' }),
 					(reference, purpose, _scopes, innerSignal) => this.files.scopeResource!(reference, purpose, innerSignal),
 				)
-				this.#sources.assertProcessing(this.#scope.policy)
-				for (const reference of this.#sources.references) {
-					try {
-						this.#sources.record(await this.#scope.bindSource(reference, stopped))
-					} catch (error) {
-						if (!deleted(error)) {
-							throw error
+				const scope = this.#scope
+				await this.#checkEarlier(async () => {
+					this.#sources.assertProcessing(scope.policy)
+					for (const reference of this.#sources.references) {
+						try {
+							this.#sources.record(await scope.bindSource(reference, stopped))
+						} catch (error) {
+							if (!deleted(error)) {
+								throw error
+							}
+							this.#sources.gone(reference)
+							continue
 						}
-						this.#sources.gone(reference)
-						continue
+						if (this.#sources.purpose(reference) === 'shares') {
+							await this.authorizeSource(reference, stopped, 'shares')
+						}
 					}
-					if (this.#sources.purpose(reference) === 'shares') {
-						await this.authorizeSource(reference, stopped, 'shares')
-					}
-				}
+				})
 				if (this.#active) {
 					await this.rememberSource(`nextcloud:files:${this.#active.file.id}`, stopped)
 				}
-				await this.#providerReads?.prepare(
+				const policy = this.config.scopePolicy
+				await this.#checkEarlier(async () => this.#providerReads?.prepare(
 					command ? undefined : session,
 					published,
-					this.config.scopePolicy,
-					this.#scope.budget,
-					() => this.#scope!.assertCurrent(),
+					policy,
+					scope.budget,
+					() => scope.assertCurrent(),
 					stopped,
-				)
+				))
 			}
 			stopped.throwIfAborted()
 			const target = this.#engineTurn?.target
@@ -3912,6 +3925,34 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 		return state.on && state.talk ? undefined : toolHook.deny(t('fadenstack_agent', 'Sending is off. Post the message in Talk yourself, or turn on Send for me in the settings.'))
 	}
+
+	/**
+	 * The check of the earlier sources at a message's start. A refusal says why and that a new chat helps (refusal.ts);
+	 * it shows where the message was written.
+	 */
+	async #checkEarlier(check: () => Promise<unknown>): Promise<void> {
+		try {
+			await check()
+		} catch (error) {
+			throw asRefusal(error)
+		}
+	}
+
+	/**
+	 * The check before a model request, during an answer. The chat would only say "Something went wrong" for an error of
+	 * the app's own request, so the answer is stopped instead, and the panel shows the reason above the composer.
+	 */
+	#stopForRefusal(error: unknown): void {
+		const refusal = asRefusal(error)
+		if (refusal instanceof ChatRefusal) {
+			this.#refusal = refusal.message
+			this.#refusalTurn = this.chat.turns.at(-1)
+			this.chat.stop()
+		}
+	}
+
+	/** Why the last answer was stopped, while it is the last one of this chat: a fixed text of the app, or ''. */
+	get refusal(): string { return this.#refusal && this.chat.turns.at(-1) === this.#refusalTurn ? this.#refusal : '' }
 
 	async #refused(error: unknown, signal: AbortSignal): Promise<never> {
 		if (isAgentDisabled(error) && await this.agent.checkAgain(signal).catch(() => false)) {

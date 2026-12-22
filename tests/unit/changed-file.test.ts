@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApprovalPart } from '@fadenstack/ui'
+import { createApp, markRaw, nextTick } from 'vue'
+import AgentChat from '../../src/components/AgentChat.vue'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { CHANGED_RESULT, withoutChanged } from '../../src/agent/changedSources.ts'
+import { REFUSAL_TEXT } from '../../src/agent/refusal.ts'
 import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
 import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
@@ -10,7 +13,7 @@ vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
 vi.mock('@nextcloud/auth', () => ({ getRequestToken: () => 'test-csrf' }))
-vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
+vi.mock('../../src/components/HeaderButton.vue', () => ({ default: { template: '<button>Fadenstack Agent</button>' } }))
 
 // Files follow the rule of the other apps: a file that changed after it was read does not lock the chat, and its old text
 // does not go to the model again. The model is told that the source changed and can read it again.
@@ -41,12 +44,16 @@ function setup() {
 		}),
 		scopeResource: vi.fn(async (reference: string) => ({ resourceId: reference, revision: file.revision, sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } })),
 	} as unknown as FileApi
-	let script: Step[] = [], n = 0
+	let script: Step[] = [], n = 0, between: (() => void) | undefined
 	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768,
 		contract: [{ name: 'nc_read_file', risk: 'read' }, { name: 'nc_update_text_file', risk: 'write' }] as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
 	model: () => {
 		n++
-		return script.shift() ?? { text: 'Answer ' + n }
+		const step = script.shift()
+		if (step && 'toolCalls' in step) {
+			between?.()
+		}
+		return step ?? { text: 'Answer ' + n }
 	} })
 	const host = new NextcloudAgent(identity, files, gateway.fetch)
 	return {
@@ -60,6 +67,7 @@ function setup() {
 		say: (text: string, steps: Step[] = [], include = false) => { script = steps; return host.send(text, include) },
 		sent: () => JSON.stringify(gateway.modelCalls.at(-1)?.messages),
 		calls: () => gateway.modelCalls.length,
+		onModel: (callback: () => void) => { between = callback },
 	}
 }
 const run = async (body: (s: ReturnType<typeof setup>) => Promise<void>) => { const s = setup(); try { await s.host.signIn('alice', 'test'); await body(s) } finally { s.host.stop(); await s.host.dispose() } }
@@ -139,8 +147,45 @@ describe('a deleted file does not lock the chat', () => {
 		await s.read()
 		vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(404, 'The source is unavailable in the configured agent scope.'))
 		const before = s.calls()
-		await expect(s.say('And now?')).rejects.toThrow()
+		// The refusal says why, and that a new chat helps.
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
 		expect(s.calls()).toBe(before)
+		expect(s.host.refusal).toBe('')
+	}))
+
+	it('lost access during an answer: the answer stops with the reason, not with "Something went wrong"', () => run(async (s) => {
+		await s.read()
+		s.onModel(() => vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(404, 'The source is unavailable in the configured agent scope.')))
+		const before = s.calls()
+		await s.say('Read it once more', [{ toolCalls: [{ id: 'read-2', name: 'nc_read_file', arguments: { resource_id: 'nextcloud:files:2' } }] }])
+		expect(s.calls()).toBe(before + 1)
+		const turn = s.host.chat.turns.at(-1)!
+		expect(turn.state).toBe('stopped')
+		expect(turn.errorMessage ?? '').not.toContain('Something went wrong')
+		expect(s.host.refusal).toBe(REFUSAL_TEXT.access)
+		// The next message starts fresh: it is refused at its start, with the same words, and the line goes.
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.host.refusal).toBe('')
+	}))
+
+	it('the panel shows the reason above the composer, and a new chat clears it', () => run(async (s) => {
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(AgentChat, { host: markRaw(s.host) })
+		app.mount(root)
+		try {
+			await s.read()
+			s.onModel(() => vi.mocked(s.files.scopeResource!).mockRejectedValue(answer(404, 'The source is unavailable in the configured agent scope.')))
+			await s.say('Read it once more', [{ toolCalls: [{ id: 'read-2', name: 'nc_read_file', arguments: { resource_id: 'nextcloud:files:2' } }] }])
+			await nextTick()
+			const line = root.querySelector('.fadenstack-refusal')
+			expect(line?.getAttribute('role')).toBe('alert')
+			expect(line?.textContent?.trim()).toBe(REFUSAL_TEXT.access)
+			expect(root.textContent).not.toContain('Something went wrong')
+			s.host.chat.newChat()
+			await nextTick()
+			expect(root.querySelector('.fadenstack-refusal')).toBeNull()
+		} finally { app.unmount(); root.remove() }
 	}))
 })
 

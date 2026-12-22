@@ -24,8 +24,9 @@ silently loading its knowledge sources.
 You must have native access to both the definition and each requested source.
 Sharing a definition does not share its knowledge. Unavailable sources show no
 native file name or ID. Changes to the definition require a new administrator
-binding; changed or revoked sources prevent old content being sent again.
-Start a new conversation after reviewing changed sources.
+binding. The chat stops before old content goes out again if the definition or
+one of its sources changed. It also stops if you can no longer open them. The
+panel says why. Start a new chat to go on.
 
 The card inherits Nextcloud/chat typography and uses the Fadenstack icon set.
 Source links stay in Nextcloud; imported SharePoint URL references are never

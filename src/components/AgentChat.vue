@@ -49,6 +49,11 @@ watch(() => {
 		}))
 	}
 }, { immediate: true })
+// Why the last answer was stopped: an earlier source of this chat may no longer be used (refusal.ts).
+const refusal = computed(() => {
+	void version.value
+	return props.host.refusal
+})
 const composerContext = computed(() => {
 	void version.value
 	return props.host.selection.snapshot()
@@ -367,6 +372,9 @@ function openSourceCode() {
 			<template #context-bar>
 				<p v-if="contextError" class="fdn-banner fadenstack-context-error" role="alert">
 					{{ contextError }}
+				</p>
+				<p v-if="refusal" class="fdn-banner fadenstack-refusal" role="alert">
+					{{ refusal }}
 				</p>
 				<div v-if="copyNoteOpen" class="fdn-banner fadenstack-copy-note" role="alert">
 					<span>{{ t('fadenstack_agent', 'This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.') }}</span>

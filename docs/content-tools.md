@@ -81,8 +81,13 @@ last-write-wins behavior. Already observed changes invalidate the preview.
 Dirty or unknown editors require a handoff. Finish or cancel native edits, then
 explicitly reload or reopen a clean view. The assistant preserves native edits
 and unsent chat drafts. Native child refresh does not reload the chat. On narrow
-screens, hide chat while editing. Start a new chat when earlier source revisions
-can no longer be safely reauthorized.
+screens, hide chat while editing.
+
+If a note, form, bookmark or page read earlier in the chat changed, the chat goes
+on. The next request leaves out its old text and tells the model it can read the
+source again. The chat stops if you can no longer open an earlier source. It also
+stops if who can see that source changed, or if the rules for the agent changed.
+The panel then says why. A new chat goes on without that source.
 
 ## Administrator rollback
 

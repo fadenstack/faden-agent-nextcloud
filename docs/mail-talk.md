@@ -110,8 +110,11 @@ completion is never a reason to repeat a send automatically.
 Finish or cancel native edits before asking for a mutation. Dirty or unknown
 editors require an explicit handoff/reload; the assistant preserves their contents.
 An unsent chat draft remains in the composer during approved native updates.
-Start a new chat when earlier native content changed and can no longer be safely
-reauthorized for replay. A fresh read is required after access or policy changes.
+If a message or a room read earlier in the chat changed, the chat goes on. The
+next request leaves out its old text and tells the model it can read the source
+again. The chat stops if you can no longer open an earlier source. It also stops
+if who can see that source changed, or if the rules for the agent changed. The
+panel then says why. A new chat goes on without that source.
 
 ![A native Mail draft stays visible and blocks an agent mutation](screenshots/mail-dirty-handoff.png)
 

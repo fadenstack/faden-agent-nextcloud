@@ -552,5 +552,9 @@ OC.L10N.register("fadenstack_agent", {
   "The agent's configuration or your Nextcloud session changed. Reload the page to continue.": "La configuración del agente o su sesión de Nextcloud ha cambiado. Recargue la página para continuar.",
   "Reload page": "Recargar página",
   "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Independiente: servicio de IA propio en {host}, elegido por su administrador. Nextcloud le transmite lo que usted envía, sin un servidor de Fadenstack.",
-  "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Esta copia no tiene marca de IA, porque este navegador no pudo firmarla. Indique que el texto se creó con IA allí donde lo use."
+  "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Esta copia no tiene marca de IA, porque este navegador no pudo firmarla. Indique que el texto se creó con IA allí donde lo use.",
+  "A source used earlier in this chat is no longer available to the agent. Start a new chat to go on.": "Una fuente usada antes en este chat ya no está disponible para el agente. Empiece un chat nuevo para continuar.",
+  "Who can see a source used earlier in this chat has changed. Start a new chat to go on.": "Ha cambiado quién puede ver una fuente usada antes en este chat. Empiece un chat nuevo para continuar.",
+  "The rules for the agent changed after this chat began. Start a new chat to go on.": "Las reglas del agente cambiaron después de que empezara este chat. Empiece un chat nuevo para continuar.",
+  "A source used earlier in this chat changed. Start a new chat to go on.": "Una fuente usada antes en este chat cambió. Empiece un chat nuevo para continuar."
 }, "nplurals=2; plural=(n != 1);");

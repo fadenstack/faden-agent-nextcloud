@@ -88,7 +88,18 @@ export class ProviderTurnScope {
 		signal.throwIfAborted()
 		if (current.provider !== known.provider || current.resourceId !== id || current.collectionId !== known.collectionId
 			|| current.policyVersion !== known.policyVersion || (!contentMayDiffer && current.revision !== known.revision)
-			|| current.audience !== known.audience || current.sourceClass !== known.sourceClass) { throw new ScopeViolation('revision_changed', 'The resource, audience or policy changed. Read it again before continuing.') }
+			|| current.audience !== known.audience || current.sourceClass !== known.sourceClass) {
+			// The code says what changed, so the person is told why (refusal.ts); the model's text stays the same.
+			let code = 'source_forbidden'
+			if (current.audience !== known.audience) {
+				code = 'audience_changed'
+			} else if (current.policyVersion !== known.policyVersion || current.sourceClass !== known.sourceClass) {
+				code = 'policy_changed'
+			} else if (current.revision !== known.revision) {
+				code = 'revision_changed'
+			}
+			throw new ScopeViolation(code, 'The resource, audience or policy changed. Read it again before continuing.')
+		}
 		return Object.freeze({ ...current })
 	}
 

@@ -6,7 +6,8 @@ import { ProviderReadRuntime } from '../../src/providers/readRuntime.ts'
 import type { CalendarCollection, CalendarEvent, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { PublishedTool, ScopePolicy } from '../../src/platform/scope.ts'
-import { TurnBudget } from '../../src/platform/limits.ts'
+import { ScopeViolation, TurnBudget } from '../../src/platform/limits.ts'
+import { REFUSAL_TEXT, refusalReason } from '../../src/agent/refusal.ts'
 import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
@@ -25,7 +26,8 @@ type Step = { toolCalls: { id: string, name: string, arguments: Record<string, u
 function setup(sameId = false) {
 	const room = { revision: 'r1', text: 'KICKOFF-MONDAY', audience: 'shared', policyVersion: 'p1', sourceClass: 'standard', gone: false }
 	const read = vi.fn(async () => {
-		if (room.gone) throw new Error('The native provider refused this request.')
+		// As the real client reports the server's refusal: its status goes with it.
+		if (room.gone) throw Object.assign(new Error('The native provider refused this request.'), { response: { status: 403 } })
 		return { history: [{ message: room.text }], resource: { provider: 'talk', resourceId: 'nextcloud:talk:1', collectionId: 'abcd1234', revision: room.revision, policyVersion: room.policyVersion, sourceClass: room.sourceClass, audience: room.audience, filename: '{}' } }
 	})
 	const native = { capabilities: vi.fn(async () => [{ provider: 'talk', enabled: true, apiVersion: 'talk-25-v4-v1', policyVersion: 'p1', tools, conflict: 'read-only', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }]),
@@ -211,5 +213,50 @@ describe('the replacement in the request', () => {
 		const text = body([{ role: 'tool', tool_call_id: 'a', content: 'x' }])
 		expect(withoutChanged(text, [])).toBe(text)
 		expect(withoutChanged(undefined, ['<<untrusted-talk 0123456789abcdef>>'])).toBeUndefined()
+	})
+})
+
+describe('a refusal says why, and that a new chat helps', () => {
+	it('lost access to the room', () => run(async (s) => {
+		await s.read('What was said?')
+		s.room.gone = true
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
+	}))
+
+	it('the room is now seen by other people', () => run(async (s) => {
+		await s.read('What was said?')
+		s.room.audience = 'public'
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.audience)
+	}))
+
+	it('the room now counts as protected', () => run(async (s) => {
+		await s.read('What was said?')
+		s.room.sourceClass = 'protected'
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.policy)
+	}))
+
+	it('each text says that a new chat helps', () => {
+		for (const text of Object.values(REFUSAL_TEXT)) {
+			expect(text).toMatch(/Start a new chat to go on\.$/)
+		}
+	})
+
+	it('names the reason from where the check stopped, and leaves other errors alone', () => {
+		const status = (code: number) => Object.assign(new Error('x'), { response: { status: code } })
+		expect(refusalReason(new ScopeViolation('source_forbidden', 'x'))).toBe('access')
+		expect(refusalReason(new ScopeViolation('unknown_reference', 'x'))).toBe('access')
+		expect(refusalReason(status(404))).toBe('access')
+		expect(refusalReason(status(403))).toBe('access')
+		expect(refusalReason(new ScopeViolation('audience_changed', 'x'))).toBe('audience')
+		expect(refusalReason(new ScopeViolation('policy_changed', 'x'))).toBe('policy')
+		expect(refusalReason(new ScopeViolation('processing_forbidden', 'x'))).toBe('policy')
+		expect(refusalReason(new ScopeViolation('revision_changed', 'x'))).toBe('changed')
+		// Not a refusal of a source: a sign-in that ended, a network failure, a stop, a deleted file, a limit.
+		expect(refusalReason(status(401))).toBeUndefined()
+		expect(refusalReason(status(410))).toBeUndefined()
+		expect(refusalReason(new TypeError('fetch failed'))).toBeUndefined()
+		expect(refusalReason(Object.assign(new Error('Stopped.'), { name: 'AbortError' }))).toBeUndefined()
+		expect(refusalReason(new ScopeViolation('resource_limit', 'x'))).toBeUndefined()
+		expect(refusalReason(new Error('Native access revoked'))).toBeUndefined()
 	})
 })

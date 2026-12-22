@@ -553,7 +553,11 @@
     "The agent's configuration or your Nextcloud session changed. Reload the page to continue.": "La configuration de l’agent ou votre session Nextcloud a changé. Rechargez la page pour continuer.",
     "Reload page": "Recharger la page",
     "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "Autonome : votre propre service d’IA sur {host}, choisi par votre administrateur. Nextcloud lui transmet ce que vous envoyez, sans serveur Fadenstack.",
-    "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Cette copie n’a pas de marquage IA, car ce navigateur n’a pas pu la signer. Indiquez que le texte a été créé avec l’IA là où vous l’utilisez."
+    "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "Cette copie n’a pas de marquage IA, car ce navigateur n’a pas pu la signer. Indiquez que le texte a été créé avec l’IA là où vous l’utilisez.",
+    "A source used earlier in this chat is no longer available to the agent. Start a new chat to go on.": "Une source utilisée plus tôt dans cette conversation n’est plus disponible pour l’agent. Commencez une nouvelle conversation pour continuer.",
+    "Who can see a source used earlier in this chat has changed. Start a new chat to go on.": "Les personnes qui peuvent voir une source utilisée plus tôt dans cette conversation ont changé. Commencez une nouvelle conversation pour continuer.",
+    "The rules for the agent changed after this chat began. Start a new chat to go on.": "Les règles de l’agent ont changé après le début de cette conversation. Commencez une nouvelle conversation pour continuer.",
+    "A source used earlier in this chat changed. Start a new chat to go on.": "Une source utilisée plus tôt dans cette conversation a changé. Commencez une nouvelle conversation pour continuer."
   },
   "pluralForm": "nplurals=2; plural=(n > 1);"
 }
