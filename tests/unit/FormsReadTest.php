@@ -178,6 +178,51 @@ final class FormsReadTest extends TestCase {
 		self::assertNotContains(self::BASE . '/2', $this->asked);
 	}
 
+	/** Alice's form 1 as recorded, with these questions. */
+	private function long(array $questions): ContentPlan {
+		$form = self::recorded('5.5.1', 'form');
+		$form['body']['ocs']['data']['questions'] = $questions;
+		return $this->plan('5.5.1', 'alice', self::entries('5.5.1', 'owned'), [], [1 => [200, $form['body']]]);
+	}
+
+	private static function question(int $i, string $text, array $options = []): array {
+		return ['id' => $i, 'formId' => 1, 'order' => $i, 'type' => 'multiple', 'isRequired' => false, 'text' => $text, 'name' => '', 'description' => '', 'extraSettings' => [],
+			'options' => array_map(static fn (int $j, string $text): array => ['id' => $i * 10000 + $j, 'questionId' => $i, 'order' => $j, 'text' => $text], array_keys($options), $options)];
+	}
+
+	/** A form with more questions than fit in one answer gives the first ones that fit, in order, and the note says so. */
+	public function testAFormTooLongForOneAnswerGivesItsFirstQuestions(): void {
+		$questions = array_map(static fn (int $i): array => self::question($i, $i . ' ' . str_repeat('q', 2040)), range(1, 200));
+		$answer = $this->long($questions)->read('forms', ['formId' => 1]);
+		$shown = count($answer['form']['questions']);
+		self::assertGreaterThan(10, $shown);
+		self::assertLessThan(200, $shown);
+		self::assertSame(range(1, $shown), array_map(static fn (array $q): int => (int)$q['question'], $answer['form']['questions']));
+		self::assertLessThanOrEqual(110000, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
+		self::assertFalse($answer['complete']);
+		self::assertSame('This form has 200 questions. The first ' . $shown . ' are shown, as more do not fit in one answer.', $answer['note']);
+	}
+
+	/** One question with more options than fit: its first options are shown, and the note says so. */
+	public function testAQuestionWithTooManyOptionsGivesItsFirstOptions(): void {
+		$answer = $this->long([self::question(1, 'Which day?', array_map(static fn (int $j): string => $j . ' ' . str_repeat('o', 1018), range(1, 1000))),
+			self::question(2, 'Anything else?')])->read('forms', ['formId' => 1]);
+		self::assertCount(1, $answer['form']['questions']);
+		$options = $answer['form']['questions'][0]['options'];
+		self::assertGreaterThan(10, count($options));
+		self::assertLessThan(1000, count($options));
+		self::assertLessThanOrEqual(110000, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
+		self::assertFalse($answer['complete']);
+		self::assertSame('This form has 2 questions. The first 1 are shown, as more do not fit in one answer. Question 1 has 1000 options. The first '
+			. count($options) . ' are shown.', $answer['note']);
+	}
+
+	public function testAFormThatFitsIsComplete(): void {
+		$answer = $this->alice('5.5.1')->read('forms', ['formId' => 1]);
+		self::assertTrue($answer['complete']);
+		self::assertNull($answer['note']);
+	}
+
 	/** The forms changed last come first; more than 50 are answered in part. */
 	public function testManyFormsAreAnsweredInPart(): void {
 		$shape = self::entries('5.5.1', 'owned')[0];

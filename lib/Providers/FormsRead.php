@@ -57,11 +57,54 @@ final class FormsRead {
 		ContentAuthority::assertFormMembership($form, $id);
 		$questions = NativeList::entries($form['questions'] ?? null);
 		usort($questions, static fn (array $a, array $b): int => (is_int($a['order'] ?? null) ? $a['order'] : 0) <=> (is_int($b['order'] ?? null) ? $b['order'] : 0));
-		$answer = [...self::form($form), 'questions' => array_map(static function (array $question): array {
+		$questions = array_map(static function (array $question): array {
 			$picked = NativeFields::pick($question, self::QUESTION);
 			return [...$picked, 'options' => array_column($picked['options'] ?? [], 'text')];
-		}, $questions)];
-		return [['form' => $answer], $this->native->privateForm($form, $policy['actor']) ? 'private' : 'unknown'];
+		}, $questions);
+		[$shown, $notes] = self::fit(self::form($form), $questions);
+		return [['form' => [...self::form($form), 'questions' => $shown], 'complete' => $notes === [], 'note' => $notes ? implode(' ', $notes) : null],
+			$this->native->privateForm($form, $policy['actor']) ? 'private' : 'unknown'];
+	}
+
+	/**
+	 * The questions that fit in one answer (NativeList::BYTES), in order. A first question whose options alone do not fit
+	 * gives its first options. The notes say what was left out.
+	 *
+	 * @return array{0: list<array<string, mixed>>, 1: list<string>}
+	 */
+	private static function fit(array $head, array $questions): array {
+		$size = strlen(json_encode([...$head, 'questions' => []], JSON_THROW_ON_ERROR)) + 200;
+		$shown = [];
+		$notes = [];
+		foreach ($questions as $question) {
+			$bytes = strlen(json_encode($question, JSON_THROW_ON_ERROR)) + 1;
+			if ($size + $bytes <= NativeList::BYTES) {
+				$shown[] = $question;
+				$size += $bytes;
+				continue;
+			}
+			if ($shown === []) {
+				$options = [];
+				$size += strlen(json_encode([...$question, 'options' => []], JSON_THROW_ON_ERROR)) + 1;
+				foreach ($question['options'] as $option) {
+					$size += strlen(json_encode($option, JSON_THROW_ON_ERROR)) + 1;
+					if ($size > NativeList::BYTES) {
+						break;
+					}
+					$options[] = $option;
+				}
+				$shown[] = [...$question, 'options' => $options];
+				$cut = 'Question 1 has ' . count($question['options']) . ' options. The first ' . count($options) . ' are shown.';
+			}
+			break;
+		}
+		if (count($shown) < count($questions)) {
+			$notes[] = 'This form has ' . count($questions) . ' questions. The first ' . count($shown) . ' are shown, as more do not fit in one answer.';
+		}
+		if (isset($cut)) {
+			$notes[] = $cut;
+		}
+		return [$shown, $notes];
 	}
 
 	/** @return array{id: int, title: string, state: string, expires: ?string} */

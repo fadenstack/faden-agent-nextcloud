@@ -13,6 +13,8 @@ use OCA\FadenstackAgent\Service\Problem;
  */
 final class NativeList {
 	public const LIMIT = 50;
+	/** One answer stays below this many bytes of JSON, so several fit in the chat's limit for one request. */
+	public const BYTES = 100000;
 
 	/**
 	 * An app's list: a JSON list of objects with distinct IDs. A malformed list is refused (503), a long one is not.

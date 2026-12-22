@@ -248,7 +248,9 @@ final class NativeRequest {
 		if (array_diff(array_keys($payload), $keys)) {
 			throw new Problem('Unexpected native content fields.', 400);
 		}
-		return self::jsonRequest($actor, $method, $base . $path, $payload, list: in_array($operation, self::LISTS['content'], true));
+		// A form comes with all its questions and options, so it may be as large as a list.
+		return self::jsonRequest($actor, $method, $base . $path, $payload,
+			list: in_array($operation, self::LISTS['content'], true) || ($provider === 'forms' && $operation === 'metadata'));
 	}
 
 	/**
