@@ -536,7 +536,7 @@ export class NextcloudFiles implements FileApi {
 
 	readonly searchTransport: SearchTransport = {
 		plan: (filters, signal) => this.post<SearchPlan>('/search/plan', { filters }, signal),
-		resolve: (resourceIds, scope, signal, content = false) => this.post<FileMetadata[]>('/search/resolve', { resourceIds, scope, content }, signal),
+		resolve: (resourceIds, scope, signal, content = false, listing = false) => this.post<FileMetadata[]>('/search/resolve', { resourceIds, scope, content, listing }, signal),
 		capabilities: (signal) => this.post<SearchCapabilities>('/search/capabilities', {}, signal),
 		content: (query, limit, page, signal) => this.post<NativeContentResults>('/search/content', { query, limit, page }, signal),
 		dav: async (xml, signal) => {

@@ -158,7 +158,11 @@ class SearchAccessService {
 		return ['filters' => $f, 'queries' => $queries, 'backend' => 'webdav-search', 'next_cursor' => $next];
 	}
 
-	public function resolve(array $resourceIds, string $scope = 'all', bool $content = false): array {
+	/**
+	 * `content`: only files the agent may read. `listing`: only files the agent may list (FileService::listed), for the
+	 * names of a file name search. Any other file is left out.
+	 */
+	public function resolve(array $resourceIds, string $scope = 'all', bool $content = false, bool $listing = false): array {
 		if (!array_is_list($resourceIds) || count($resourceIds) > 51) {
 			throw new Problem('Resolve at most 51 search results per request.');
 		}
@@ -177,7 +181,7 @@ class SearchAccessService {
 				throw new Problem('Invalid file resource ID.');
 			}
 			try {
-				$f = $this->files->resource($id);
+				$f = $listing ? $this->files->listed($id) : $this->files->resource($id);
 				if ($content) {
 					if ($f['folder']) {
 						continue;

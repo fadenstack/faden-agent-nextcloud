@@ -124,6 +124,35 @@ describe('conversation source classification', () => {
 		expect(copy.purpose(a)).toBe('shares')
 		expect(ledger.purpose(a)).toBe('read')
 	})
+	it('checks a file with its name and details only for those, until its text is read', () => {
+		const ledger = new SourceLedger()
+		const resource: NativeResource = { resourceId: a, revision: 'r1', sourceClass: 'standard', audience: 'private', scope: userFiles }
+		ledger.record(resource, 'metadata')
+		expect(ledger.purpose(a)).toBe('metadata')
+		// A check again keeps it as it was.
+		ledger.record(resource)
+		expect(ledger.purpose(a)).toBe('metadata')
+		expect(new SourceLedger(ledger).purpose(a)).toBe('metadata')
+		ledger.record(resource, 'read')
+		expect(ledger.purpose(a)).toBe('read')
+		// Its name found again does not lower it.
+		ledger.record(resource, 'metadata')
+		expect(ledger.purpose(a)).toBe('read')
+		expect(new SourceLedger(ledger).purpose(a)).toBe('read')
+	})
+	it('checks a new file as read for any purpose other than the exact word metadata', () => {
+		for (const purpose of [null, '', 'Metadata', 'names', 'metadata ']) {
+			const ledger = new SourceLedger()
+			ledger.record({ resourceId: a, revision: 'r1', sourceClass: 'standard', audience: 'private', scope: userFiles }, purpose as never)
+			expect(ledger.purpose(a), String(purpose)).toBe('read')
+		}
+	})
+	it('checks a file recorded without a purpose, or not recorded, as read', () => {
+		const ledger = new SourceLedger()
+		ledger.record({ resourceId: a, revision: 'r1', sourceClass: 'standard', audience: 'private', scope: userFiles })
+		expect(ledger.purpose(a)).toBe('read')
+		expect(ledger.purpose('nextcloud:files:999')).toBe('read')
+	})
 	it('retains protected classification after a move or native downgrade', () => {
 		const f = fixture()
 		const ledger = new SourceLedger()

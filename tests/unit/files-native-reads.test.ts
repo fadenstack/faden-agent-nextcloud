@@ -179,9 +179,9 @@ describe('NC08 native read-only Files integration: argument validation & referen
 		// The read's call id goes with it: a change of the file withholds this result later.
 		expect(authorizeSource).toHaveBeenCalledWith('nextcloud:files:202', expect.any(Object), 'read', 'c1')
 		expect(files.organizeRead).toHaveBeenCalledWith('nextcloud:files:202', expect.any(Object))
-		// Each entry counts with the version that came with the listing.
-		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:101', expect.any(Object), 'c1', 'file-etag-1')
-		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:203', expect.any(Object), 'c1', 'sub-etag')
+		// Each entry counts with the version that came with the listing, as its name and details.
+		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:101', expect.any(Object), 'c1', 'file-etag-1', 'metadata')
+		expect(rememberSource).toHaveBeenCalledWith('nextcloud:files:203', expect.any(Object), 'c1', 'sub-etag', 'metadata')
 		expect(result.entries).toHaveLength(2)
 	})
 

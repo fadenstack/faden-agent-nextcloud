@@ -299,6 +299,20 @@ class FileService {
 		return $this->metadata($this->node((int)$match[1]));
 	}
 
+	/**
+	 * A file name search hit, checked as listing() checks a file: its name and details only when the agent may list it.
+	 * A file whose class the rules do not allow is refused (403), so its name does not reach the AI. The file is not
+	 * opened: a file shared without download permission is listed, and reading it stays refused. ASVS 5.0 V8.2.2.
+	 */
+	public function listed(string $resourceId): array {
+		if (!preg_match('/^nextcloud:files:([1-9][0-9]{0,14})$/D', $resourceId, $match)) {
+			throw new Problem('Use a Nextcloud file resource ID, not a path or URL.');
+		}
+		$node = $this->node((int)$match[1]);
+		$this->scope->describeNode($node, 'read', false);
+		return $this->metadata($node);
+	}
+
 	/** UI destination only; never introduces a source or destination permission. */
 	public function workspaceTarget(string $resourceId): array {
 		$file = $this->resource($resourceId);

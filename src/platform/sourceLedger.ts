@@ -28,6 +28,12 @@ const GONE = '\u0000deleted'
 export class SourceLedger {
 	readonly #classes = new Map<string, Set<SourceClass>>()
 	readonly #shareSources = new Set<string>()
+	/**
+	 * Files whose text or excerpt the chat has: they are checked again as read. Any other file gave only its name and
+	 * details, in a file name search, a folder list or its details, so it is checked again for that, as a file shared
+	 * without download permission may be listed and not read. OWASP ASVS 5.0 V8.2.2.
+	 */
+	readonly #reads = new Set<string>()
 	/** The version of each file as last authorized: at its read, then again before every model request. */
 	readonly #revisions = new Map<string, string>()
 	readonly #calls: FileCall[] = []
@@ -48,6 +54,9 @@ export class SourceLedger {
 			for (const reference of previous.#shareSources) {
 				this.#shareSources.add(reference)
 			}
+			for (const reference of previous.#reads) {
+				this.#reads.add(reference)
+			}
 			for (const [reference, revision] of previous.#revisions) {
 				this.#revisions.set(reference, revision)
 			}
@@ -62,14 +71,22 @@ export class SourceLedger {
 
 	/** The files to authorize again before their text goes out; a deleted file too, as it may be back. */
 	get references(): readonly string[] { return [...this.#classes.keys()] }
-	/** Share metadata requires current inspection permission even when file READ remains. */
-	purpose(reference: string): 'read' | 'shares' { return this.#shareSources.has(reference) ? 'shares' : 'read' }
+	/**
+	 * Share metadata requires current inspection permission even when file READ remains. Only a file this chat has by its
+	 * name and details alone is checked for those; any other is checked as read.
+	 */
+	purpose(reference: string): 'read' | 'metadata' | 'shares' {
+		return this.#shareSources.has(reference) ? 'shares' : this.#classes.has(reference) && !this.#reads.has(reference) ? 'metadata' : 'read'
+	}
 
 	/**
+	 * `purpose`: what the chat got from the file. Only 'metadata' means its name and details alone; they never lower a
+	 * file checked as read. Any other purpose makes it checked as read from then on. Without one, a file stays as it was,
+	 * and a new file counts as read.
 	 * `callId`: the read that put the file into the chat, passed on by name, so two reads keep their own files. `read`:
 	 * the version the read's result came with, where the file was checked after it.
 	 */
-	record(resource: NativeResource, purpose: 'read' | 'metadata' | 'shares' = 'read', callId?: string, read = resource.revision): void {
+	record(resource: NativeResource, purpose?: 'read' | 'metadata' | 'shares', callId?: string, read = resource.revision): void {
 		let classes = this.#classes.get(resource.resourceId)
 		if (!classes) {
 			if (this.#classes.size >= 200) {
@@ -77,10 +94,16 @@ export class SourceLedger {
 			}
 			classes = new Set()
 			this.#classes.set(resource.resourceId, classes)
+			if (purpose === undefined) {
+				this.#reads.add(resource.resourceId)
+			}
 		}
 		classes.add(resource.sourceClass)
 		if (purpose === 'shares') {
 			this.#shareSources.add(resource.resourceId)
+		}
+		if (purpose !== undefined && purpose !== 'metadata') {
+			this.#reads.add(resource.resourceId)
 		}
 		this.#revisions.set(resource.resourceId, resource.revision)
 		this.#gone.delete(resource.resourceId)
@@ -216,6 +239,7 @@ export class SourceLedger {
 	clear(): void {
 		this.#classes.clear()
 		this.#shareSources.clear()
+		this.#reads.clear()
 		this.#revisions.clear()
 		this.#calls.length = 0
 		this.#gone.clear()

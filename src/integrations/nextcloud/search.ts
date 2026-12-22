@@ -103,7 +103,12 @@ export class NextcloudSearchService {
 		for (const xml of plan.queries) {
 			deadline.throwIfAborted()
 			const ids = davResourceIds(await transport.dav(xml, deadline))
-			const authorized = await transport.resolve(plan.next_cursor ? ids.slice(0, plan.filters.limit) : ids, plan.filters.scope, deadline)
+			const asked = plan.next_cursor ? ids.slice(0, plan.filters.limit) : ids
+			// A name goes to the AI only for a file the agent may list; the server leaves out the others.
+			const authorized = await transport.resolve(asked, plan.filters.scope, deadline, false, true)
+			if (authorized.length < asked.length) {
+				partial = true
+			}
 			authorized.sort((a, b) => {
 				const direction = plan.filters.sort_direction === 'asc' ? 1 : -1
 				const by = plan.filters.sort_by

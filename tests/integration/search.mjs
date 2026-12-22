@@ -57,7 +57,7 @@ class User {
       },
       searchTransport: {
         plan: (filters,signal) => this.api('/search/plan',{filters}),
-        resolve: (resourceIds,scope,signal,content = false) => this.api('/search/resolve',{resourceIds,scope,content}),
+        resolve: (resourceIds,scope,signal,content = false,listing = false) => this.api('/search/resolve',{resourceIds,scope,content,listing}),
         capabilities: signal => this.api('/search/capabilities',{}),
         content: (query,limit,page,signal) => this.api('/search/content',{query,limit,page}),
         dav: async (xml,signal) => {

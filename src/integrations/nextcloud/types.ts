@@ -189,7 +189,11 @@ export interface NativeContentResults { available: boolean, provider: string | n
 export interface SearchTransport {
 	plan(filters: SearchFilters, signal: AbortSignal): Promise<SearchPlan>
 	dav(xml: string, signal: AbortSignal): Promise<string>
-	resolve(resourceIds: string[], scope: string, signal: AbortSignal, content?: boolean): Promise<FileMetadata[]>
+	/**
+	 * `content`: only files the agent may read. `listing`: only files the agent may list, as a folder list does: a file
+	 * whose class the rules do not allow is left out (FileService::listing).
+	 */
+	resolve(resourceIds: string[], scope: string, signal: AbortSignal, content?: boolean, listing?: boolean): Promise<FileMetadata[]>
 	capabilities(signal: AbortSignal): Promise<SearchCapabilities>
 	content(query: string, limit: number, page: number, signal: AbortSignal): Promise<NativeContentResults>
 }

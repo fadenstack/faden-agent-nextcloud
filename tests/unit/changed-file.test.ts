@@ -35,10 +35,13 @@ type Step = { toolCalls: { id: string, name: string, arguments: Record<string, u
 /** What axios rejects with when the server answers with an error status. */
 const failed = (status: number, message: string) => Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status, data: { message } } })
 
-/** `shares`: the chat may read the shares of a file as well. `shared`: the policy lets content go to shared places. */
-function setup({ shares = false, shared = false } = {}) {
+/**
+ * `shares`: the chat may read the shares of a file and the overview of a folder as well. `shared`: the policy lets content go to shared places. `hits`:
+ * the files a file name search and the folder list find.
+ */
+function setup({ shares = false, shared = false, hits = [2] }: { shares?: boolean, shared?: boolean, hits?: number[] } = {}) {
 	const rules: ScopePolicy = shared ? { ...policy, destinationAudiences: ['private', 'shared'], movements: [...policy.movements, { source: 'standard', destination: 'shared' }] } : policy
-	const who: Identity = { ...identity, ...shares ? { filesReadsEnabled: true } : {}, scopePolicy: { ...rules, tools: [...rules.tools, ...shares ? ['nc_files_shares_read'] : []] } }
+	const who: Identity = { ...identity, ...shares ? { filesReadsEnabled: true } : {}, scopePolicy: { ...rules, tools: [...rules.tools, ...shares ? ['nc_files_shares_read', 'nc_files_organize_read'] : []] } }
 	const file = { revision: 'etag-1', text: 'BUDGET-OLD' }
 	// A second file, for a change after the first one is gone.
 	const other = { revision: 'etag-1', text: 'OTHER-TEXT' }
@@ -60,7 +63,9 @@ function setup({ shares = false, shared = false } = {}) {
 			// As the server answers: the check of a deleted file's shares finds no file (404), its other checks say 410.
 			throw failed(refusal.status === 410 && body.purpose === 'shares' ? 404 : refusal.status, refusal.message)
 		}
-		return { data: { resourceId: body.resourceId, revision: of(Number(body.resourceId.split(':')[2])).revision, sourceClass, audience: audiences.get(body.resourceId) ?? 'private', scope: { kind: 'user-files' } } }
+		// The folder Plans (1) keeps its own version.
+		const id = Number(body.resourceId.split(':')[2])
+		return { data: { resourceId: body.resourceId, revision: id === 1 ? 'folder-1' : of(id).revision, sourceClass, audience: audiences.get(body.resourceId) ?? 'private', scope: { kind: 'user-files' } } }
 	}) as never)
 	const client = new NextcloudFiles(who)
 	const check = new IdentityCheck()
@@ -70,6 +75,9 @@ function setup({ shares = false, shared = false } = {}) {
 		file: { id, name: name(id), path: '/' + name(id), etag: of(id).revision, mime: 'text/markdown', size: of(id).text.length, folder: false, permissions: 31, url: 'https://cloud.test/f/' + id } })
 	const idOf = (contextId: string) => Number(contextId.split('-')[1])
 	let proposed = 2
+	// The files the server leaves out of a search or a list, as their class is not allowed (FileService::listing).
+	const leftOut = new Set<number>()
+	const found = () => hits.filter((id) => !leftOut.has(id))
 	// A change of the file right after a search or a listing has its answer, before the answer is recorded.
 	type Answer = 'list' | 'resolve' | 'content'
 	let afterAnswer: Answer | undefined
@@ -83,17 +91,18 @@ function setup({ shares = false, shared = false } = {}) {
 	const folder = { id: 1, name: 'Plans', path: '/Plans', etag: 'folder-1', mime: 'httpd/unix-directory', size: 0, folder: true, permissions: 31, url: 'https://cloud.test/f/1' }
 	const files = {
 		identity: async () => who, assertIdentity: check.run,
-		select: vi.fn(async (id: number) => context(id)),
+		// The folder Plans (1) can be included as well.
+		select: vi.fn(async (id: number) => (id === 1 ? { id: 'ctx-1-folder-1', parentId: 0, expires: 9999999999, file: folder } : context(id))),
 		read: vi.fn(async (contextId: string) => {
 			const id = idOf(contextId)
 			return { file: context(id).file, text: of(id).text, partial: false, totalCharacters: of(id).text.length, processedCharacters: of(id).text.length }
 		}),
 		pdf: vi.fn(),
-		list: vi.fn(async () => answered('list', { folder, files: [context(2).file], partial: false })),
+		list: vi.fn(async () => answered('list', { folder, files: found().map((id) => context(id).file), partial: found().length < hits.length })),
 		searchTransport: {
 			plan: vi.fn(async () => ({ filters: { query: 'plan', scope: 'all', limit: 20, sort_by: 'relevance', sort_direction: 'desc' }, queries: ['native query'], backend: 'webdav-search' })),
-			dav: vi.fn(async () => '<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:propstat><d:prop><oc:fileid>2</oc:fileid></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>'),
-			resolve: vi.fn(async (ids: string[]) => answered('resolve', ids.map((id) => context(Number(id.split(':')[2])).file))),
+			dav: vi.fn(async () => '<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">' + hits.map((id) => `<d:response><d:propstat><d:prop><oc:fileid>${id}</oc:fileid></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>`).join('') + '</d:multistatus>'),
+			resolve: vi.fn(async (ids: string[]) => answered('resolve', ids.map((id) => Number(id.split(':')[2])).filter((id) => !leftOut.has(id)).map((id) => context(id).file))),
 			capabilities: vi.fn(async () => ({ filename_search: true, document_search: false, indexed_content_search: true, bounded_content_search: false, provider: 'test', explanation: '' })),
 			content: vi.fn(async () => answered('content', { available: true, provider: 'test', explanation: '', partial: false, next_page: null, results: [{ file: context(2).file, excerpt: 'EXCERPT ' + file.text }] })),
 		},
@@ -110,7 +119,10 @@ function setup({ shares = false, shared = false } = {}) {
 		}),
 		scopeResource: client.scopeResource.bind(client),
 		...shares ? {
-			organizeRead: vi.fn(),
+			// The overview of the folder Plans (1): the files the search and the list find.
+			organizeRead: vi.fn(async (resourceId: string) => ({ directory: '/Plans', resourceId, etag: 'folder-1', partial: found().length < hits.length,
+				entries: found().map((id) => ({ resourceId: `nextcloud:files:${id}`, filename: name(id), etag: of(id).revision, folder: false, size: of(id).text.length,
+					modified: 1700000000, permissions: 31, href: `https://cloud.test/f/${id}` })) })),
 			sharesRead: vi.fn(async (resourceId: string) => ({ resourceId, etag: file.revision, complete: true, coverage: 'all',
 				shares: [{ id: 5, shareType: 0, permissions: 1, path: '/plan.md', shareWith: 'bob', shareWithDisplayName: 'SHARED-WITH-BOB' }] })),
 		} : {},
@@ -118,7 +130,8 @@ function setup({ shares = false, shared = false } = {}) {
 	let script: Step[] = [], n = 0, between: (() => void) | undefined
 	const gateway = new FakeGateway({ serverUrl: who.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768,
 		contract: [{ name: 'nc_read_file', risk: 'read' }, { name: 'nc_update_text_file', risk: 'write' }, { name: 'nc_search_content', risk: 'read' },
-			{ name: 'nc_search_files', risk: 'read' }, { name: 'nc_list_folder', risk: 'read' }, { name: 'nc_get_selected_file', risk: 'read' }, { name: 'nc_files_shares_read', risk: 'read' }] as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
+			{ name: 'nc_search_files', risk: 'read' }, { name: 'nc_list_folder', risk: 'read' }, { name: 'nc_get_selected_file', risk: 'read' }, { name: 'nc_files_shares_read', risk: 'read' },
+			{ name: 'nc_files_organize_read', risk: 'read' }] as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
 	model: () => {
 		n++
 		const step = script.shift()
@@ -134,6 +147,8 @@ function setup({ shares = false, shared = false } = {}) {
 		refuse: (status: number, message: string, reference = 'nextcloud:files:2', purpose?: string) => { refusals.set(reference, { status, message, purpose }) },
 		/** The file is back: the server answers its check again, with this class. */
 		restore: (as = 'standard', reference = 'nextcloud:files:2') => { refusals.delete(reference); sourceClass = as },
+		/** The server leaves this file out of a search and a list: its class is not allowed. */
+		leaveOut: (id: number) => { leftOut.add(id) },
 		/** The person shares the file with someone. */
 		share: (reference = 'nextcloud:files:3') => { audiences.set(reference, 'shared') },
 		// The person includes the file, and the model reads it with the tool as well: the text is in the chat twice.
@@ -667,4 +682,132 @@ describe('the included file\'s details', () => {
 		await s.say('Next question')
 		expect(s.toolResults()).toContain('plan.md')
 	}))
+})
+
+// A file name search and a folder list give names and details. A file the agent may list but not read, such as one shared
+// without download permission, is listed, and the chat goes on. A file whose class the rules do not allow is left out by
+// the server. Its text stays refused, and a file whose text was read is checked as read. OWASP ASVS 5.0 V8.2.2.
+describe('files the agent may list but not read', () => {
+	const call = (name: string, args: Record<string, unknown> = {}) => [{ toolCalls: [{ id: 'found-1', name, arguments: args }] }]
+	const DOWNLOAD_OFF = 'This file is shared with you without download permission. The agent can see its name and details, not its contents.'
+	const search = () => call('nc_search_files', { query: 'plan' })
+	const list = async (s: ReturnType<typeof setup>) => {
+		s.host.offerSelection(await s.host.selection.select(2))
+		await s.say('What is in the folder?', call('nc_list_folder'), true)
+	}
+	const lock = (s: ReturnType<typeof setup>, id = 3) => s.refuse(403, DOWNLOAD_OFF, `nextcloud:files:${id}`, 'read')
+	// Refused at the start of the send or just before its request: nothing goes out, and the reason shows.
+	const refusedNext = async (s: ReturnType<typeof setup>) => {
+		const before = s.calls()
+		const refused = await s.say('Next question').then(() => s.host.refusal, (error: Error) => error.message)
+		expect(s.calls()).toBe(before)
+		return refused
+	}
+
+	for (const [what, ask] of [['search', (s: ReturnType<typeof setup>) => s.say('Find the plan', search())], ['list', list]] as const) {
+		it(`${what}: only a file without download permission is listed, and the next question is answered`, () => run(async (s) => {
+			lock(s)
+			await ask(s)
+			expect(s.host.chat.error ?? '').toBe('')
+			expect(s.toolResults()).toContain('other.md')
+			await s.say('Next question')
+			expect(s.host.chat.error ?? '').toBe('')
+			expect(s.toolResults()).toContain('other.md')
+		}, { hits: [3] }))
+
+		it(`${what}: a file without download permission and another are both listed`, () => run(async (s) => {
+			lock(s)
+			await ask(s)
+			await s.say('Next question')
+			expect(s.host.chat.error ?? '').toBe('')
+			expect(s.toolResults()).toContain('other.md')
+			expect(s.toolResults()).toContain('plan.md')
+		}, { hits: [2, 3] }))
+
+		it(`${what}: only a file whose class is not allowed: it is left out, and the answer says it is partial`, () => run(async (s) => {
+			s.leaveOut(3)
+			await ask(s)
+			expect(s.host.chat.error ?? '').toBe('')
+			expect(s.toolResults()).not.toContain('other.md')
+			expect(s.toolResults()).toMatch(/partial.{0,4}:true/)
+			await s.say('Next question')
+			expect(s.host.chat.error ?? '').toBe('')
+		}, { hits: [3] }))
+
+		it(`${what}: a file whose class is not allowed and another: only the other is listed`, () => run(async (s) => {
+			s.leaveOut(3)
+			await ask(s)
+			await s.say('Next question')
+			expect(s.host.chat.error ?? '').toBe('')
+			expect(s.toolResults()).toContain('plan.md')
+			expect(s.toolResults()).not.toContain('other.md')
+			expect(s.toolResults()).toMatch(/partial.{0,4}:true/)
+		}, { hits: [2, 3] }))
+	}
+
+	// The folder overview gives names and details as well.
+	const overview = async (s: ReturnType<typeof setup>) => {
+		s.host.offerSelection(await s.host.selection.select(1))
+		await s.say('What is in the folder Plans?', call('nc_files_organize_read'), true)
+	}
+
+	it('folder overview: only a file without download permission is listed, and the next question is answered', () => run(async (s) => {
+		lock(s)
+		await overview(s)
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.toolResults()).toContain('other.md')
+		await s.say('Next question')
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.toolResults()).toContain('other.md')
+	}, { shares: true, hits: [3] }))
+
+	it('folder overview: a file without download permission and another are both listed', () => run(async (s) => {
+		lock(s)
+		await overview(s)
+		await s.say('Next question')
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.toolResults()).toContain('other.md')
+		expect(s.toolResults()).toContain('plan.md')
+	}, { shares: true, hits: [2, 3] }))
+
+	it('reading a listed file without download permission stays refused, with its message', () => run(async (s) => {
+		lock(s)
+		await s.say('Find the plan', search())
+		await s.say('Read it', call('nc_read_file', { resource_id: 'nextcloud:files:3' }))
+		expect(s.sent()).toContain(DOWNLOAD_OFF)
+		expect(s.sent()).not.toContain('OTHER-TEXT')
+	}, { hits: [3] }))
+
+	it('download turned off after the text was read: the next question is refused', () => run(async (s) => {
+		await s.read()
+		lock(s, 2)
+		expect(await refusedNext(s)).toBe(REFUSAL_TEXT.access)
+	}))
+
+	it('found by name, then read: turning download off later refuses the next question', () => run(async (s) => {
+		await s.say('Find the plan', search())
+		await s.say('Read it', call('nc_read_file', { resource_id: 'nextcloud:files:2' }))
+		expect(s.sent()).toContain('BUDGET-OLD')
+		lock(s, 2)
+		expect(await refusedNext(s)).toBe(REFUSAL_TEXT.access)
+	}))
+
+	it('read, then found by name: turning download off later refuses the next question', () => run(async (s) => {
+		await s.read()
+		await s.say('Find the plan', search())
+		lock(s, 2)
+		expect(await refusedNext(s)).toBe(REFUSAL_TEXT.access)
+	}))
+
+	it('a search excerpt counts as read: turning download off later refuses the next question', () => run(async (s) => {
+		await s.say('Search', call('nc_search_content', { query: 'budget' }))
+		lock(s, 2)
+		expect(await refusedNext(s)).toBe(REFUSAL_TEXT.access)
+	}))
+
+	it('a listed file whose share was taken away refuses the next question', () => run(async (s) => {
+		await s.say('Find the plan', search())
+		s.refuse(404, 'The file is unavailable or you do not have permission.', 'nextcloud:files:3')
+		expect(await refusedNext(s)).toBe(REFUSAL_TEXT.access)
+	}, { hits: [3] }))
 })

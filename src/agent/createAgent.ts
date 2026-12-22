@@ -1186,7 +1186,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	async list(signal: AbortSignal, callId?: string): Promise<unknown> {
 		const result = await this.files.list(this.context().id, signal)
 		for (const file of [result.folder, ...result.files]) {
-			await this.rememberSource(`nextcloud:files:${file.id}`, signal, callId, file.etag)
+			await this.rememberSource(`nextcloud:files:${file.id}`, signal, callId, file.etag, 'metadata')
 		}
 		return result
 	}
@@ -1194,7 +1194,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	async search(filters: Parameters<NextcloudSearchService['search']>[0], signal: AbortSignal, callId?: string) {
 		const result = await this.discovery.search(this.#scope ? { ...filters, scope: this.#scope.searchScope(filters.scope ?? 'all') } : filters, signal)
 		for (const file of result.results) {
-			await this.rememberSource(file.resource_id, signal, callId, file.etag)
+			await this.rememberSource(file.resource_id, signal, callId, file.etag, 'metadata')
 		}
 		return result
 	}
@@ -1224,13 +1224,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 
 	/**
 	 * `callId`: the read that put the file into the chat, passed on by name. `revision`: the version that came with the
-	 * result. The chat counts the result with it, and the file with its version now.
+	 * result. The chat counts the result with it, and the file with its version now. `purpose`: 'metadata' for a file name
+	 * search and a folder list, which give names and details only; a search excerpt and a saved file count as read.
 	 */
-	async rememberSource(reference: string, signal: AbortSignal, callId?: string, revision?: string): Promise<void> {
+	async rememberSource(reference: string, signal: AbortSignal, callId?: string, revision?: string, purpose: 'read' | 'metadata' = 'read'): Promise<void> {
 		if (!this.#scope) {
 			return
 		}
-		this.#sources.record(await this.#scope.bindSource(reference, signal), 'read', callId, revision)
+		this.#sources.record(await this.#scope.bindSource(reference, signal), purpose, callId, revision)
 		this.discovery.rememberReference(reference)
 	}
 

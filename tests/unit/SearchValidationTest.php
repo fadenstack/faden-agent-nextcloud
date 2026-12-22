@@ -40,6 +40,25 @@ class SearchValidationTest extends TestCase {
 		self::assertStringContainsString('<d:not><d:eq><d:prop><oc:fileid', $plan['queries'][0]);
 		self::assertStringContainsString('<d:descending/>', $plan['queries'][0]);
 	}
+	// A file name search gives the AI names only of files the agent may list (FileService::listed). OWASP ASVS 5.0 V8.2.2.
+	public function testAListedSearchLeavesOutAHitTheAgentMayNotList(): void {
+		$files = $this->createMock(FileService::class);
+		$files->expects(self::never())->method('resource');
+		$files->method('listed')->willReturnCallback(static fn (string $id) => $id === 'nextcloud:files:3'
+			? throw new Problem('This source is not allowed for the configured agent processing policy.', 403)
+			: ['id' => 2, 'name' => 'plan.md', 'path' => '/plan.md', 'folder' => false]);
+		$result = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class)))
+			->resolve(['nextcloud:files:2', 'nextcloud:files:3'], 'all', false, true);
+		self::assertSame(['plan.md'], array_column($result, 'name'));
+	}
+	public function testWithoutListingAFileIsResolvedAsBefore(): void {
+		$files = $this->createMock(FileService::class);
+		$files->expects(self::never())->method('listed');
+		$files->method('resource')->willReturn(['id' => 3, 'name' => 'other.md', 'path' => '/other.md', 'folder' => false]);
+		$result = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class)))
+			->resolve(['nextcloud:files:3']);
+		self::assertSame(['other.md'], array_column($result, 'name'));
+	}
 	public function testInvalidScope(): void {
 		$this->expectException(Problem::class);
 		SearchAccessService::filters(['scope' => '/files/admin']);

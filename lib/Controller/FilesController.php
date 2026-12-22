@@ -89,8 +89,8 @@ class FilesController extends Controller {
 	#[NoAdminRequired]
 	#[UseSession]
 	#[SharedAiRoute]
-	public function searchResolve(array $resourceIds, string $scope = 'all', bool $content = false): Response {
-		return $this->run(fn () => $this->search->resolve($resourceIds, $scope, $content));
+	public function searchResolve(array $resourceIds, string $scope = 'all', bool $content = false, bool $listing = false): Response {
+		return $this->run(fn () => $this->search->resolve($resourceIds, $scope, $content, $listing));
 	}
 	#[NoAdminRequired]
 	#[UseSession]
