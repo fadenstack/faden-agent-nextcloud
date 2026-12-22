@@ -129,6 +129,26 @@ final class TablesReadTest extends TestCase {
 		self::assertSame(400, $this->refused(fn () => $this->provider('2.5.0')->read('tables', 1)));
 	}
 
+	/** An ID not in the list names the next step: the same text for someone else's table and one that does not exist. */
+	public function testAnIdNotInTheListNamesTheNextStep(): void {
+		$text = 'This table is not among your tables. Call the tool without tableId to get the list with the IDs.';
+		$bob = $this->provider('2.5.0', 'bob');
+		$alice = $this->provider('2.5.0');
+		self::assertSame([404, $text], self::problem(fn () => $this->read($alice, ['tableId' => 999])));
+		self::assertSame([404, $text], self::problem(fn () => $this->read($bob, ['tableId' => 2])));
+		self::assertSame([400, 'Use the ID from the list, as a number. Call the tool without tableId to get the list.'], self::problem(fn () => $this->read($alice, ['tableId' => '1'])));
+	}
+
+	/** @return array{0: int, 1: string} the status and the text of a refusal */
+	private static function problem(callable $read): array {
+		try {
+			$read();
+		} catch (Problem $problem) {
+			return [$problem->status, $problem->getMessage()];
+		}
+		self::fail('The read was not refused.');
+	}
+
 	/** Without user IDs, owners, share rights, dates or the alias data of newer versions. */
 	private static function assertNothingElse(array $answer): void {
 		$json = json_encode($answer, JSON_THROW_ON_ERROR);

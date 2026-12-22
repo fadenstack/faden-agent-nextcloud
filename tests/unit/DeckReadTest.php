@@ -135,8 +135,10 @@ final class DeckReadTest extends TestCase {
 	public function testABoardOfSomeoneElseIsRefused(string $version): void {
 		$provider = $this->provider($version, self::answers($version, [self::API . '/boards' => self::recorded($version, 'boards-bob')]));
 		self::assertSame([5, 2], array_column($provider->read('deck', 0, [])['snapshot']['boards'], 'id'));
-		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 3]), 404, 'This board is not among your boards.');
-		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 3, 'cardId' => 6]), 404, 'This board is not among your boards.');
+		// Someone else's board and one that does not exist give the same answer.
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 3]), 404, 'This board is not among your boards. Call the tool without boardId to get the list with the IDs.');
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 999]), 404, 'This board is not among your boards. Call the tool without boardId to get the list with the IDs.');
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 3, 'cardId' => 6]), 404, 'This board is not among your boards. Call the tool without boardId to get the list with the IDs.');
 		self::assertSame([], array_values(array_filter($this->asked, static fn (string $path) => str_contains($path, '/boards/3'))));
 	}
 
@@ -146,7 +148,7 @@ final class DeckReadTest extends TestCase {
 		$boards[1]['deletedAt'] = 1797899999;
 		$provider = $this->provider('1.19.3', self::answers('1.19.3', [self::API . '/boards' => $boards]));
 		self::assertSame([1, 3], array_column($provider->read('deck', 0, [])['snapshot']['boards'], 'id'));
-		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 2]), 404, 'This board is not among your boards.');
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 2]), 404, 'This board is not among your boards. Call the tool without boardId to get the list with the IDs.');
 	}
 
 	/** An administrator can still narrow it to listed boards; the others are withheld and refused. */
@@ -181,7 +183,7 @@ final class DeckReadTest extends TestCase {
 		$answer = $provider->read('deck', 0, ['boardId' => 2, 'stackId' => 6])['snapshot'];
 		self::assertSame([['id' => 6, 'title' => 'Done']], $answer['stacks']);
 		self::assertSame([6], array_unique(array_column($answer['cards'], 'stackId')));
-		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 2, 'stackId' => 99]), 404, 'This list is not on the board.');
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 2, 'stackId' => 99]), 404, 'This list is not on the board. Call the tool with boardId only to get the list with the IDs.');
 		$this->refused(fn () => $provider->read('deck', 0, ['stackId' => 6]), 400, 'Ask for a list together with its boardId.');
 	}
 
@@ -212,8 +214,9 @@ final class DeckReadTest extends TestCase {
 	public function testACardNeedsItsBoardAndMustBeOnIt(): void {
 		$provider = $this->provider('1.19.3', self::answers('1.19.3'));
 		$this->refused(fn () => $provider->read('deck', 0, ['cardId' => 6]), 400, 'Ask for a card together with its boardId.');
-		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 2, 'cardId' => 99]), 404, 'This card is not on the board.');
-		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 'two']), 400, 'Use a positive native identifier.');
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 2, 'cardId' => 99]), 404, 'This card is not on the board. Call the tool with boardId only to get the list with the IDs.');
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 'two']), 400, 'Use the ID from the list, as a number. Call the tool without boardId to get the list.');
+		$this->refused(fn () => $provider->read('deck', 0, ['boardId' => 2, 'cardId' => 0]), 400, 'Use the ID from the list, as a number. Call the tool without cardId to get the list.');
 		$this->refused(fn () => $provider->read('deck', 0, ['board' => 2]), 400, 'Use only boardId, stackId and cardId.');
 	}
 

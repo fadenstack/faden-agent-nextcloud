@@ -251,6 +251,25 @@ final class FormsReadTest extends TestCase {
 		self::assertSame([['closed', '2026-12-22T00:40:00Z'], ['archived', null], ['unknown', null]], array_map(static fn ($f) => [$f['state'], $f['expires']], $forms));
 	}
 
+	/** A form ID not in the two lists names the next step; a form ID that is not a number too. */
+	public function testAnIdNotInTheListNamesTheNextStep(): void {
+		$owned = self::entries('5.5.1', 'owned');
+		self::assertSame([403, 'This form is not among your forms. Call the tool without formId to get the list with the IDs.'],
+			self::problem(fn () => $this->plan('5.5.1', 'alice', $owned, [])->read('forms', ['formId' => 999])));
+		self::assertSame([400, 'Use the ID from the list, as a number. Call the tool without formId to get the list.'],
+			self::problem(fn () => $this->plan('5.5.1', 'alice', $owned, [])->read('forms', ['formId' => '7'])));
+	}
+
+	/** @return array{0: int, 1: string} the status and the text of a refusal */
+	private static function problem(callable $read): array {
+		try {
+			$read();
+		} catch (Problem $problem) {
+			return [$problem->status, $problem->getMessage()];
+		}
+		self::fail('The read was not refused.');
+	}
+
 	/** A form whose expiry is below 0 or out of range is listed without one. */
 	public function testAFormWithAnOddExpiryIsListed(): void {
 		$shape = self::entries('5.5.1', 'owned')[0];

@@ -32,7 +32,7 @@ final class TablesRead {
 		}
 		$selection = [];
 		if (array_key_exists('tableId', $args)) {
-			$selection['tableId'] = self::id($args['tableId']);
+			$selection['tableId'] = ContentAuthority::argumentId($args['tableId'], 'tableId');
 		}
 		if (array_key_exists('offset', $args)) {
 			if (!isset($selection['tableId'])) {
@@ -56,7 +56,7 @@ final class TablesRead {
 		$id = $selection['tableId'];
 		$table = array_values(array_filter($tables, static fn (array $table): bool => $table['id'] === $id))[0] ?? null;
 		if ($table === null) {
-			throw new Problem('This table is not among your tables.', 404);
+			throw new Problem('This table is not among your tables. Call the tool without tableId to get the list with the IDs.', 404);
 		}
 		if (!$inScope($table)) {
 			throw new Problem('This table is outside the configured scope.', 403);
@@ -244,12 +244,5 @@ final class TablesRead {
 			'resourceId' => 'nextcloud:tables:' . rtrim(strtr(base64_encode($collection . "\0" . $filename), '+/', '-_'), '='),
 			'revision' => StructuredProvider::digest([$policy['policyVersion'], $snapshot]), 'policyVersion' => $policy['policyVersion'],
 			'sourceClass' => $policy['sourceClass'], 'audience' => 'unknown', 'filename' => $filename]];
-	}
-
-	private static function id(mixed $value): int {
-		if (!is_int($value) || $value < 1 || $value > 999999999999999) {
-			throw new Problem('Use a positive native identifier.', 400);
-		}
-		return $value;
 	}
 }

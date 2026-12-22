@@ -42,8 +42,8 @@ final class CollectivesRead {
 			throw new Problem('Search the page titles with query together with collectiveId, and without pageId.', 400);
 		}
 		$query = array_key_exists('query', $args) ? trim(ContentPlan::text($args['query'], 200, true)) : '';
-		$wanted = isset($args['collectiveId']) ? ContentAuthority::id($args['collectiveId']) : null;
-		$page = isset($args['pageId']) ? ContentAuthority::id($args['pageId']) : null;
+		$wanted = isset($args['collectiveId']) ? ContentAuthority::argumentId($args['collectiveId'], 'collectiveId') : null;
+		$page = isset($args['pageId']) ? ContentAuthority::argumentId($args['pageId'], 'pageId') : null;
 		$personal = in_array('personal', $policy['collections'], true);
 		$inScope = static fn (array $collective): bool => $personal || in_array((string)$collective['id'], $policy['collections'], true);
 		$all = $this->native->request($policy, 'collectives', 'list');
@@ -59,7 +59,7 @@ final class CollectivesRead {
 		}
 		$collective = array_values(array_filter($collectives, static fn (array $c): bool => $c['id'] === $wanted))[0] ?? null;
 		if ($collective === null) {
-			throw new Problem('This collective is not among your collectives.', 404);
+			throw new Problem('This collective is not among your collectives. Call the tool without collectiveId to get the list with the IDs.', 404);
 		}
 		if (!$inScope($collective)) {
 			throw new Problem('This collective is outside the configured scope.', 403);
@@ -77,7 +77,7 @@ final class CollectivesRead {
 		}
 		$entry = array_values(array_filter($pages, static fn (array $p): bool => $p['id'] === $page))[0] ?? null;
 		if ($entry === null) {
-			throw new Problem('This page is not among the pages of this collective.', 404);
+			throw new Problem('This page is not among the pages of this collective. Call the tool with collectiveId only to get the list with the IDs.', 404);
 		}
 		$read = $this->native->noteText($policy, $page);
 		if ($read['text'] === null) {

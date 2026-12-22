@@ -93,7 +93,7 @@ final class ContentPlan {
 			// Bind the resulting public authority, rather than the pre-initialization path.
 			$value = $this->native->collection($provider, $id, $audit);
 			if (isset($args['noteId'])) {
-				[$snapshot, $class, $audience] = $this->note($policy, $notes, ContentAuthority::id($args['noteId']), $args['part'] ?? 1);
+				[$snapshot, $class, $audience] = $this->note($policy, $notes, ContentAuthority::argumentId($args['noteId'], 'noteId'), $args['part'] ?? 1);
 			} else {
 				$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category)
 					&& ($query === '' || mb_stripos($note['title'], $query) !== false)));
@@ -158,7 +158,7 @@ final class ContentPlan {
 	private function note(array $policy, array $notes, int $id, mixed $part): array {
 		$entry = array_values(array_filter($notes, static fn (array $note): bool => $note['id'] === $id))[0] ?? null;
 		if ($entry === null) {
-			throw new Problem('This note is not among your notes.', 404);
+			throw new Problem('This note is not among your notes. Call the tool without noteId to get the list with the IDs.', 404);
 		}
 		$read = $this->native->noteText($policy, $id);
 		if ($read['text'] === null) {

@@ -177,6 +177,17 @@ final class ContentAuthority {
 		}
 		return $data;
 	}
+	/**
+	 * An ID a read tool was given, by its name: a positive number, as the tool's list gives it. Otherwise the refusal
+	 * names the next step, so a small model asks for the list instead of guessing again.
+	 */
+	public static function argumentId(mixed $value, string $name): int {
+		if (!is_int($value) || $value < 1 || $value > 999999999999999) {
+			throw new Problem('Use the ID from the list, as a number. Call the tool without ' . $name . ' to get the list.', 400);
+		}
+		return $value;
+	}
+
 	public static function id(mixed $value): int {
 		if (!is_int($value) || $value < 1 || $value > 999999999999999) {
 			throw new Problem('Use a positive native content identifier.', 400);

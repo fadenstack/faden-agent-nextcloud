@@ -46,9 +46,9 @@ final class FormsRead {
 			$part['entries'] = array_column($part['entries'], 'form');
 			return [NativeList::answer('forms', $part, 0, self::MORE), 'unknown'];
 		}
-		$id = ContentAuthority::id($args['formId']);
+		$id = ContentAuthority::argumentId($args['formId'], 'formId');
 		if (!isset($listed[$id])) {
-			throw new Problem('This form is not among your forms.', 403);
+			throw new Problem('This form is not among your forms. Call the tool without formId to get the list with the IDs.', 403);
 		}
 		$form = $this->native->request($policy, 'forms', 'metadata', $id);
 		if (!is_array($form)) {

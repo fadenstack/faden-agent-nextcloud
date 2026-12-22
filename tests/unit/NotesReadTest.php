@@ -446,6 +446,25 @@ final class NotesReadTest extends TestCase {
 		self::assertSame(range(4000, 3949), array_values(array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000)));
 	}
 
+	/** A note ID not in the list names the next step; a note ID that is not a number too. */
+	public function testAnIdNotInTheListNamesTheNextStep(): void {
+		$list = self::list('6.1.2');
+		self::assertSame([404, 'This note is not among your notes. Call the tool without noteId to get the list with the IDs.'],
+			self::problem(fn () => $this->plan('6.1.2', $list)->read('notes', ['noteId' => 999999])));
+		self::assertSame([400, 'Use the ID from the list, as a number. Call the tool without noteId to get the list.'],
+			self::problem(fn () => $this->plan('6.1.2', $list)->read('notes', ['noteId' => '1'])));
+	}
+
+	/** @return array{0: int, 1: string} the status and the text of a refusal */
+	private static function problem(callable $read): array {
+		try {
+			$read();
+		} catch (Problem $problem) {
+			return [$problem->status, $problem->getMessage()];
+		}
+		self::fail('The read was not refused.');
+	}
+
 	/** A note with an odd date (0, below 0, out of range) is listed without a date; the list is answered. */
 	public function testANoteWithAnOddDateIsListedWithoutADate(): void {
 		$list = self::list('6.1.2', 4);

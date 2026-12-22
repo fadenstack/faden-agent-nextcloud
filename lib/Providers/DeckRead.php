@@ -32,7 +32,7 @@ final class DeckRead {
 		$selection = [];
 		foreach (self::ARGS as $name) {
 			if (array_key_exists($name, $args)) {
-				$selection[$name] = self::id($args[$name]);
+				$selection[$name] = ContentAuthority::argumentId($args[$name], $name);
 			}
 		}
 		if (!isset($selection['boardId']) && isset($selection['cardId'])) {
@@ -56,7 +56,7 @@ final class DeckRead {
 		$id = $selection['boardId'];
 		$board = array_values(array_filter($boards, static fn (array $board): bool => $board['id'] === $id))[0] ?? null;
 		if ($board === null) {
-			throw new Problem('This board is not among your boards.', 404);
+			throw new Problem('This board is not among your boards. Call the tool without boardId to get the list with the IDs.', 404);
 		}
 		if (!$inScope($board)) {
 			throw new Problem('This board is outside the configured scope.', 403);
@@ -71,7 +71,7 @@ final class DeckRead {
 		if (isset($selection['stackId'])) {
 			$stacks = array_values(array_filter($stacks, static fn (array $stack): bool => $stack['id'] === $selection['stackId']));
 			if ($stacks === []) {
-				throw new Problem('This list is not on the board.', 404);
+				throw new Problem('This list is not on the board. Call the tool with boardId only to get the list with the IDs.', 404);
 			}
 		}
 		$cards = [];
@@ -87,7 +87,7 @@ final class DeckRead {
 		if (isset($selection['cardId'])) {
 			$listed = array_values(array_filter($cards, static fn (array $card): bool => $card['id'] === $selection['cardId']))[0] ?? null;
 			if ($listed === null) {
-				throw new Problem('This card is not on the board.', 404);
+				throw new Problem('This card is not on the board. Call the tool with boardId only to get the list with the IDs.', 404);
 			}
 			$card = $this->native->request($policy, 'deck', 'card', $id, $listed['id'], $listed['stackId']);
 			$value = self::card($card) + ['text' => NativeFields::pick($card, ['text' => '?string@description'])['text'] ?? ''];
@@ -128,12 +128,5 @@ final class DeckRead {
 			'resourceId' => 'nextcloud:deck:' . rtrim(strtr(base64_encode($collection . "\0" . $filename), '+/', '-_'), '='),
 			'revision' => StructuredProvider::digest([$policy['policyVersion'], $snapshot]), 'policyVersion' => $policy['policyVersion'],
 			'sourceClass' => $policy['sourceClass'], 'audience' => 'unknown', 'filename' => $filename]];
-	}
-
-	private static function id(mixed $value): int {
-		if (!is_int($value) || $value < 1 || $value > 999999999999999) {
-			throw new Problem('Use a positive native identifier.', 400);
-		}
-		return $value;
 	}
 }

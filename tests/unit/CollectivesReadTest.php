@@ -349,6 +349,29 @@ final class CollectivesReadTest extends TestCase {
 		self::assertCount(500, array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000));
 	}
 
+	/** An ID not in the list names the next step: the same text for someone else's collective and one that does not exist. */
+	public function testAnIdNotInTheListNamesTheNextStep(): void {
+		$collective = 'This collective is not among your collectives. Call the tool without collectiveId to get the list with the IDs.';
+		self::assertSame([404, $collective], self::problem(fn () => $this->plan('4.9.0')->read('collectives', ['collectiveId' => 999])));
+		self::assertSame([404, $collective], self::problem(fn () => $this->plan('4.9.0', actor: 'bob')->read('collectives', ['collectiveId' => 2])));
+		self::assertSame([404, 'This page is not among the pages of this collective. Call the tool with collectiveId only to get the list with the IDs.'],
+			self::problem(fn () => $this->plan('4.9.0')->read('collectives', ['collectiveId' => 1, 'pageId' => 999])));
+		self::assertSame([400, 'Use the ID from the list, as a number. Call the tool without collectiveId to get the list.'],
+			self::problem(fn () => $this->plan('4.9.0')->read('collectives', ['collectiveId' => '1'])));
+		self::assertSame([400, 'Use the ID from the list, as a number. Call the tool without pageId to get the list.'],
+			self::problem(fn () => $this->plan('4.9.0')->read('collectives', ['collectiveId' => 1, 'pageId' => 0])));
+	}
+
+	/** @return array{0: int, 1: string} the status and the text of a refusal */
+	private static function problem(callable $read): array {
+		try {
+			$read();
+		} catch (Problem $problem) {
+			return [$problem->status, $problem->getMessage()];
+		}
+		self::fail('The read was not refused.');
+	}
+
 	/** A page with an odd date is listed without one, after the pages with a date. */
 	public function testAPageWithAnOddDateIsListedWithoutADate(): void {
 		$pages = self::pages('4.9.0', 3);
