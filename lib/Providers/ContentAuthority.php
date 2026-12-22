@@ -65,29 +65,15 @@ final class ContentAuthority {
 		}
 		return $value;
 	}
-	public static function boundedList(mixed $value, int $limit = 50): array {
-		if (!is_array($value) || !array_is_list($value) || count($value) > $limit) {
-			throw new Problem('Narrow the native content collection.', 413);
-		}
-		$seen = [];
-		foreach ($value as $item) {
-			$id = self::id($item['id'] ?? null);
-			if (isset($seen[$id])) {
-				throw new Problem('Duplicate native content membership.', 503);
-			}
-			$seen[$id] = true;
-		}
-		return $value;
-	}
 	public static function assertFormMembership(array $form, int $id): void {
 		if (($form['id'] ?? null) !== $id) {
 			throw new Problem('Unverified native form membership.', 503);
 		}
-		foreach (self::boundedList($form['questions'] ?? null) as $question) {
+		foreach (NativeList::entries($form['questions'] ?? null) as $question) {
 			if (($question['formId'] ?? null) !== $id || !is_string($question['type'] ?? null) || !is_string($question['text'] ?? null) || !is_bool($question['isRequired'] ?? null)) {
 				throw new Problem('Unverified native question membership.', 503);
 			}
-			foreach (self::boundedList($question['options'] ?? null) as $option) {
+			foreach (NativeList::entries($question['options'] ?? null) as $option) {
 				if (($option['questionId'] ?? null) !== $question['id'] || !is_string($option['text'] ?? null)) {
 					throw new Problem('Unverified native option membership.', 503);
 				}
@@ -141,7 +127,7 @@ final class ContentAuthority {
 		$audience = 'unknown';
 		if ($provider === 'collectives') {
 			$all = $this->request($policy, $provider, 'list');
-			$items = self::boundedList($all['collectives'] ?? null, 100);
+			$items = NativeList::entries($all['collectives'] ?? null);
 			$data = array_values(array_filter($items, static fn ($c) => (string)$c['id'] === $id))[0] ?? null;
 			if (!$data || ($data['trashTimestamp'] ?? null) !== null || ($data['isPageShare'] ?? true) !== false || !is_bool($data['canEdit'] ?? null) || !is_string($data['name'] ?? null)) {
 				throw new Problem('Current collective membership is required.', 403);
@@ -163,7 +149,7 @@ final class ContentAuthority {
 			$audience = $this->privateForm($data, $policy['actor']) ? 'private' : 'unknown';
 			$authority = array_intersect_key($data, array_flip(['id', 'ownerId', 'access', 'shares', 'permissions', 'isAnonymous', 'state', 'expires', 'confirmationEmailEnabled', 'fileId', 'fileFormat']));
 		} elseif ($provider === 'forms') {
-			$data = self::boundedList($this->request($policy, $provider, 'list'));
+			$data = NativeList::entries($this->request($policy, $provider, 'list'));
 			// Native type=owned is checked again against each full form before use.
 			// Public OCP configuration/group interfaces, matching the pinned Forms
 			// creation policy. The native POST independently enforces the same rule.
@@ -199,7 +185,7 @@ final class ContentAuthority {
 	 */
 	public function assertListedForm(array $policy, int $id): void {
 		foreach (['list', 'list_shared'] as $operation) {
-			foreach (self::boundedList($this->request($policy, 'forms', $operation)) as $form) {
+			foreach (NativeList::entries($this->request($policy, 'forms', $operation)) as $form) {
 				if ($form['id'] === $id) {
 					return;
 				}

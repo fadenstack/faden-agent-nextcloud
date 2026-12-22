@@ -15,6 +15,7 @@ use OCP\IRequest;
 use OCP\ISession;
 use OCP\IUser;
 use OCP\IUserSession;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class NativeApiBridgeTest extends TestCase {
@@ -156,6 +157,47 @@ final class NativeApiBridgeTest extends TestCase {
 		} catch (Problem $error) {
 			self::assertSame(413, $error->status);
 			self::assertFalse(is_resource($body));
+		}
+	}
+
+	public static function sizes(): array {
+		$list = static fn () => NativeRequest::content('alice', 'notes', 'list');
+		return [
+			'a list above the limit for other answers' => [$list, NativeApiBridge::MAX_BYTES + 1, true],
+			'a list of 4 MB' => [$list, NativeRequest::LIST_BYTES, true],
+			'a list above 4 MB' => [$list, NativeRequest::LIST_BYTES + 1, false],
+			'the pages of a collective' => [static fn () => NativeRequest::content('alice', 'collectives', 'pages', 3), NativeApiBridge::MAX_BYTES + 1, true],
+			'the lists and cards of a board' => [static fn () => NativeRequest::structured('alice', 'deck', 'stacks', 3), NativeApiBridge::MAX_BYTES + 1, true],
+			'the rows of a table' => [static fn () => NativeRequest::structured('alice', 'tables', 'rows', 3), NativeApiBridge::MAX_BYTES + 1, true],
+			'one note' => [static fn () => NativeRequest::content('alice', 'notes', 'note', 0, 5), NativeApiBridge::MAX_BYTES + 1, false],
+			'one card' => [static fn () => NativeRequest::structured('alice', 'deck', 'card', 3, 4, 2), NativeApiBridge::MAX_BYTES + 1, false],
+			'the answers of a form' => [static fn () => NativeRequest::content('alice', 'forms', 'submissions', 3), NativeApiBridge::MAX_BYTES + 1, false],
+		];
+	}
+
+	/**
+	 * The server takes up to 4 MB from an app's list, so a long list is answered in part instead of refused
+	 * (NativeList). Other answers keep the 512 KB limit. With and without a Content-Length header.
+	 */
+	#[DataProvider('sizes')]
+	public function testAListMayBeLargerThanOtherAnswers(callable $route, int $bytes, bool $accepted): void {
+		foreach ([true, false] as $announced) {
+			[$bridge, $client] = $this->fixture();
+			$body = fopen('php://temp', 'r+');
+			fwrite($body, str_repeat('x', $bytes));
+			rewind($body);
+			$response = $this->createMock(IResponse::class);
+			$response->method('getStatusCode')->willReturn(200);
+			$response->method('getBody')->willReturn($body);
+			$response->method('getHeader')->willReturnCallback(static fn ($key) => $key === 'Content-Length' && $announced ? (string)$bytes : '');
+			$client->method('request')->willReturn($response);
+			try {
+				self::assertSame($bytes, strlen($bridge->send($route())['body']));
+				self::assertTrue($accepted, 'An answer above its limit was accepted.');
+			} catch (Problem $error) {
+				self::assertFalse($accepted, 'A list within 4 MB was refused.');
+				self::assertSame(413, $error->status);
+			}
 		}
 	}
 

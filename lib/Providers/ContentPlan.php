@@ -55,9 +55,11 @@ final class ContentPlan {
 		};
 		$value = $this->native->collection($provider, $id, $audit);
 		if ($provider === 'collectives') {
-			$pages = ContentAuthority::boundedList($this->native->request($policy, $provider, 'pages', (int)$id)['pages'] ?? null, 100);
-			$pages = array_map(static fn ($p) => array_intersect_key($p, array_flip(['id', 'parentId', 'title', 'timestamp', 'size', 'fileName', 'filePath'])), $pages);
-			$snapshot = ['collective' => array_intersect_key($value['data'], array_flip(['id', 'name', 'canEdit', 'level'])), 'pages' => $pages];
+			// Up to 100 page titles; a larger collective is answered in part.
+			$pages = NativeList::part(NativeList::entries($this->native->request($policy, $provider, 'pages', (int)$id)['pages'] ?? null), 100);
+			$pages['entries'] = array_map(static fn ($p) => array_intersect_key($p, array_flip(['id', 'parentId', 'title', 'timestamp', 'size', 'fileName', 'filePath'])), $pages['entries']);
+			$snapshot = ['collective' => array_intersect_key($value['data'], array_flip(['id', 'name', 'canEdit', 'level'])),
+				...NativeList::answer('pages', $pages, 0, 'The collective has more pages than the 100 shown. Ask for a page by its ID, or name the page you are looking for.')];
 		} elseif ($provider === 'forms') {
 			if ($id === 'personal') {
 				$snapshot = ['forms' => array_map(static fn ($f) => array_intersect_key($f, array_flip(['id', 'title', 'permissions', 'state', 'submissionCount'])), $value['data'])];
@@ -68,7 +70,7 @@ final class ContentPlan {
 			}
 		} elseif ($provider === 'notes') {
 			$category = isset($args['category']) ? self::text($args['category'], 200, true) : null;
-			$notes = ContentAuthority::boundedList($this->native->request($policy, $provider, 'list'));
+			$notes = NativeList::entries($this->native->request($policy, $provider, 'list'));
 			// Native first-use discovery can initialize the configured Notes folder.
 			// Bind the resulting public authority, rather than the pre-initialization path.
 			$value = $this->native->collection($provider, $id, $audit);
@@ -80,11 +82,16 @@ final class ContentPlan {
 				self::text($note['content'] ?? null, 65536, true);
 				self::text($note['title'] ?? null, 255);
 			}
-			$snapshot = ['notes' => $notes, 'destination' => $value['data']['notesPath'], 'audience' => 'unknown'];
+			// The 50 notes changed last; more are answered in part.
+			$part = NativeList::part($notes, NativeList::LIMIT, static fn (array $note): int => -(is_int($note['modified'] ?? null) ? $note['modified'] : 0));
+			$snapshot = [...NativeList::answer('notes', $part, 0, 'More notes match than the 50 shown, which are the ones changed last. Choose a category to see others.'),
+				'destination' => $value['data']['notesPath'], 'audience' => 'unknown'];
 		} else {
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';
-			$items = ContentAuthority::boundedList($this->native->request($policy, $provider, 'list')['data'] ?? null);
-			$snapshot = ['bookmarks' => array_values(array_filter($items, static fn ($b) => $query === '' || mb_stripos(($b['title'] ?? '') . ' ' . ($b['url'] ?? ''), $query) !== false)), 'complete' => true];
+			$items = NativeList::entries($this->native->request($policy, $provider, 'list')['data'] ?? null);
+			$items = array_values(array_filter($items, static fn ($b) => $query === '' || mb_stripos(($b['title'] ?? '') . ' ' . ($b['url'] ?? ''), $query) !== false));
+			// The app sends at most 51; the 51st only tells that there are more.
+			$snapshot = NativeList::answer('bookmarks', NativeList::part($items), 0, 'There are more bookmarks than the 50 shown. Search with query to find others.');
 		}
 		if ($this->native->policy($provider, $audit)['policyVersion'] !== $policy['policyVersion']) {
 			throw new Problem('The content policy changed.', 409);

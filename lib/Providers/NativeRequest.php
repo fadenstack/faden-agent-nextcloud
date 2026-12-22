@@ -8,6 +8,10 @@ use OCA\FadenstackAgent\Service\Problem;
 
 /** Closed route constructors. No browser/model-supplied URL, method or headers. */
 final class NativeRequest {
+	/** What the server takes from an app's list. Only the part of it the answer names goes to the AI (NativeList). */
+	public const LIST_BYTES = 4194304;
+	/** The read operations that answer with a list; they may use LIST_BYTES. */
+	private const LISTS = ['content' => ['list', 'list_shared', 'pages', 'trash', 'questions'], 'structured' => ['columns', 'rows', 'stacks']];
 	private function __construct(
 		public readonly string $actor,
 		public readonly string $method,
@@ -15,6 +19,7 @@ final class NativeRequest {
 		public readonly string $body,
 		public readonly array $headers,
 		public readonly bool $emptyHistory = false,
+		public readonly bool $list = false,
 	) {
 	}
 
@@ -168,12 +173,12 @@ final class NativeRequest {
 		return self::jsonRequest($actor, 'GET', '/ocs/v2.php/apps/spreed/api/v4/room?format=json&noStatusUpdate=1&includeStatus=false&includeLastMessage=false', []);
 	}
 
-	private static function jsonRequest(string $actor, string $method, string $path, array $payload, bool $emptyHistory = false): self {
+	private static function jsonRequest(string $actor, string $method, string $path, array $payload, bool $emptyHistory = false, bool $list = false): self {
 		$body = $method === 'GET' ? '' : json_encode($payload ?: new \stdClass(), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 		if (strlen($body) > 131072) {
 			throw new Problem('Narrow the native communications payload.', 413);
 		}
-		return new self($actor, $method, $path, $body, ['Accept' => 'application/json', 'Content-Type' => 'application/json'], $emptyHistory);
+		return new self($actor, $method, $path, $body, ['Accept' => 'application/json', 'Content-Type' => 'application/json'], $emptyHistory, $list);
 	}
 
 	/** Closed content APIs. Membership and native permissions are resolved separately. */
@@ -242,7 +247,7 @@ final class NativeRequest {
 		if (array_diff(array_keys($payload), $keys)) {
 			throw new Problem('Unexpected native content fields.', 400);
 		}
-		return self::jsonRequest($actor, $method, $base . $path, $payload);
+		return self::jsonRequest($actor, $method, $base . $path, $payload, list: in_array($operation, self::LISTS['content'], true));
 	}
 
 	public static function mailAttachment(string $actor, int $messageId, string $part): self {
@@ -298,7 +303,8 @@ final class NativeRequest {
 		if (strlen($body) > 65536) {
 			throw new Problem('Narrow the native mutation.', 413);
 		}
-		return new self($actor, $method, $base . $path, $body, ['Accept' => 'application/json', 'Content-Type' => 'application/json']);
+		return new self($actor, $method, $base . $path, $body, ['Accept' => 'application/json', 'Content-Type' => 'application/json'],
+			list: in_array($operation, self::LISTS['structured'], true));
 	}
 
 	/** Fixed same-instance Files operation; only our authenticated guard consumes this ticket. */

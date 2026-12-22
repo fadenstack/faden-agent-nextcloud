@@ -89,12 +89,14 @@ final class NativeApiBridge {
 			if (($status < 200 || $status >= 300) && !($status === 304 && $request->emptyHistory)) {
 				throw new Problem('The native provider returned an unsuccessful response.', 503);
 			}
+			// A list may be larger; only the part the answer names goes on to the AI (NativeList).
+			$limit = $request->list ? NativeRequest::LIST_BYTES : self::MAX_BYTES;
 			$length = $response->getHeader('Content-Length');
-			if ($length !== '' && (!ctype_digit($length) || (float)$length > self::MAX_BYTES)) {
+			if ($length !== '' && (!ctype_digit($length) || (float)$length > $limit)) {
 				throw new Problem('Narrow the native provider request.', 413);
 			}
-			$raw = is_resource($body) ? stream_get_contents($body, self::MAX_BYTES + 1) : $body;
-			if (!is_string($raw) || strlen($raw) > self::MAX_BYTES) {
+			$raw = is_resource($body) ? stream_get_contents($body, $limit + 1) : $body;
+			if (!is_string($raw) || strlen($raw) > $limit) {
 				throw new Problem('Narrow the native provider request.', 413);
 			}
 			if ($status === 304 && $raw !== '') {

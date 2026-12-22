@@ -293,7 +293,7 @@ final class ContentProvider {
 		}
 		$id = $p['operation'] === 'delete_page' ? $p['itemId'] : ContentAuthority::id($response['page']['id'] ?? null);
 		$pages = $this->native->request($policy, 'collectives', $p['operation'] === 'delete_page' ? 'trash' : 'pages', (int)$p['collectionId'])['pages'] ?? null;
-		$pages = ContentAuthority::boundedList($pages, 100);
+		$pages = NativeList::entries($pages);
 		$actual = array_values(array_filter($pages, static fn ($page) => $page['id'] === $id))[0] ?? null;
 		if (!$actual || ($p['operation'] === 'create_page' && (($actual['title'] ?? null) !== $p['payload']['title'] || ($actual['parentId'] ?? null) !== $p['itemId']))) {
 			throw new Problem('The native page result could not be verified.', 503);
@@ -364,7 +364,7 @@ final class ContentProvider {
 				$expected[$recipe['question']]['options'] = $q['options'];
 			}
 		}
-		$questions = ContentAuthority::boundedList($form['questions'] ?? null);
+		$questions = NativeList::entries($form['questions'] ?? null);
 		if (count($questions) !== count($expected)) {
 			throw new Problem('The native partial question set changed.', 409);
 		}
