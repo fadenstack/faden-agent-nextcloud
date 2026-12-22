@@ -76,6 +76,11 @@ final class NativeFieldsTest extends TestCase {
 		self::assertSame(['url' => 'https://example.com/'], NativeFields::pick(['url' => 'https://user@example.com/'], $spec));
 		self::assertSame(['url' => 'https://example.com/@me'], NativeFields::pick(['url' => 'https://example.com/@me'], $spec));
 		self::assertSame(['url' => 'mailto:team@example.com'], NativeFields::pick(['url' => 'mailto:team@example.com'], $spec));
+		// A password may hold an '@': everything up to the last '@' before the first '/', '?' or '#' goes.
+		self::assertSame(['url' => 'https://example.org'], NativeFields::pick(['url' => 'https://user:p@ss@example.org'], $spec));
+		self::assertSame(['url' => 'https://example.org/a@b?c=d@e#f@g'], NativeFields::pick(['url' => 'https://u@s:p@ss@example.org/a@b?c=d@e#f@g'], $spec));
+		self::assertSame(['url' => 'https://example.org?to=a@b'], NativeFields::pick(['url' => 'https://example.org?to=a@b'], $spec));
+		self::assertSame(['url' => 'https://example.org#a@b'], NativeFields::pick(['url' => 'https://example.org#a@b'], $spec));
 	}
 
 	public function testOtherTypes(): void {

@@ -71,7 +71,8 @@ final class NativeFields {
 			'scalar' => is_scalar($value) ? $value : throw self::unexpected(),
 			'strings' => is_array($value) && array_is_list($value) && array_filter($value, 'is_string') === $value ? $value : throw self::unexpected(),
 			'utc' => self::utc($value, $optional),
-			'url' => is_string($value) ? (string)preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#@]*@~i', '$1', $value) : throw self::unexpected(),
+			// The user part ends at the last '@' before the first '/', '?' or '#': a password may hold an '@' too.
+			'url' => is_string($value) ? (string)preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#]*@~i', '$1', $value) : throw self::unexpected(),
 			'list' => self::list($value, $type[1]),
 			'object' => self::pick($value, $type[1]),
 			default => throw new \LogicException('Unknown field type.'),
