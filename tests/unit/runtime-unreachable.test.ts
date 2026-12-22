@@ -162,6 +162,50 @@ describe('five minutes without a good check', () => {
 		expect(host.dispose).not.toHaveBeenCalled()
 	})
 
+	it('takes the chat off the screen when the clock is set back before the last good check, and keeps it off', async () => {
+		const { runtime, host } = started()
+		get.mockRejectedValue(lost())
+		await vi.advanceTimersByTimeAsync(MINUTE)
+		vi.setSystemTime(Date.now() - 60 * MINUTE)
+		await vi.advanceTimersByTimeAsync(1000)
+		expect([runtime.state.host === host, runtime.state.hidden]).toEqual([true, true])
+		await vi.advanceTimersByTimeAsync(30 * MINUTE)
+		expect(runtime.state.hidden).toBe(true)
+		get.mockResolvedValue({ data: initial })
+		await vi.advanceTimersByTimeAsync(15000)
+		expect([runtime.state.host === host, runtime.state.hidden, runtime.state.unreachable]).toEqual([true, false, false])
+	})
+
+	it('counts the five minutes by the steady clock too: a clock set back by a few minutes does not stretch them', async () => {
+		const { runtime } = started()
+		get.mockRejectedValue(lost())
+		await vi.advanceTimersByTimeAsync(4 * MINUTE)
+		// The wall clock now says one minute since the last good check, the steady clock four.
+		vi.setSystemTime(Date.now() - 3 * MINUTE)
+		await vi.advanceTimersByTimeAsync(MINUTE - 1000)
+		expect(runtime.state.hidden).toBe(false)
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(runtime.state.hidden).toBe(true)
+	})
+
+	it('notices waking with the tab in front within a second, without a visibilitychange, and checks at once', async () => {
+		const { runtime, host } = started()
+		get.mockRejectedValue(lost())
+		vi.setSystemTime(Date.now() + 8 * 60 * MINUTE)
+		await vi.advanceTimersByTimeAsync(1000)
+		expect([runtime.state.host === host, runtime.state.hidden, runtime.state.unreachable]).toEqual([true, true, true])
+		expect(get).toHaveBeenCalledTimes(1)
+	})
+
+	it('brings the chat back right after waking when Nextcloud answers the check on waking', async () => {
+		const { runtime, host } = started()
+		get.mockResolvedValue({ data: initial })
+		vi.setSystemTime(Date.now() + 8 * 60 * MINUTE)
+		await vi.advanceTimersByTimeAsync(1000)
+		expect(get).toHaveBeenCalledTimes(1)
+		expect([runtime.state.host === host, runtime.state.hidden, runtime.state.unreachable]).toEqual([true, false, false])
+	})
+
 	it('starts the five minutes again with each good check', async () => {
 		const { runtime } = started()
 		get.mockRejectedValue(lost())

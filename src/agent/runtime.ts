@@ -10,10 +10,17 @@ import { currentEngineSurface } from '../workspace/engineSurface.ts'
 
 /**
  * Without a good session check for this long, the chat leaves the screen; it stays in memory, and a good check for the
- * same person and setup brings it back. Measured by the clock (Date.now), not by timers, which stand still while a
- * laptop sleeps.
+ * same person and setup brings it back. Measured by two clocks, not by timers, which stand still while a laptop sleeps:
+ * the wall clock (Date.now), which goes on during a sleep, and the steady clock (performance.now), which a clock set
+ * back does not move. Either one at the limit counts, and so does a wall clock set back before the last good check.
  */
 export const UNANSWERED_LIMIT_MS = 5 * 60 * 1000
+
+/** How often the panel looks at the clocks: the chat leaves the screen within a second of the limit. */
+const CLOCK_TICK_MS = 1000
+
+/** A look at the clocks this much later than due: the computer slept, and the session is checked at once. */
+const WAKE_GAP_MS = 10 * 1000
 
 /** One runtime per authenticated page, retained when Files unmounts a tab. */
 export function createRuntime(config: Identity) {
@@ -24,9 +31,15 @@ export function createRuntime(config: Identity) {
 	// hidden: no good check for UNANSWERED_LIMIT_MS; the chat is off the screen, but kept.
 	const state = shallowReactive({ host: undefined as NextcloudAgent | undefined, signedIn: false, checking: false, error: '', reload: false, unreachable: false, hidden: false })
 	let retry: ReturnType<typeof setTimeout> | undefined
-	// The last good check, or the start of the chat.
-	let answered = Date.now()
-	const overdue = () => Date.now() - answered >= UNANSWERED_LIMIT_MS
+	// The last good check, or the start of the chat, by both clocks.
+	let answered = { wall: Date.now(), steady: performance.now() }
+	const answeredNow = () => {
+		answered = { wall: Date.now(), steady: performance.now() }
+	}
+	const overdue = () => {
+		const wall = Date.now() - answered.wall
+		return wall < 0 || wall >= UNANSWERED_LIMIT_MS || performance.now() - answered.steady >= UNANSWERED_LIMIT_MS
+	}
 	const ensure = () => {
 		if (!state.host) {
 			state.host = markRaw(new NextcloudAgent({ ...config, locale: getCanonicalLocale(), language: getLanguage().replaceAll('_', '-') }, files, undefined, workspace))
@@ -55,7 +68,7 @@ export function createRuntime(config: Identity) {
 		}
 		try {
 			await files.assertIdentity()
-			answered = Date.now()
+			answeredNow()
 			state.unreachable = false
 			state.hidden = false
 		} catch (error) {
@@ -82,6 +95,7 @@ export function createRuntime(config: Identity) {
 				// starting again from the old setup and being cleared every 15 s.
 				state.reload = true
 				clearInterval(timer)
+				clearInterval(clock)
 			}
 			clear(errorMessage(error))
 		} finally {
@@ -91,6 +105,23 @@ export function createRuntime(config: Identity) {
 	const timer = setInterval(() => {
 		void verify()
 	}, 15000)
+	// Timers stand still while the computer sleeps. A look at the clocks each second takes the chat off the screen at
+	// the limit, and after a sleep with the tab in front (no visibilitychange) it checks the session at once.
+	let looked = Date.now()
+	const clock = setInterval(() => {
+		const now = Date.now()
+		const woke = now - looked > WAKE_GAP_MS
+		looked = now
+		if (!state.host || state.reload) {
+			return
+		}
+		if (overdue()) {
+			state.hidden = true
+		}
+		if (woke && !document.hidden) {
+			void verify()
+		}
+	}, CLOCK_TICK_MS)
 	const onVisibility = () => {
 		if (!document.hidden) {
 			void verify()
@@ -101,6 +132,7 @@ export function createRuntime(config: Identity) {
 		clear()
 		workspace.dispose()
 		clearInterval(timer)
+		clearInterval(clock)
 		clearTimeout(retry)
 		document.removeEventListener('visibilitychange', onVisibility)
 	}, { once: true })
@@ -108,7 +140,7 @@ export function createRuntime(config: Identity) {
 		if (state.reload) {
 			return
 		}
-		answered = Date.now()
+		answeredNow()
 		state.signedIn = true
 		state.hidden = false
 		state.error = ''
