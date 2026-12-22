@@ -107,8 +107,12 @@ final class ContentPlan {
 				$part = NativeList::part($shown);
 				// Notes left unchecked: the list goes on, and the number withheld is a lower bound.
 				$part['complete'] = $part['complete'] && $checked === count($notes);
-				$snapshot = NativeList::answer('notes', $part, $withheld, 'More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category.',
-					atLeast: !$part['complete']);
+				// Under class rules a search or a category gives no count: search by search, it would tell which titles
+				// the agent may not read. The same note stands with or without a hit.
+				$hidden = ($category !== null || $query !== '') && $this->native->classRules();
+				$snapshot = NativeList::answer('notes', $part, $hidden ? 0 : $withheld,
+					'More notes match than the ' . count($part['entries']) . ' shown, which are the ones changed last. Search the titles with query, or choose a category.',
+					$hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: !$part['complete']);
 			}
 		} else {
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';

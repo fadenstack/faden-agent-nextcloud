@@ -36,6 +36,7 @@ class ScopePolicy {
 		'nc_contacts_list', 'nc_contacts_find', 'nc_contacts_read', 'nc_contacts_create', 'nc_contacts_patch', 'nc_contacts_delete'];
 	private const LIMITS = ['calls' => 30, 'mutations' => 10, 'elapsedMs' => 180000, 'resultBytes' => 262144, 'records' => 200, 'bulkItems' => 20];
 	private const CLASSES = ['standard', 'protected', 'unknown'];
+	private const CLASSES_STRICTEST_FIRST = ['unknown', 'protected', 'standard'];
 	private const AUDIENCES = ['private', 'shared', 'public', 'unknown'];
 
 	/** The app a provider tool belongs to: its name is nc_<app>_<operation>. Null for Files and History tools. */
@@ -57,6 +58,9 @@ class ScopePolicy {
 		return array_values(array_filter([...self::DAV_TOOLS, ...self::STRUCTURED_TOOLS, ...self::COMMUNICATION_TOOLS, ...self::CONTENT_TOOLS,
 			...self::WORKFLOW_TOOLS, ...self::ENGINE_TOOLS, ...self::AGENTFILE_TOOLS], fn (string $tool): bool => self::providerToolActive($tool, $sections)));
 	}
+
+	/** @var ?array<int, list<Node>> the folders of the class rules while a check runs (withRuleFoldersOnce) */
+	private ?array $ruleFolders = null;
 
 	public function __construct(
 		private IConfig $config,
@@ -340,7 +344,7 @@ class ScopePolicy {
 		if ($scope['kind'] === 'file') {
 			return $node instanceof File && $node->getId() === $id;
 		}
-		foreach ($this->nodes($id) as $folder) {
+		foreach ($this->ruleFolders($id) as $folder) {
 			if ($folder instanceof Folder && $folder->isReadable() && $this->within($node, $folder)) {
 				return true;
 			}
@@ -426,12 +430,54 @@ class ScopePolicy {
 	 * refused: an unknown class, a class the policy does not allow, or a protected one without a configured downstream.
 	 */
 	public function readClass(Node $node): string {
+		return $this->readClassOfPlaces([$node]);
+	}
+
+	/**
+	 * The read class of one file in all its places (getById gives each): the strictest class of them counts, and the file
+	 * is refused (403) where readClass() refuses it. No place at all: refused, as no class can be checked.
+	 *
+	 * @param list<Node> $places
+	 */
+	public function readClassOfPlaces(array $places): string {
+		if ($places === []) {
+			throw new Problem('This source is not allowed for the configured agent processing policy.', 403);
+		}
 		$policy = $this->currentPolicy();
-		$class = $this->classification($node);
+		$found = array_map(fn (Node $node): string => $this->classification($node), $places);
+		$class = array_values(array_filter(self::CLASSES_STRICTEST_FIRST, static fn (string $each): bool => in_array($each, $found, true)))[0] ?? 'unknown';
 		if ($class === 'unknown' || !in_array($class, $policy['sourceClasses'], true) || ($class === 'protected' && $policy['downstreamPolicy'] !== 'configured')) {
 			throw new Problem('This source is not allowed for the configured agent processing policy.', 403);
 		}
 		return $class;
+	}
+
+	/**
+	 * Runs `$check` with the folders of the class rules resolved once, for the many files of one answer. Inside a check
+	 * that runs already, it adds nothing.
+	 *
+	 * @template T
+	 * @param callable(): T $check
+	 * @return T
+	 */
+	public function withRuleFoldersOnce(callable $check): mixed {
+		if ($this->ruleFolders !== null) {
+			return $check();
+		}
+		$this->ruleFolders = [];
+		try {
+			return $check();
+		} finally {
+			$this->ruleFolders = null;
+		}
+	}
+
+	/** A rule's folder by its ID: once per check within withRuleFoldersOnce(), else looked up each time. */
+	private function ruleFolders(int $id): array {
+		if ($this->ruleFolders === null) {
+			return $this->nodes($id);
+		}
+		return $this->ruleFolders[$id] ??= $this->nodes($id);
 	}
 
 	/** Disable the read probe only while holding an already-authorized native write stream. */
@@ -450,14 +496,14 @@ class ScopePolicy {
 		$matched = [];
 		foreach ($settings['classificationRules'] as $rule) {
 			// A configured protected folder that cannot be resolved must not silently downgrade a shared child.
-			if ($rule['scope']['kind'] === 'folder' && !$this->nodes($this->id($rule['scope']['resourceId']))) {
+			if ($rule['scope']['kind'] === 'folder' && !$this->ruleFolders($this->id($rule['scope']['resourceId']))) {
 				return 'unknown';
 			}
 			if ($this->matches($node, $rule['scope'])) {
 				$matched[] = $rule['class'];
 			}
 		}
-		foreach (['unknown', 'protected', 'standard'] as $class) {
+		foreach (self::CLASSES_STRICTEST_FIRST as $class) {
 			if (in_array($class, $matched, true)) {
 				return $class;
 			}

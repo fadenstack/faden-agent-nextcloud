@@ -35,24 +35,40 @@ final class ContentAuthority {
 	public const NOTE_DOWNLOAD_OFF = 'This note is in a share with download turned off, so the agent sees its name and details, not its text.';
 	public const NOTE_UNREADABLE = 'The text of this note could not be read, so only its name and details are shown.';
 	public const NOTE_TOO_LARGE = 'This note is larger than the agent reads, so only its name and details are shown.';
+	/** At most this many entries of a list are checked by their files' classes in one answer. */
+	public const CHECKS = 500;
+	/** The note of a searched or narrowed list under class rules, which gives no count of what it leaves out. */
+	public const NOT_SHOWN = 'Entries the agent may not read are not shown.';
 	public const NOTE_NOT_TEXT = 'The text of this note is not plain text, so only its name and details are shown.';
 
 	/**
 	 * A note's text, through the file with the note's ID in the person's files. The file brings the checks of Files: the
 	 * download setting of its share and of every folder above it, its class, and the size limit. Without a file, with
-	 * download turned off, or on an error, the text stays out and `reason` says why: it fails closed. A class that Files
-	 * would refuse is refused (403). ASVS 5.0 V8.2.1: access is checked again on each read.
+	 * download turned off, or on an error, the text stays out and `reason` says why: it fails closed. The class comes
+	 * first, over all places of the file, and the strictest counts: a class that Files would refuse is refused (403), and
+	 * under class rules so is a file that is not found. ASVS 5.0 V8.2.1: access is checked again on each read.
 	 *
 	 * @return array{text: ?string, reason: ?string, class: ?string, audience: string}
 	 */
 	public function noteText(array $policy, int $id): array {
 		$none = static fn (string $reason): array => ['text' => null, 'reason' => $reason, 'class' => null, 'audience' => 'unknown'];
+		$rules = !$this->files->everyClassAllowed();
 		try {
 			$home = $this->root->getUserFolder($policy['actor']);
 			$nodes = array_values(array_filter($home->getById($id), static fn ($node) => $node instanceof File));
-			if ($nodes === []) {
-				return $none(self::NOTE_UNREADABLE);
+		} catch (\Throwable) {
+			$nodes = [];
+		}
+		if ($nodes === []) {
+			// Under class rules a file that is not found cannot be checked: refused, so its title does not come out either.
+			if ($rules) {
+				throw new Problem('This source is not allowed for the configured agent processing policy.', 403);
 			}
+			return $none(self::NOTE_UNREADABLE);
+		}
+		// The class first, over all places of the file: the strictest counts, before the download setting says anything.
+		$class = $this->files->withRuleFoldersOnce(fn (): string => $this->files->readClassOfPlaces($nodes));
+		try {
 			foreach ($nodes as $node) {
 				if (!ShareDownload::allowed($node, $home->getPath())) {
 					return $none(self::NOTE_DOWNLOAD_OFF);
@@ -65,7 +81,6 @@ final class ContentAuthority {
 			return $none(self::NOTE_UNREADABLE);
 		}
 		$file = $nodes[0];
-		$class = $this->files->readClass($file);
 		$audience = $this->files->audience($file);
 		if ($file->getSize() > FileService::MAX_TEXT_BYTES) {
 			return ['text' => null, 'reason' => self::NOTE_TOO_LARGE, 'class' => $class, 'audience' => $audience];
@@ -80,13 +95,20 @@ final class ContentAuthority {
 		}
 		return ['text' => $text, 'reason' => null, 'class' => $class, 'audience' => $audience];
 	}
+
+	/** Whether class rules apply: then a list's entries are checked by their files' classes (readableNotes). */
+	public function classRules(): bool {
+		return !$this->files->everyClassAllowed();
+	}
+
 	/**
-	 * The notes among `$ids` whose file the agent may read by its class (ScopePolicy::readClass), as Files lists a file
-	 * only then. A note in a protected folder is left out, so its title does not reach the AI. Under class rules, a note
-	 * whose file is not found cannot be checked and is left out as well. Without class rules, and with a default class
-	 * the agent may read, no file is looked up. ASVS 5.0 V8.2.2.
-	 * The IDs are checked in their order, and the check stops once `$limit` readable notes are found, so a long list is
-	 * not looked up whole.
+	 * The notes among `$ids` whose file the agent may read by its class (ScopePolicy::readClassOfPlaces), as Files lists a
+	 * file only then. A note in a protected folder is left out, so its title does not reach the AI. A file in several
+	 * places has the strictest class of them. Under class rules, a note whose file is not found cannot be checked and is
+	 * left out as well. Without class rules, and with a default class the agent may read, no file is looked up.
+	 * ASVS 5.0 V8.2.2.
+	 * The IDs are checked in their order. The check stops once `$limit` readable notes are found, or after CHECKS IDs,
+	 * so a long list is not looked up whole; the folders of the class rules are resolved once.
 	 *
 	 * @param list<int> $ids
 	 * @return array{0: list<int>, 1: int} the readable IDs in their order, and how many IDs were checked
@@ -96,26 +118,23 @@ final class ContentAuthority {
 			return [$ids, count($ids)];
 		}
 		$home = $this->root->getUserFolder($policy['actor']);
-		$readable = [];
-		$checked = 0;
-		foreach ($ids as $id) {
-			if (count($readable) >= $limit) {
-				break;
-			}
-			$checked++;
-			try {
-				foreach ($home->getById($id) as $node) {
-					if ($node instanceof File) {
-						$this->files->readClass($node);
-						$readable[] = $id;
-						break;
-					}
+		return $this->files->withRuleFoldersOnce(function () use ($home, $ids, $limit): array {
+			$readable = [];
+			$checked = 0;
+			foreach ($ids as $id) {
+				if (count($readable) >= $limit || $checked >= self::CHECKS) {
+					break;
 				}
-			} catch (\Throwable) {
-				// A class that is not allowed (403), or a file that cannot be checked: the note is left out.
+				$checked++;
+				try {
+					$this->files->readClassOfPlaces(array_values(array_filter($home->getById($id), static fn ($node) => $node instanceof File)));
+					$readable[] = $id;
+				} catch (\Throwable) {
+					// A class that is not allowed (403), or a file that cannot be found or checked: the note is left out.
+				}
 			}
-		}
-		return [$readable, $checked];
+			return [$readable, $checked];
+		});
 	}
 	public function policy(string $provider, bool $audit = false): array {
 		$policy = $this->policies->content($provider, $audit);

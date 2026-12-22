@@ -73,7 +73,7 @@ final class CollectivesRead {
 		if ($page === null) {
 			// The search goes first, so the class check and the limit see only the pages that match.
 			$pages = array_values(array_filter($pages, static fn (array $p): bool => $query === '' || mb_stripos($p['title'], $query) !== false));
-			return [$this->pages($policy, $collective, $pages), (string)$wanted, $authority, null, null];
+			return [$this->pages($policy, $collective, $pages, $query !== ''), (string)$wanted, $authority, null, null];
 		}
 		$entry = array_values(array_filter($pages, static fn (array $p): bool => $p['id'] === $page))[0] ?? null;
 		if ($entry === null) {
@@ -91,9 +91,9 @@ final class CollectivesRead {
 
 	/**
 	 * The page titles, the ones changed last first. Under class rules the check stops at 100 the agent may read; fewer
-	 * when long titles do not fit in one answer.
+	 * when long titles do not fit in one answer. A search gives no count under class rules, and always the same note.
 	 */
-	private function pages(array $policy, array $collective, array $pages): array {
+	private function pages(array $policy, array $collective, array $pages, bool $searched): array {
 		$pages = NativeList::part($pages, PHP_INT_MAX, static fn (array $p): array => [-(int)strtotime($p['changed']), -$p['id']])['entries'];
 		[$readable, $checked] = $this->native->readableNotes($policy, array_column($pages, 'id'), self::PAGES);
 		$readable = array_flip($readable);
@@ -112,8 +112,9 @@ final class CollectivesRead {
 		$more = count($fitted) === self::PAGES
 			? 'The collective has more pages than the 100 shown, which are the ones changed last. Search the titles with query.'
 			: 'The collective has more pages than the ' . count($fitted) . ' shown, as more do not fit in one answer. Search the titles with query.';
-		return ['collective' => $collective, ...NativeList::answer('pages', ['entries' => $fitted, 'complete' => $complete], $checked - count($readable), $more,
-			atLeast: $checked < count($pages))];
+		$hidden = $searched && $this->native->classRules();
+		return ['collective' => $collective, ...NativeList::answer('pages', ['entries' => $fitted, 'complete' => $complete], $hidden ? 0 : $checked - count($readable), $more,
+			$hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: $checked < count($pages))];
 	}
 
 	/** What the source stands on: the collection, and the collectives the app lists for the person now. */

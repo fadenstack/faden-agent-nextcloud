@@ -135,7 +135,7 @@ final class CollectivesReadTest extends TestCase {
 		$home->method('isReadable')->willReturn(true);
 		$home->method('getById')->willReturnCallback(function (int $id) {
 			$this->lookedUp[] = $id;
-			return isset($this->files[$id]) ? [$this->files[$id]] : [];
+			return isset($this->files[$id]) ? (is_array($this->files[$id]) ? $this->files[$id] : [$this->files[$id]]) : [];
 		});
 		$root = $this->createMock(IRootFolder::class);
 		$root->method('getUserFolder')->willReturn($home);
@@ -257,6 +257,7 @@ final class CollectivesReadTest extends TestCase {
 		$this->files[1002] = $this->file(1002, 'Budget text', 'Handbook/Secret');
 		$this->files[1003] = $this->file(1003, 'Other text');
 		$answer = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1]);
+		self::assertSame([77], array_values(array_filter($this->lookedUp, static fn (int $id): bool => $id === 77)), 'The rule folder is resolved once.');
 		self::assertSame([1003, 1001], array_column($answer['pages'], 'id'));
 		self::assertSame(1, $answer['withheld']);
 		self::assertSame('1 entry is not shown, because the configured policy does not let the assistant read it.', $answer['note']);
@@ -307,9 +308,45 @@ final class CollectivesReadTest extends TestCase {
 		$this->files[1003] = $this->file(1003, 'Holidays');
 		$answer = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'budget']);
 		self::assertSame([1001], array_column($answer['pages'], 'id'));
-		self::assertSame(1, $answer['withheld']);
-		self::assertSame('1 entry is not shown, because the configured policy does not let the assistant read it.', $answer['note']);
+		// A search gives no count under class rules, and always the same note, with or without a hit.
+		self::assertSame(0, $answer['withheld']);
+		self::assertSame('Entries the agent may not read are not shown.', $answer['note']);
 		self::assertNotContains(1003, $this->lookedUp, 'A page that does not match is not looked up.');
+		foreach (['Budget 2026', 'Holidays', 'nothing'] as $query) {
+			$answer = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => $query]);
+			self::assertSame([0, 'Entries the agent may not read are not shown.'], [$answer['withheld'], $answer['note']], $query);
+		}
+		self::assertStringNotContainsString('Budget 2026', json_encode($answer, JSON_THROW_ON_ERROR));
+	}
+
+	/** Under class rules a page asked for by its ID without its file is refused: its class cannot be checked. */
+	public function testUnderClassRulesAPageWithoutItsFileIsRefused(): void {
+		$secret = $this->createMock(Folder::class);
+		$secret->method('getPath')->willReturn(self::HOME . '/Collectives/Handbook/Secret');
+		$secret->method('isReadable')->willReturn(true);
+		$this->files[77] = $secret;
+		$this->classRules = [['scope' => ['kind' => 'folder', 'resourceId' => 'nextcloud:files:77'], 'class' => 'protected']];
+		$pages = self::pages('4.9.0', 2);
+		$this->files[1001] = [$this->file(1001, 'Open text'), $this->file(1001, 'Open text', 'Handbook/Secret')];
+		self::assertSame(403, $this->refused(fn () => $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'pageId' => 1002])));
+		// One file in two places, one of them protected: the strictest class counts.
+		self::assertSame(403, $this->refused(fn () => $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'pageId' => 1001])));
+		self::assertSame(2, $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1])['withheld']);
+	}
+
+	/** Under class rules one answer checks at most 500 pages, then says "at least". */
+	public function testUnderClassRulesAnAnswerChecksAtMostFiveHundredPages(): void {
+		$secret = $this->createMock(Folder::class);
+		$secret->method('getPath')->willReturn(self::HOME . '/Collectives/Handbook/Secret');
+		$secret->method('isReadable')->willReturn(true);
+		$this->files[77] = $secret;
+		$this->classRules = [['scope' => ['kind' => 'folder', 'resourceId' => 'nextcloud:files:77'], 'class' => 'protected']];
+		$answer = $this->plan('4.9.0', pages: self::pages('4.9.0', 600))->read('collectives', ['collectiveId' => 1]);
+		self::assertSame([], $answer['pages']);
+		self::assertSame(500, $answer['withheld']);
+		self::assertFalse($answer['complete']);
+		self::assertStringContainsString('At least 500 entries are not shown', $answer['note']);
+		self::assertCount(500, array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000));
 	}
 
 	/** Long titles: fewer pages are given, so the answer stays below the size of one answer, and the note says so. */

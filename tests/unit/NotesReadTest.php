@@ -44,7 +44,7 @@ final class NotesReadTest extends TestCase {
 
 	/** @var list<string> the paths the app was asked for */
 	private array $asked = [];
-	/** @var array<int, File|null> the files by ID; null: no file */
+	/** @var array<int, File|Folder|list<File>> the files by ID; a list: one file in several places */
 	private array $files = [];
 	private string $classDefault = 'standard';
 	/** The class rules of the policy, such as a protected folder. */
@@ -162,7 +162,7 @@ final class NotesReadTest extends TestCase {
 		$home->method('getById')->willReturnCallback(function (int $id) {
 			$this->lookups++;
 			$this->lookedUp[] = $id;
-			return isset($this->files[$id]) ? [$this->files[$id]] : [];
+			return isset($this->files[$id]) ? (is_array($this->files[$id]) ? $this->files[$id] : [$this->files[$id]]) : [];
 		});
 		$root = $this->createMock(IRootFolder::class);
 		$root->method('getUserFolder')->willReturn($home);
@@ -332,22 +332,83 @@ final class NotesReadTest extends TestCase {
 	}
 
 	/**
-	 * A note whose file the agent may not read by its class is left out of the list, a search and a category, as Files
-	 * leaves such a file out of a folder list, and counted as withheld. Its title does not reach the AI. ASVS 5.0 V8.2.2.
+	 * A note whose file the agent may not read by its class is left out of the list, as Files leaves such a file out of a
+	 * folder list, and counted as withheld. Its title does not reach the AI. ASVS 5.0 V8.2.2.
 	 */
 	public function testANoteInAFolderTheAgentMayNotReadIsLeftOutAndCounted(): void {
 		$list = $this->protectedFolder();
-		$withheld = '1 entry is not shown, because the configured policy does not let the assistant read it.';
-		foreach ([[[], [3, 2]], [['query' => 'budget'], [3]], [['category' => 'Work'], [2]]] as [$args, $ids]) {
+		$answer = $this->plan('6.1.2', $list)->read('notes', []);
+		self::assertSame([3, 2], array_column($answer['notes'], 'id'));
+		self::assertSame(1, $answer['withheld']);
+		self::assertSame('1 entry is not shown, because the configured policy does not let the assistant read it.', $answer['note']);
+		self::assertTrue($answer['complete']);
+		self::assertStringNotContainsString('Budget plan', json_encode($answer, JSON_THROW_ON_ERROR));
+	}
+
+	/**
+	 * Under class rules a search or a category gives no count, and always the same note, with or without a hit: a count
+	 * would tell, search by search, which titles the agent may not read.
+	 */
+	public function testUnderClassRulesASearchOrACategoryGivesNoCount(): void {
+		$list = $this->protectedFolder();
+		foreach ([[['query' => 'budget'], [3]], [['category' => 'Work'], [2]], [['query' => 'Holiday'], [2]], [['query' => 'Budget p'], []], [['query' => 'nothing'], []]] as [$args, $ids]) {
 			$answer = $this->plan('6.1.2', $list)->read('notes', $args);
 			self::assertSame($ids, array_column($answer['notes'], 'id'), json_encode($args));
-			self::assertSame(1, $answer['withheld']);
-			self::assertSame($withheld, $answer['note']);
+			self::assertSame(0, $answer['withheld'], json_encode($args));
+			self::assertSame('Entries the agent may not read are not shown.', $answer['note'], json_encode($args));
 			self::assertTrue($answer['complete']);
 			self::assertStringNotContainsString('Budget plan', json_encode($answer, JSON_THROW_ON_ERROR));
 		}
-		// A search that finds no such note withholds none.
-		self::assertSame(0, $this->plan('6.1.2', $list)->read('notes', ['query' => 'Holiday'])['withheld']);
+		// Without class rules, a search says nothing of the kind.
+		$this->classRules = [];
+		self::assertNull($this->plan('6.1.2', $list)->read('notes', ['query' => 'budget'])['note']);
+	}
+
+	/**
+	 * Under class rules a note asked for by its ID is checked by its class first: in a protected folder it is refused,
+	 * even in a share with download turned off, and without its file it is refused too. Its title does not come out.
+	 */
+	public function testUnderClassRulesANoteByItsIdIsCheckedByItsClassFirst(): void {
+		$list = $this->protectedFolder();
+		$this->files[1] = $this->file(1, 'SECRET-TEXT', false, folder: 'Secret');
+		self::assertSame(403, $this->refused(fn () => $this->plan('6.1.2', $list)->read('notes', ['noteId' => 1])));
+		unset($this->files[3]);
+		self::assertSame(403, $this->refused(fn () => $this->plan('6.1.2', $list)->read('notes', ['noteId' => 3])));
+		self::assertSame('Holiday text', $this->plan('6.1.2', $list)->read('notes', ['noteId' => 2])['text']);
+	}
+
+	/** One file in two places, one of them protected: the strictest class of all places counts, in the list and by ID. */
+	public function testAFileInTwoPlacesHasTheStrictestClass(): void {
+		$list = $this->protectedFolder();
+		$this->files[2] = [$this->file(2, 'Holiday text'), $this->file(2, 'Holiday text', folder: 'Secret')];
+		$answer = $this->plan('6.1.2', $list)->read('notes', []);
+		self::assertSame([3], array_column($answer['notes'], 'id'));
+		self::assertSame(2, $answer['withheld']);
+		self::assertSame(403, $this->refused(fn () => $this->plan('6.1.2', $list)->read('notes', ['noteId' => 2])));
+		$this->files[2] = [$this->file(2, 'Holiday text', folder: 'Secret'), $this->file(2, 'Holiday text')];
+		self::assertSame(403, $this->refused(fn () => $this->plan('6.1.2', $list)->read('notes', ['noteId' => 2])));
+	}
+
+	/**
+	 * Under class rules one answer checks at most 500 notes: of 3,000 whose files are not found, 500 are looked up, none
+	 * is shown, and the note says "at least".
+	 */
+	public function testUnderClassRulesAnAnswerChecksAtMostFiveHundredNotes(): void {
+		$this->protectedFolder();
+		$answer = $this->plan('6.1.2', self::list('6.1.2', 3000))->read('notes', []);
+		self::assertSame([], $answer['notes']);
+		self::assertSame(500, $answer['withheld']);
+		self::assertFalse($answer['complete']);
+		self::assertSame('More notes match than the 0 shown, which are the ones changed last. Search the titles with query, or choose a category. '
+			. 'At least 500 entries are not shown, because the configured policy does not let the assistant read them.', $answer['note']);
+		self::assertCount(500, array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000));
+	}
+
+	/** The folders of the class rules are resolved once for an answer, not for each note. */
+	public function testTheRuleFoldersAreResolvedOncePerAnswer(): void {
+		$list = $this->protectedFolder();
+		$this->plan('6.1.2', $list)->read('notes', []);
+		self::assertSame([77], array_values(array_filter($this->lookedUp, static fn (int $id): bool => $id === 77)));
 	}
 
 	public function testANoteInAFolderTheAgentMayNotReadIsRefusedByItsId(): void {
