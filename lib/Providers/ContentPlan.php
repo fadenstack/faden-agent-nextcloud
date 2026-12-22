@@ -99,7 +99,7 @@ final class ContentPlan {
 					&& ($query === '' || mb_stripos($note['title'], $query) !== false)));
 				// A note whose file the agent may not read by its class is left out, and counted.
 				// The notes changed last first; under class rules the check stops at 50 the agent may read.
-				$notes = NativeList::part($notes, PHP_INT_MAX, static fn (array $note): int => -(int)strtotime($note['changed']))['entries'];
+				$notes = NativeList::part($notes, PHP_INT_MAX, static fn (array $note): int => $note['changed'] === null ? 0 : -(int)strtotime($note['changed']))['entries'];
 				[$readable, $checked] = $this->native->readableNotes($policy, array_column($notes, 'id'), NativeList::LIMIT);
 				$withheld = $checked - count($readable);
 				$readable = array_flip($readable);

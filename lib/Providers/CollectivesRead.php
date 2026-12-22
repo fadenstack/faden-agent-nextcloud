@@ -94,7 +94,7 @@ final class CollectivesRead {
 	 * when long titles do not fit in one answer. A search gives no count under class rules, and always the same note.
 	 */
 	private function pages(array $policy, array $collective, array $pages, bool $searched): array {
-		$pages = NativeList::part($pages, PHP_INT_MAX, static fn (array $p): array => [-(int)strtotime($p['changed']), -$p['id']])['entries'];
+		$pages = NativeList::part($pages, PHP_INT_MAX, static fn (array $p): array => [$p['changed'] === null ? 0 : -(int)strtotime($p['changed']), -$p['id']])['entries'];
 		[$readable, $checked] = $this->native->readableNotes($policy, array_column($pages, 'id'), self::PAGES);
 		$readable = array_flip($readable);
 		$shown = array_values(array_filter(array_slice($pages, 0, $checked), static fn (array $p): bool => isset($readable[$p['id']])));

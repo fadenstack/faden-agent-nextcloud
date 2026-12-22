@@ -103,7 +103,7 @@ final class DeckRead {
 		return $this->answer($policy, (string)$id, $selection, $snapshot);
 	}
 
-	/** A card's named fields: labels by title, assigned people by display name only. */
+	/** A card's named fields: labels by title, assigned people by display name only; a person without one is left out. */
 	private static function card(array $card): array {
 		$value = NativeFields::pick($card, self::CARD);
 		$value['labels'] = array_column(NativeFields::list($card['labels'] ?? [], ['title' => 'string']), 'title');
@@ -111,10 +111,10 @@ final class DeckRead {
 		if (!is_array($assigned) || !array_is_list($assigned)) {
 			throw NativeFields::unexpected();
 		}
-		$value['assigned'] = array_map(static function (mixed $assignment): string {
+		$value['assigned'] = array_values(array_filter(array_map(static function (mixed $assignment): ?string {
 			$name = is_array($assignment) && is_array($assignment['participant'] ?? null) ? ($assignment['participant']['displayname'] ?? null) : null;
-			return is_string($name) ? $name : throw NativeFields::unexpected();
-		}, $assigned);
+			return is_string($name) && trim($name) !== '' ? $name : null;
+		}, $assigned), 'is_string'));
 		return $value;
 	}
 

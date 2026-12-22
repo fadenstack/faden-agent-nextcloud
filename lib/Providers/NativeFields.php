@@ -14,12 +14,15 @@ use OCA\FadenstackAgent\Service\Problem;
  * A spec maps each output name to a type, optionally with the app's own name after "@": `'changed' => 'utc@modified'`.
  * Types: int, id (an integer, also sent as digits), string, bool, scalar, strings (a list of texts), utc (seconds or a date
  * with an offset), url (an address without user name and password); `['list', spec]` and `['object', spec]` nest. A "?"
- * before the type allows a missing field or null, and a date of 0.
+ * before the type allows a missing field or null. A date of 0, below 0 or out of range is null, with or without "?", so
+ * one odd entry does not stop a list.
  *
  * ASVS 5.0 V15.3.1: only the fields a tool needs leave the server. ASVS 5.0 V2.2.1 (the structure of external data is checked against an allow list).
  */
 final class NativeFields {
 	/** Never named: e-mail addresses, user IDs, share tokens, internal paths, form answers and their number, member lists. */
+	/** The last second of the year 9999: later dates are out of range. */
+	private const LAST_SECOND = 253402300799;
 	private const NEVER = ['email', 'emailaddress', 'sharetoken', 'token', 'uid', 'userid', 'primarykey', 'internalpath', 'password',
 		'submissions', 'submissioncount', 'shares', 'users', 'acl', 'participant'];
 
@@ -70,7 +73,7 @@ final class NativeFields {
 			'bool' => is_bool($value) ? $value : throw self::unexpected(),
 			'scalar' => is_scalar($value) ? $value : throw self::unexpected(),
 			'strings' => is_array($value) && array_is_list($value) && array_filter($value, 'is_string') === $value ? $value : throw self::unexpected(),
-			'utc' => self::utc($value, $optional),
+			'utc' => self::utc($value),
 			// The user part ends at the last '@' before the first '/', '?' or '#': a password may hold an '@' too.
 			'url' => is_string($value) ? (string)preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#]*@~i', '$1', $value) : throw self::unexpected(),
 			'list' => self::list($value, $type[1]),
@@ -79,19 +82,21 @@ final class NativeFields {
 		};
 	}
 
-	private static function utc(mixed $value, bool $optional): ?string {
-		if ($value === 0 && $optional) {
-			return null;
-		}
-		if (is_int($value) && $value > 0) {
-			return gmdate('Y-m-d\TH:i:s\Z', $value);
+	/** A date in seconds or with an offset, in UTC; null when it is 0, below 0, after the year 9999 or does not exist. */
+	private static function utc(mixed $value): ?string {
+		if (is_int($value)) {
+			return $value > 0 && $value <= self::LAST_SECOND ? gmdate('Y-m-d\TH:i:s\Z', $value) : null;
 		}
 		if (is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/D', $value)) {
-			$date = \DateTimeImmutable::createFromFormat(\DateTimeInterface::RFC3339_EXTENDED, $value)
-				?: \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $value);
-			if ($date !== false) {
-				return $date->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+			foreach ([\DateTimeInterface::RFC3339_EXTENDED, \DateTimeInterface::ATOM] as $format) {
+				$date = \DateTimeImmutable::createFromFormat($format, $value);
+				$errors = \DateTimeImmutable::getLastErrors();
+				if ($date !== false && ($errors === false || $errors['warning_count'] + $errors['error_count'] === 0)) {
+					$seconds = $date->getTimestamp();
+					return $seconds > 0 && $seconds <= self::LAST_SECOND ? $date->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z') : null;
+				}
 			}
+			return null;
 		}
 		throw self::unexpected();
 	}

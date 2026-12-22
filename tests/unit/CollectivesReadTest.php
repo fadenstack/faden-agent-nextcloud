@@ -349,6 +349,15 @@ final class CollectivesReadTest extends TestCase {
 		self::assertCount(500, array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000));
 	}
 
+	/** A page with an odd date is listed without one, after the pages with a date. */
+	public function testAPageWithAnOddDateIsListedWithoutADate(): void {
+		$pages = self::pages('4.9.0', 3);
+		$pages['ocs']['data']['pages'][0]['timestamp'] = 0;
+		$pages['ocs']['data']['pages'][1]['timestamp'] = -9;
+		$answer = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1]);
+		self::assertSame([[1003, '2026-12-20T20:53:23Z'], [1002, null], [1001, null]], array_map(static fn (array $p): array => [$p['id'], $p['changed']], $answer['pages']));
+	}
+
 	/** Long titles: fewer pages are given, so the answer stays below the size of one answer, and the note says so. */
 	public function testLongTitlesGiveFewerPages(): void {
 		$pages = self::pages('4.9.0', 100, static fn (int $i): string => $i . ' ' . str_repeat('ü', 600));

@@ -69,6 +69,25 @@ final class NativeFieldsTest extends TestCase {
 		self::assertSame(['due' => null], NativeFields::pick(['due' => 0], ['due' => '?utc']), 'Forms sends 0 for a form that never expires');
 	}
 
+	public static function oddDates(): array {
+		return [
+			'0' => [0], 'below 0' => [-5], 'after the year 9999' => [253402300800], 'the largest number' => [PHP_INT_MAX],
+			'a day that does not exist' => ['2026-02-31T00:00:00Z'], 'the year 0' => ['0000-01-01T00:00:00Z'], 'an hour that does not exist' => ['2026-01-01T25:00:00Z'],
+		];
+	}
+
+	/** A date of 0, below 0 or out of range is no date: null, also where a date is required, so the list is answered. */
+	#[DataProvider('oddDates')]
+	public function testAnOddDateIsNull(int|string $date): void {
+		self::assertSame(['due' => null], NativeFields::pick(['due' => $date], ['due' => 'utc']));
+		self::assertSame(['due' => null], NativeFields::pick(['due' => $date], ['due' => '?utc']));
+	}
+
+	public function testTheLastDateInRangeIsADate(): void {
+		self::assertSame(['due' => '9999-12-31T23:59:59Z'], NativeFields::pick(['due' => 253402300799], ['due' => 'utc']));
+		self::assertSame(['due' => '1970-01-01T00:00:01Z'], NativeFields::pick(['due' => 1], ['due' => 'utc']));
+	}
+
 	/** A bookmark's address goes to the AI without a user name and password. */
 	public function testAnAddressLosesItsUserNameAndPassword(): void {
 		$spec = ['url' => 'url'];

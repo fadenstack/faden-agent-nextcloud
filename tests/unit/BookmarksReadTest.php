@@ -282,6 +282,16 @@ final class BookmarksReadTest extends TestCase {
 		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
 	}
 
+	/** A bookmark with an odd date is listed without one; the page is answered. */
+	public function testABookmarkWithAnOddDateIsListedWithoutADate(): void {
+		$all = self::bookmarks('17.0.3', 3);
+		$all[0]['added'] = 0;
+		$all[1]['added'] = -3;
+		$answer = $this->plan('17.0.3', $all)->read('bookmarks', []);
+		self::assertSame([null, null], array_slice(array_column($answer['bookmarks'], 'added'), 0, 2));
+		self::assertCount(3, $answer['bookmarks']);
+	}
+
 	public static function arguments(): array {
 		return [
 			'an unknown value' => [['bookmarkId' => 4], 'Unexpected native content read fields.'],

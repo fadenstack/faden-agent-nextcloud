@@ -251,6 +251,14 @@ final class FormsReadTest extends TestCase {
 		self::assertSame([['closed', '2026-12-22T00:40:00Z'], ['archived', null], ['unknown', null]], array_map(static fn ($f) => [$f['state'], $f['expires']], $forms));
 	}
 
+	/** A form whose expiry is below 0 or out of range is listed without one. */
+	public function testAFormWithAnOddExpiryIsListed(): void {
+		$shape = self::entries('5.5.1', 'owned')[0];
+		$owned = [['id' => 7, 'expires' => -1] + $shape, ['id' => 8, 'expires' => PHP_INT_MAX] + $shape];
+		$forms = $this->plan('5.5.1', 'alice', $owned, [])->read('forms', [])['forms'];
+		self::assertSame([[7, null], [8, null]], array_map(static fn ($f) => [$f['id'], $f['expires']], $forms));
+	}
+
 	public static function unexpected(): array {
 		return ['a state that is not a number' => [['state' => 'open']], 'a title that is not text' => [['title' => 5]], 'no ID' => [['id' => null]]];
 	}

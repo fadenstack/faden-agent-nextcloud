@@ -224,6 +224,22 @@ final class DeckReadTest extends TestCase {
 		self::assertStringNotContainsString('31CC7C', json_encode($card, JSON_THROW_ON_ERROR));
 	}
 
+	/**
+	 * An assigned person without a display name is left out, and a date out of range is null: one odd entry does not stop
+	 * the board's answer.
+	 */
+	public function testAnAssignedPersonWithoutANameIsLeftOutAndAnOddDateIsNull(): void {
+		$stacks = self::recorded('1.19.3', 'stacks');
+		$stacks[0]['cards'][0]['assignedUsers'][] = ['id' => 3, 'participant' => ['primaryKey' => 'ghost', 'uid' => 'ghost', 'type' => 0], 'cardId' => 6, 'type' => 0];
+		$stacks[0]['cards'][0]['assignedUsers'][] = ['id' => 4, 'participant' => ['uid' => 'blank', 'displayname' => 7], 'cardId' => 6, 'type' => 0];
+		$stacks[0]['cards'][0]['assignedUsers'][] = 'not a person';
+		$stacks[0]['cards'][0]['duedate'] = '0000-01-01T00:00:00+00:00';
+		$card = $this->provider('1.19.3', self::answers('1.19.3', [self::API . '/boards/2/stacks' => $stacks]))->read('deck', 0, ['boardId' => 2])['snapshot']['cards'][0];
+		self::assertSame(['Bob'], $card['assigned']);
+		self::assertNull($card['due']);
+		self::assertStringNotContainsString('ghost', json_encode($card, JSON_THROW_ON_ERROR));
+	}
+
 	/** Only the named fields count as a change; Deck changes "overdue" and "commentsUnread" on its own. */
 	public function testOnlyTheNamedFieldsChangeTheRevision(): void {
 		$revision = fn (array $stacks): string => $this->provider('1.19.3', self::answers('1.19.3', [self::API . '/boards/2/stacks' => $stacks]))->read('deck', 0, ['boardId' => 2])['resource']['revision'];

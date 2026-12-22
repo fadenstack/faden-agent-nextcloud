@@ -446,6 +446,17 @@ final class NotesReadTest extends TestCase {
 		self::assertSame(range(4000, 3949), array_values(array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000)));
 	}
 
+	/** A note with an odd date (0, below 0, out of range) is listed without a date; the list is answered. */
+	public function testANoteWithAnOddDateIsListedWithoutADate(): void {
+		$list = self::list('6.1.2', 4);
+		$list[1]['modified'] = 0;
+		$list[2]['modified'] = -1;
+		$list[3]['modified'] = PHP_INT_MAX;
+		$answer = $this->plan('6.1.2', $list)->read('notes', []);
+		self::assertSame([1001, 1002, 1003, 1004], array_column($answer['notes'], 'id'));
+		self::assertSame([gmdate('Y-m-d\\TH:i:s\\Z', $list[0]['modified']), null, null, null], array_column($answer['notes'], 'changed'));
+	}
+
 	/** Without class rules, and with a default class the agent may read, every note's file has it: none is looked up. */
 	public function testWithoutClassRulesTheListLooksUpNoFile(): void {
 		$answer = $this->plan('6.1.2', self::list('6.1.2', 3000))->read('notes', []);
