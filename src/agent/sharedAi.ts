@@ -230,13 +230,16 @@ export class SharedAiMarks implements ProvenanceBackend {
 	readonly #userId: string
 	readonly #system: () => { name: string, version: string }
 	readonly #options: LocalProvenanceOptions
+	readonly #failed: () => void
 	readonly #defaults = new LocalProvenanceBackend()
 	#backend: Promise<LocalProvenanceBackend> | undefined
 
-	constructor(userId: string, system: () => { name: string, version: string }, options: LocalProvenanceOptions = {}) {
+	/** `failed`: told each time a record could not be signed or kept, before the error goes on to the SDK. */
+	constructor(userId: string, system: () => { name: string, version: string }, options: LocalProvenanceOptions = {}, failed: () => void = () => {}) {
 		this.#userId = userId
 		this.#system = system
 		this.#options = options
+		this.#failed = failed
 	}
 
 	/** Whose database: the tenant `nextcloud` and the user id's SHA-256 (hex). */
@@ -267,7 +270,12 @@ export class SharedAiMarks implements ProvenanceBackend {
 	}
 
 	async signRecord(request: RecordRequest, signal: AbortSignal): Promise<SignedRecord> {
-		return (await this.backend()).signRecord(request, signal)
+		try {
+			return await (await this.backend()).signRecord(request, signal)
+		} catch (error) {
+			this.#failed()
+			throw error
+		}
 	}
 
 	async reportPlacement(report: PlacementReport): Promise<void> {

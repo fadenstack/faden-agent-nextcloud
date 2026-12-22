@@ -437,6 +437,27 @@ function recordingIndexedDb(opened: string[]) {
 	}
 }
 
+describe('the own AI, when this browser cannot sign a copy', () => {
+	it('lets the copy and the saved chat go with one message, the panel\'s note: the button says "Copied", the chat shows no error', async () => {
+		const run = fixture('own', SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new Error('WebCrypto unavailable'))
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: false })
+			expect(run.host.chat.turns.at(-1)!.copyStatus).toBe(strings.copied)
+			expect(await run.act('file')).toMatchObject({ result: 'saved', marked: false })
+			expect(run.host.chat.error).toBeFalsy()
+			expect(run.host.copyNotes).toMatchObject({ unmarked: 2, cause: 'browser' })
+			const ours = run.warn.mock.calls.map((call) => String(call[0])).filter((line) => line.startsWith('Fadenstack Agent:'))
+			expect(ours).toEqual([
+				'Fadenstack Agent: a copied answer left without its AI mark, because this browser could not sign it.',
+				'Fadenstack Agent: a saved chat left without its AI mark, because this browser could not sign it.',
+			])
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+})
+
 describe('the organisation\'s marking rule, kept for this panel only', () => {
 	it.each(['server', 'own'] as Mode[])('%s mode: no database for the marking rule is made or written, after a copy, a saved chat and a sign-out', async (mode) => {
 		const opened: string[] = []

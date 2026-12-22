@@ -324,7 +324,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.#pairing = undefined
 			// Shared AI writes nothing (0.2.0), so there is no native placement to report; the gate refuses writes anyway.
 			this.#reportPlacement = () => Promise.reject(new Error('Shared AI does not write.'))
-			this.marks = new SharedAiMarks(config.userId, () => ({ name: 'Nextcloud Files', version: APP_VERSION }))
+			this.marks = new SharedAiMarks(config.userId, () => ({ name: 'Nextcloud Files', version: APP_VERSION }), {}, () => this.#signed(false))
 		} else {
 			// Pairing and password sign-in share one ephemeral store. Neither native nor
 			// Fadenstack credentials are persisted in the browser or sent to a tool.
@@ -1118,6 +1118,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		} finally {
 			this.#signings.delete(signing)
 		}
+		if (this.marks && carriesMark && marked.refused === true && signing.other) {
+			// The SDK refuses a copy whose record could not be signed, as with a server, since it takes only its own device
+			// backend for an own AI. With the own AI this browser signs: the copy goes without its mark, and the panel says so.
+			this.#copyUnmarked('browser', copy.file === true)
+			return unmarkedCopy(copy)
+		}
 		if (!this.marks && carriesMark && !marked.marked && marked.refused !== true && marked.exemptBecause === undefined) {
 			if (signing.noMarks && !signing.other) {
 				this.#copyUnmarked('server', copy.file === true)
@@ -1125,7 +1131,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			}
 			return refusedCopy(copy)
 		}
-		return marked
+		return withoutSdkNote(marked)
 	}
 
 	/** The server answered a copy's signing: `noMarks` when it said that it adds no AI marks (addsNoMarks). */
@@ -4525,6 +4531,21 @@ async function addsNoMarks(response: Response): Promise<boolean> {
  * A copy or a saved chat that is refused because it could not get its AI mark: nothing is copied or saved, and the chat
  * says so. The browser's console gets one line without content: no text, record or key (ASVS 5.0 V16.2.5).
  */
+/** A copy as it was given, without the AI mark: its text, and for a copy with formatting its HTML. */
+function unmarkedCopy(copy: AnswerCopy): MarkedCopy {
+	return { text: copy.text, ...(copy.file !== true && copy.html !== undefined && copy.html !== '' ? { html: copy.html } : {}), marked: false }
+}
+
+/**
+ * A copy's result without the field that makes the SDK's chat say that it went without its AI mark (`unsigned`): the
+ * panel's own note says it, once, and stays until the person closes it. The button says "Copied".
+ */
+function withoutSdkNote(marked: MarkedCopy): MarkedCopy {
+	const result = { ...marked }
+	delete result.unsigned
+	return result
+}
+
 function refusedCopy(copy: AnswerCopy): MarkedCopy {
 	// eslint-disable-next-line no-console -- Compliance's condition: a failed signing is logged, without content.
 	console.warn(`Fadenstack Agent: a ${copy.file === true ? 'saved chat' : 'copied answer'} was refused, because its AI mark could not be signed.`)
