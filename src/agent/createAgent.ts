@@ -142,6 +142,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly marks: SharedAiMarks | undefined
 	/** Copies that left the chat without their AI mark since the panel opened: the panel says so (Compliance, 17 Dec). */
 	readonly copyNotes = shallowReactive({ unmarked: 0 })
+	/** The Nextcloud users whose panel preferences the running "Remove my data" takes (useHostData). */
+	#removingPreferences = new Set<string>()
 	readonly agent: FadenstackAgent
 	readonly chat: AgentChatViewModel
 	/** "Stop everything" in the panel's header (release plan 8.11): every running turn, then the agent's grants. */
@@ -802,12 +804,28 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			.useAuditLog(new MemoryAuditLog())
 			// "Remove my data" also takes the app's own per-user panel preferences in this browser (userPreferences below):
 			// this Nextcloud user's, and those of every Nextcloud user who signed in here as the identity in use or as one the
-			// person ticked (SDK 0.3.1). Never the person's own AI: this app does not use one.
+			// person ticked (SDK 0.3.1). Never the person's own AI: this app does not use one. The SDK asks perIdentity first,
+			// then remove (agents' dataRights). It gets no prefix, as a prefix also matches a user ID that starts with this
+			// one ("anna" and "anna.berg"): remove takes exactly each person's keys (panelPreferenceKeys).
 			.useHostData({
-				localStoragePrefixes: [preferencePrefix(config.userId)],
-				perIdentity: (identity) => identity.isOwnAi ? undefined : { localStoragePrefixes: nextcloudUsersSignedInAs(identity).map(preferencePrefix) },
-				// Shared AI: this Nextcloud user's mark key, records and placement log, which the SDK does not name.
-				remove: async () => this.marks ? this.marks.forget() : 0,
+				perIdentity: (identity) => {
+					if (identity.inUse) {
+						this.#removingPreferences = new Set()
+					}
+					// SDK 0.3.4 also asks for identities whose data stays (`removing: false`): only read, so not taken.
+					if (!identity.isOwnAi && (identity as { removing?: boolean }).removing !== false) {
+						for (const user of nextcloudUsersSignedInAs(identity)) {
+							this.#removingPreferences.add(user)
+						}
+					}
+					return undefined
+				},
+				remove: async () => {
+					const users = this.#removingPreferences
+					this.#removingPreferences = new Set()
+					// Shared AI: this Nextcloud user's mark key, records and placement log, which the SDK does not name.
+					return removePanelPreferences([config.userId, ...users]) + (this.marks ? await this.marks.forget() : 0)
+				},
 			})
 			// The SDK's own log in this browser (IndexedDB, at most 500 entries for 7 days): requests by route template,
 			// errors and timings, never a prompt, an answer, an argument or a result. "Copy details" in "Report a problem"
@@ -4406,22 +4424,63 @@ function nextcloudUsersSignedInAs(identity: { tenantId: string, userId: string }
 	return users
 }
 
-function userPreferences(userId: string): PreferenceStore {
-	const key = (name: string) => `${preferencePrefix(userId)}${name}`
+/**
+ * The keys of one Nextcloud user's panel preferences in this browser: the user's prefix and a name. No name has a dot
+ * (userPreferences refuses one), so a key belongs to the user before its last dot: "anna" never takes a key of "anna.berg",
+ * nor "anna.berg" one of "anna".
+ */
+export function panelPreferenceKeys(userId: string): string[] {
+	const prefix = preferencePrefix(userId)
+	const keys: string[] = []
+	try {
+		for (let i = 0; i < localStorage.length; i++) {
+			const name = localStorage.key(i)
+			if (name !== null && name.length > prefix.length && name.startsWith(prefix) && !name.includes('.', prefix.length)) {
+				keys.push(name)
+			}
+		}
+	} catch { /* storage refused (private mode): nothing kept, nothing to find */ }
+	return keys
+}
+
+/** Removes the panel preferences of these Nextcloud users in this browser; how many keys went. */
+export function removePanelPreferences(userIds: Iterable<string>): number {
+	let removed = 0
+	for (const userId of new Set(userIds)) {
+		for (const key of panelPreferenceKeys(userId)) {
+			try {
+				localStorage.removeItem(key)
+				removed++
+			} catch { /* left, and not counted */ }
+		}
+	}
+	return removed
+}
+
+/** One Nextcloud user's panel preferences in this browser, by name. A name with a dot is refused: see panelPreferenceKeys. */
+export function userPreferences(userId: string): PreferenceStore {
+	const key = (name: string) => {
+		if (name === '' || name.includes('.')) {
+			throw new TypeError('A panel preference\'s name has no dot.')
+		}
+		return `${preferencePrefix(userId)}${name}`
+	}
 	return {
 		get: (name) => {
+			const at = key(name)
 			try {
-				return localStorage.getItem(key(name)) ?? undefined
+				return localStorage.getItem(at) ?? undefined
 			} catch {
 				return undefined
 			}
 		},
 		set: (name, value) => {
+			const at = key(name)
 			try {
 				if (value === undefined) {
-					localStorage.removeItem(key(name))
+					localStorage.removeItem(at)
 				} else {
-					localStorage.setItem(key(name), value)
+					localStorage.setItem(at, value)
 				}
 			} catch { /* storage refused (private mode): the pick holds for this page */ }
 		},
