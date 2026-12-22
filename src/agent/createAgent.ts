@@ -284,7 +284,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				? await relay(input, { ...init, signal })
 				: await fetchImpl(input, { ...init, credentials: 'omit', redirect: 'error', signal })
 			// A chat answer that stops before its end shows as broken off, in both modes (answerEnd.ts).
-			return chat ? checkedAnswer(response, signal) : response
+			return chat ? checkedAnswer(response, signal, init?.body) : response
 		}
 		let client: FadenstackClient | undefined
 		if (shared) {

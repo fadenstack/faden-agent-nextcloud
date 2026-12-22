@@ -12,6 +12,9 @@ const CR = 0x0d
  */
 const GOOD_ENDS: ReadonlySet<string> = new Set(['stop', 'tool_calls', 'function_call', 'end_turn', 'eos', 'content_filter'])
 
+/** The largest answer in one JSON piece the check reads, as the SDK reads an endpoint's answer (ENDPOINT_MAX_BODY_CHARS). */
+const WHOLE_LIMIT = 32 * 1024 * 1024
+
 /** How one choice of an answer ends: its finish reason, and whether it calls a tool. */
 function choiceEnd(choice: unknown, part: 'delta' | 'message'): { reason?: string, call: boolean } {
 	if (choice === null || typeof choice !== 'object') {
@@ -167,6 +170,96 @@ function joined(parts: Uint8Array[]): Uint8Array {
 	return bytes
 }
 
+/**
+ * Whether an answer in one JSON piece ended early: a finish reason that is not a good one, or a tool call without a finish
+ * reason. Text without a finish reason is whole, as with `[DONE]`. What is not a chat completion goes on as it is: the
+ * SDK refuses it itself, and an error answer stays as it is.
+ */
+function wholeEndedEarly(text: string): boolean {
+	let root: unknown
+	try {
+		root = JSON.parse(text)
+	} catch {
+		return false
+	}
+	if (root === null || typeof root !== 'object' || Array.isArray(root) || !Array.isArray((root as { choices?: unknown }).choices)) {
+		return false
+	}
+	let finished = false
+	let call = false
+	for (const choice of (root as { choices: unknown[] }).choices) {
+		const end = choiceEnd(choice, 'message')
+		call ||= end.call
+		if (end.reason !== undefined) {
+			if (!GOOD_ENDS.has(end.reason)) {
+				return true
+			}
+			finished = true
+		}
+	}
+	return call && !finished
+}
+
+/** A request body that asks for a streamed answer (`"stream": true`). */
+function streamed(request: unknown): boolean {
+	if (typeof request !== 'string') {
+		return false
+	}
+	try {
+		const body: unknown = JSON.parse(request)
+		return body !== null && typeof body === 'object' && (body as { stream?: unknown }).stream === true
+	} catch {
+		return false
+	}
+}
+
+/**
+ * A streamed request's answer in one JSON piece, which the SDK reads as one whole answer: read whole, up to the SDK's own
+ * limit, and passed on as it came when it ended well. When it ended early, or is larger than the limit, the body ends with
+ * the broken-off error instead, so that the SDK shows no part of it and runs no tool call of it.
+ */
+function checkedWhole(response: Response, signal: AbortSignal): Response {
+	const upstream = response.body!.getReader()
+	const body = new ReadableStream<Uint8Array>({
+		async pull(controller) {
+			const parts: Uint8Array[] = []
+			let size = 0
+			try {
+				for (;;) {
+					const next = await upstream.read()
+					if (next.done) {
+						break
+					}
+					parts.push(next.value)
+					size += next.value.length
+					if (size > WHOLE_LIMIT) {
+						controller.error(brokeOff())
+						upstream.cancel().catch(() => undefined)
+						return
+					}
+				}
+			} catch (error) {
+				// A cut connection or Stop: the error goes on as it came.
+				controller.error(error)
+				return
+			}
+			const bytes = joined(parts)
+			if (!signal.aborted && wholeEndedEarly(new TextDecoder().decode(bytes))) {
+				controller.error(brokeOff())
+				return
+			}
+			if (bytes.length > 0) {
+				controller.enqueue(bytes)
+			}
+			controller.close()
+		},
+		cancel(reason) {
+			return upstream.cancel(reason)
+		},
+	}, { highWaterMark: 0 })
+	return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
+}
+
 /** The SDK's own error for an answer that broke off; the panel says "The answer broke off. Try again." in its language. */
 function brokeOff(): FadenstackStreamError {
 	const error = new FadenstackStreamError('The answer broke off before its end.', 'incomplete_answer')
@@ -179,13 +272,20 @@ function brokeOff(): FadenstackStreamError {
  * and without `[DONE]`, with a finish reason that is not a good one (GOOD_ENDS: `length` and the like), or with `[DONE]`
  * without a finish reason after a tool call, the stream ends with an error for the SDK: the person sees "The answer broke
  * off. Try again." and keeps the text that came. Every byte goes on unchanged and at once, with one exception: the event
- * that ends the answer early is held back, since the SDK would end the turn on it and run a tool call cut short. Stop
- * stays Stop, and an error event of the service or the relay stays as it is (ASVS 5.0 V16.5.3: a failed answer is not
- * taken as a good one).
+ * that ends the answer early is held back, since the SDK would end the turn on it and run a tool call cut short. A
+ * streamed request (`request`, its body) answered in one JSON piece gets the same check (checkedWhole); the answer to a
+ * request that does not stream, such as the endpoint check's, is left alone. Stop stays Stop, and an error event of the
+ * service or the relay stays as it is (ASVS 5.0 V16.5.3: a failed answer is not taken as a good one).
  */
-export function checkedAnswer(response: Response, signal: AbortSignal): Response {
+export function checkedAnswer(response: Response, signal: AbortSignal, request?: unknown): Response {
 	const type = response.headers.get('content-type') ?? ''
-	if (!response.ok || response.status === 204 || response.status === 205 || !response.body || !/^\s*text\/event-stream\b/i.test(type)) {
+	if (!response.ok || response.status === 204 || response.status === 205 || !response.body) {
+		return response
+	}
+	if (/^\s*application\/json\s*(;|$)/i.test(type)) {
+		return streamed(request) ? checkedWhole(response, signal) : response
+	}
+	if (!/^\s*text\/event-stream\b/i.test(type)) {
 		return response
 	}
 	const upstream = response.body.getReader()

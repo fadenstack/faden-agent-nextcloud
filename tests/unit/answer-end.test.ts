@@ -17,7 +17,7 @@ vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
  * How a streamed answer ends. Only a good finish reason ends it well: stop, tool_calls, function_call, end_turn, eos and
  * content_filter. Without a finish reason and without [DONE], with any other finish reason ("length" and the like), or with
  * [DONE] without a finish reason after a tool call, the answer is shown as broken off and keeps the text that came; Stop
- * stays Stop; an error event stays as it is.
+ * stays Stop; an error event stays as it is. A streamed request answered in one JSON piece gets the same check.
  */
 const encoder = new TextEncoder()
 const BROKE_OFF = 'The answer broke off. Try again.'
@@ -29,6 +29,10 @@ const toolCall = (args: string) => event({ id: 'a', object: 'chat.completion.chu
 const GOOD = ['stop', 'tool_calls', 'function_call', 'end_turn', 'eos', 'content_filter']
 // "length" by every kind of server; "model_length" by Mistral; "error" by OpenRouter and Mistral; "abort" by vLLM and SGLang.
 const BAD = ['length', 'model_length', 'error', 'abort', 'cancelled', 'STOP']
+/** A whole chat completion, as a server that answers a streamed request in one JSON piece sends it. */
+const completion = (message: Record<string, unknown>, reason: string | null) => ({ id: 'a', object: 'chat.completion', model: 'm', choices: [{ index: 0, message: { role: 'assistant', ...message }, finish_reason: reason }] })
+const json = (body: unknown) => new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8' } })
+const STREAMED = JSON.stringify({ model: 'm', messages: [{ role: 'user', content: 'Hi' }], stream: true })
 
 /** A stream of the pieces as they are, each its own chunk; an Error ends it as a cut connection does. */
 function stream(pieces: (string | Uint8Array | Error)[], options: { open?: boolean } = {}): ReadableStream<Uint8Array> {
@@ -157,6 +161,42 @@ describe('the end of a streamed answer, on the wire', () => {
 		expect(await readAll(checked)).toEqual({ text: text('Hi') })
 	})
 
+	it.each([
+		['a good finish reason', completion({ content: 'Hi' }, 'stop')],
+		['a tool call that ended', completion({ tool_calls: [{ id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: '{}' } }] }, 'tool_calls')],
+		['text without a finish reason', completion({ content: 'Hi' }, null)],
+		['no choices, as an error', { error: { message: 'No.' } }],
+		['no JSON, for the SDK to refuse', 'not json'],
+	])('passes a streamed request\'s answer in one JSON piece with %s on as it is', async (_name, body) => {
+		const sent = typeof body === 'string' ? body : JSON.stringify(body)
+		const checked = checkedAnswer(json(body), signal, STREAMED)
+		expect(checked.headers.get('content-type')).toBe('application/json; charset=utf-8')
+		expect(await readAll(checked)).toEqual({ text: sent })
+	})
+
+	it.each([
+		...BAD.map((reason) => [`the finish reason "${reason}"`, completion({ content: 'Cut' }, reason)] as const),
+		['a tool call without a finish reason', completion({ tool_calls: [{ id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: '{"noteId":' } }] }, null)],
+	])('ends a streamed request\'s answer in one JSON piece with %s with the broken-off error', async (_name, body) => {
+		const result = await readAll(checkedAnswer(json(body), signal, STREAMED))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it('reads no more than the SDK takes of an answer in one JSON piece: a larger one counts as broken off', async () => {
+		const mib = new Uint8Array(1024 * 1024).fill(0x20)
+		const result = await readAll(checkedAnswer(new Response(stream([...Array.from({ length: 33 }, () => mib), '{}']), { headers: { 'content-type': 'application/json' } }), signal, STREAMED))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+		expect(result.text.length).toBe(0)
+	})
+
+	it('leaves the answer to a request that does not stream alone, as the endpoint check sends it', () => {
+		const cut = json(completion({ content: 'O' }, 'length'))
+		expect(checkedAnswer(cut, signal, JSON.stringify({ model: 'm', messages: [], max_tokens: 1 }))).toBe(cut)
+		expect(checkedAnswer(cut, signal, JSON.stringify({ model: 'm', messages: [], stream: false }))).toBe(cut)
+		expect(checkedAnswer(cut, signal, 'not json')).toBe(cut)
+		expect(checkedAnswer(cut, signal)).toBe(cut)
+	})
+
 	it('leaves other answers alone: an error status, JSON, no body', () => {
 		const refused = new Response('{"error":"no"}', { status: 429, headers: { 'content-type': 'text/event-stream' } })
 		const whole = new Response('{"choices":[]}', { status: 200, headers: { 'content-type': 'application/json' } })
@@ -177,8 +217,8 @@ const ownIdentity = { ...identity, serverUrl: '', agent: '', aiMode: 'shared', s
 	scopePolicy: { ...identity.scopePolicy!, gatewayOrigin: sharedAi.origin, aiMode: 'shared' } } as Identity
 const resource: ProviderResource = { provider: 'notes', resourceId: 'nextcloud:notes:cGVyc29uYWw', collectionId: 'personal', revision: 'a'.repeat(64), policyVersion: 'p1', sourceClass: 'standard', audience: 'private', filename: 'Notes' } as ProviderResource
 
-/** One turn whose chat answer is the given stream; every other request goes to the fake server or AI. */
-function turn(mode: Mode, body: () => ReadableStream<Uint8Array>) {
+/** One turn whose chat answer is the given stream or answer; every other request goes to the fake server or AI. */
+function turn(mode: Mode, body: () => ReadableStream<Uint8Array> | Response) {
 	const native = {
 		capabilities: vi.fn(async () => [{ provider: 'notes', apiVersion: 'notes-v1', policyVersion: 'p1', enabled: true, tools, conflict: 'read-only', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }]),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(),
@@ -193,7 +233,8 @@ function turn(mode: Mode, body: () => ReadableStream<Uint8Array>) {
 	const fetch: FetchLike = (input, init) => {
 		if (String(input).endsWith('/chat/completions')) {
 			chats++
-			return Promise.resolve(answer(body()))
+			const next = body()
+			return Promise.resolve(next instanceof Response ? next : answer(next))
 		}
 		return mode === 'own' ? ai.fetch(input, init) : gateway.fetch(input, init)
 	}
@@ -289,6 +330,21 @@ describe.each(['server', 'own'] as Mode[])('a streamed answer that ends early, %
 
 	it('runs no tool call of an answer that ends with [DONE] without a finish reason', async () => {
 		const run = turn(mode, () => stream([toolCall(''), toolCall('{"noteId":'), DONE]))
+		try {
+			await run.start()
+			const failed = await run.ask()
+			expect(failed.state).toBe('failed')
+			expect(failed.errorMessage).toBe(BROKE_OFF)
+			expect(run.native.contentRead).not.toHaveBeenCalled()
+			expect(run.chats()).toBe(1)
+		} finally { await run.host.dispose() }
+	})
+
+	it.each([
+		['the finish reason "length"', completion({ content: 'Half an answer' }, 'length')],
+		['a tool call without a finish reason', completion({ tool_calls: [{ id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: '{"noteId":7}' } }] }, null)],
+	])('shows a streamed request\'s answer in one JSON piece with %s as broken off, and runs no tool call', async (_name, body) => {
+		const run = turn(mode, () => json(body))
 		try {
 			await run.start()
 			const failed = await run.ask()
