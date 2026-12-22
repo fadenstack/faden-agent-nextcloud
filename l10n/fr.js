@@ -557,5 +557,6 @@ OC.L10N.register("fadenstack_agent", {
   "Who can see a source used earlier in this chat has changed. Start a new chat to go on.": "Les personnes qui peuvent voir une source utilisée plus tôt dans cette conversation ont changé. Commencez une nouvelle conversation pour continuer.",
   "The rules for the agent changed after this chat began. Start a new chat to go on.": "Les règles de l’agent ont changé après le début de cette conversation. Commencez une nouvelle conversation pour continuer.",
   "The chat changed while your message was on its way. Please send it again.": "La discussion a changé pendant l’envoi de votre message. Veuillez l’envoyer à nouveau.",
+  "A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.": "Un fichier utilisé par ce chat a été supprimé. Tant qu’il manque, le contenu de ce chat ne peut pas aller dans un e-mail, un message Talk ni un dossier partagé. Démarrez un nouveau chat pour ce message.",
   "A source used earlier in this chat changed. Start a new chat to go on.": "Une source utilisée plus tôt dans cette conversation a changé. Commencez une nouvelle conversation pour continuer."
 }, "nplurals=2; plural=(n > 1);");

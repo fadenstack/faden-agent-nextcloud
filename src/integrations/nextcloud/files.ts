@@ -1001,6 +1001,8 @@ export function serverMessage(message: string): string {
 		case AGENT_DISABLED: return t('fadenstack_agent', 'Your organisation turned this agent off.')
 		case 'This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.':
 			return t('fadenstack_agent', 'This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.')
+		case 'A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.':
+			return t('fadenstack_agent', 'A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.')
 		case 'This Talk conversation is public or listed, so the agent does not post there.':
 			return t('fadenstack_agent', 'This Talk conversation is public or listed, so the agent does not post there.')
 		case 'This app is set up for protected data, so the agent does not put content into it.':

@@ -3,7 +3,8 @@ import { ApprovalPart } from '@fadenstack/ui'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { WorkspaceCoordinator } from '../../src/workspace/coordinator.ts'
-import { communicationAllows, MOVEMENT_PROTECTED, type ScopePolicy } from '../../src/platform/scope.ts'
+import { communicationAllows, MOVEMENT_GONE, MOVEMENT_PROTECTED, type ScopePolicy } from '../../src/platform/scope.ts'
+import { NextcloudRequestError } from '../../src/integrations/nextcloud/files.ts'
 import { SourceLedger } from '../../src/platform/sourceLedger.ts'
 import { ScopeViolation } from '../../src/platform/limits.ts'
 import { timeNote, withTimeNote } from '../../src/agent/timeNote.ts'
@@ -45,6 +46,31 @@ describe('where chat content may go (communicationAllows)', () => {
 		expect(communicationAllows(wide, 'protected', 'unknown')).toBe(false)
 		expect(communicationAllows({ ...wide, downstreamPolicy: 'configured' }, 'protected', 'unknown')).toBe(true)
 	})
+	it('a result whose version is unknown, such as an excerpt of the search index, is left out once its file is deleted', () => {
+		const ledger = new SourceLedger()
+		const call = ledger.beginCall('search-1')
+		ledger.record({ resourceId: 'nextcloud:files:1', revision: 'e1', sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } }, 'read', 'search-1', '')
+		ledger.endCall(call, '<<untrusted-files 0123456789abcdef>>')
+		const next = new SourceLedger(ledger)
+		next.gone('nextcloud:files:1')
+		expect(next.withheldMarkers()).toEqual(['<<untrusted-files 0123456789abcdef>>'])
+	})
+	it('while a file of the chat is deleted, Mail, Talk and shared folders stay closed, the own folders not', () => {
+		const ledger = new SourceLedger()
+		ledger.record({ resourceId: 'nextcloud:files:1', revision: 'e1', sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } })
+		const shared: ScopePolicy = { ...productDefault, defaultPolicy: false, destinationAudiences: ['private', 'shared'], movements: [{ source: 'standard', destination: 'private' }, { source: 'standard', destination: 'shared' }] }
+		ledger.gone('nextcloud:files:1')
+		// It is asked for again before the next request: it may be back.
+		expect(ledger.references).toEqual(['nextcloud:files:1'])
+		expect(() => ledger.assertCommunication(productDefault, 'shared')).toThrow(new ScopeViolation('movement_forbidden', MOVEMENT_GONE))
+		expect(() => ledger.assertMovement(shared, 'shared')).toThrow(new ScopeViolation('movement_forbidden', MOVEMENT_GONE))
+		expect(() => ledger.assertMovement(shared, 'private')).not.toThrow()
+		// Back again: its class counts as before.
+		ledger.record({ resourceId: 'nextcloud:files:1', revision: 'e1', sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } })
+		expect(() => ledger.assertCommunication(productDefault, 'shared')).not.toThrow()
+		expect(() => ledger.assertMovement(shared, 'shared')).not.toThrow()
+	})
+
 	it('refuses a protected file of the chat for Mail and Talk with the reason', () => {
 		const ledger = new SourceLedger()
 		ledger.record({ resourceId: 'nextcloud:files:1', revision: 'e1', sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } })
@@ -150,7 +176,7 @@ describe('a chat across Mail and Talk', () => {
  * A chat that read a protected file, under a policy of the organisation's own that lets Normal data into Talk: a
  * Fadenstack server set up for protected data, and the person may post in Talk.
  */
-async function protectedChat() {
+async function protectedChat(sourceClass: 'standard' | 'protected' = 'protected') {
 	const policy: ScopePolicy = { ...base, tools: ['nc_read_file', 'nc_talk_send_message'], sourceClasses: ['standard', 'protected'], downstreamPolicy: 'configured',
 		destinationAudiences: ['shared'], movements: [{ source: 'standard', destination: 'shared' }] }
 	const identity: Identity = { userId: 'alice', binding: 'native-session', enabled: true, agent: 'nc', serverUrl: 'https://faden.test', development: false,
@@ -168,10 +194,17 @@ async function protectedChat() {
 	const context: FileContext = { id: 'ctx-2', parentId: 1, expires: 9999999999,
 		file: { id: 2, name: 'salaries.md', path: '/salaries.md', etag: 'etag-1', mime: 'text/markdown', size: 14, folder: false, permissions: 31, url: 'https://cloud.test/f/2' } }
 	const check = new IdentityCheck()
+	// The person deletes the file: its check answers that it is gone.
+	let deleted = false
 	const files: FileApi = { identity: async () => identity, assertIdentity: check.run, select: vi.fn(async () => context),
 		read: vi.fn(async () => ({ file: context.file, text: 'SALARY-TABLE-1', partial: false, totalCharacters: 14, processedCharacters: 14 })),
 		list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native,
-		scopeResource: vi.fn(async (resourceId: string) => ({ resourceId, revision: 'etag-1', sourceClass: 'protected' as const, audience: 'private' as const, scope: { kind: 'user-files' as const } })) }
+		scopeResource: vi.fn(async (resourceId: string) => {
+			if (deleted) {
+				throw new NextcloudRequestError(410, 'The file was deleted.')
+			}
+			return { resourceId, revision: 'etag-1', sourceClass, audience: 'private' as const, scope: { kind: 'user-files' as const } }
+		}) }
 	let script: { toolCalls: { id: string, name: string, arguments: Record<string, unknown> }[] }[] = [], followUp = ''
 	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contract: [{ name: 'nc_read_file', risk: 'read' }, { name: 'nc_talk_send_message', risk: 'destructive' }] }],
 		users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
@@ -189,7 +222,7 @@ async function protectedChat() {
 	agent.offerSelection((await agent.selection.select(2))!)
 	script = [{ toolCalls: [{ id: 'read-1', name: 'nc_read_file', arguments: {} }] }]
 	await agent.send('Read the salaries')
-	return { agent, native, check, followUp: () => followUp, post: () => { script = [{ toolCalls: [{ id: 'post-' + Math.random().toString(36).slice(2, 8), name: 'nc_talk_send_message', arguments: { roomToken: 'abcd1234', message: 'Hello team.' } }] }] } }
+	return { agent, native, check, followUp: () => followUp, delete: () => { deleted = true }, post: () => { script = [{ toolCalls: [{ id: 'post-' + Math.random().toString(36).slice(2, 8), name: 'nc_talk_send_message', arguments: { roomToken: 'abcd1234', message: 'Hello team.' } }] }] } }
 }
 
 describe('a chat opened again, under a policy of the organisation\'s own', () => {
@@ -209,6 +242,24 @@ describe('a chat opened again, under a policy of the organisation\'s own', () =>
 			await until(() => expect(turn()?.state === 'completed' || turn()?.parts.some((p) => p instanceof ApprovalPart && p.isPending)).toBe(true), { chat: run.agent.chat })
 			expect(turn()!.parts.some((p) => p instanceof ApprovalPart)).toBe(false)
 			expect(run.followUp()).toContain(MOVEMENT_PROTECTED)
+			expect(run.native.communicationCommit).not.toHaveBeenCalled()
+		} finally { run.agent.stop(); await sending?.catch(() => {}); await run.agent.dispose() }
+	})
+})
+
+describe('a chat whose file was deleted, under a policy of the organisation\'s own', () => {
+	it('a post in Talk is declined with the reason, and the answer goes on', async () => {
+		const run = await protectedChat('standard')
+		let sending: Promise<void> | undefined
+		try {
+			run.delete()
+			run.post()
+			const earlier = run.agent.chat.turns.length
+			sending = run.agent.send('Tell the team in Talk.', false)
+			const turn = () => run.agent.chat.turns[earlier]
+			await until(() => expect(turn()?.state === 'completed' || turn()?.parts.some((p) => p instanceof ApprovalPart && p.isPending)).toBe(true), { chat: run.agent.chat })
+			expect(turn()!.parts.some((p) => p instanceof ApprovalPart)).toBe(false)
+			expect(run.followUp()).toContain(MOVEMENT_GONE)
 			expect(run.native.communicationCommit).not.toHaveBeenCalled()
 		} finally { run.agent.stop(); await sending?.catch(() => {}); await run.agent.dispose() }
 	})

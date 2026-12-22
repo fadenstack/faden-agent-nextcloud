@@ -35,27 +35,31 @@ type Step = { toolCalls: { id: string, name: string, arguments: Record<string, u
 /** What axios rejects with when the server answers with an error status. */
 const failed = (status: number, message: string) => Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status, data: { message } } })
 
-function setup() {
+/** `shares`: the chat may read the shares of a file as well. */
+function setup({ shares = false } = {}) {
+	const who: Identity = shares ? { ...identity, filesReadsEnabled: true, scopePolicy: { ...policy, tools: [...policy.tools, 'nc_files_shares_read'] } } : identity
 	const file = { revision: 'etag-1', text: 'BUDGET-OLD' }
 	// A second file, for a change after the first one is gone.
 	const other = { revision: 'etag-1', text: 'OTHER-TEXT' }
 	const of = (id: number) => id === 3 ? other : file
 	// The server's answer to the check of an earlier file: its current revision, or a refusal (by file).
-	const refusals = new Map<string, { status: number, message: string }>()
+	const refusals = new Map<string, { status: number, message: string, purpose?: string }>()
+	let sourceClass = 'standard'
 	const checks: string[] = []
 	vi.mocked(axios.post).mockReset()
-	vi.mocked(axios.post).mockImplementation((async (url: string, body: { resourceId: string }) => {
+	vi.mocked(axios.post).mockImplementation((async (url: string, body: { resourceId: string, purpose: string }) => {
 		if (!url.endsWith('/apps/fadenstack_agent/scope/resource')) {
 			throw new Error('Unexpected request: ' + url)
 		}
 		checks.push(body.resourceId)
 		const refusal = refusals.get(body.resourceId)
-		if (refusal) {
-			throw failed(refusal.status, refusal.message)
+		if (refusal && (refusal.purpose === undefined || refusal.purpose === body.purpose)) {
+			// As the server answers: the check of a deleted file's shares finds no file (404), its other checks say 410.
+			throw failed(refusal.status === 410 && body.purpose === 'shares' ? 404 : refusal.status, refusal.message)
 		}
-		return { data: { resourceId: body.resourceId, revision: of(Number(body.resourceId.split(':')[2])).revision, sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } } }
+		return { data: { resourceId: body.resourceId, revision: of(Number(body.resourceId.split(':')[2])).revision, sourceClass, audience: 'private', scope: { kind: 'user-files' } } }
 	}) as never)
-	const client = new NextcloudFiles(identity)
+	const client = new NextcloudFiles(who)
 	const check = new IdentityCheck()
 	const names: Record<number, string> = { 2: 'plan.md', 3: 'other.md' }
 	const name = (id: number) => names[id]!
@@ -75,7 +79,7 @@ function setup() {
 	}
 	const folder = { id: 1, name: 'Plans', path: '/Plans', etag: 'folder-1', mime: 'httpd/unix-directory', size: 0, folder: true, permissions: 31, url: 'https://cloud.test/f/1' }
 	const files = {
-		identity: async () => identity, assertIdentity: check.run,
+		identity: async () => who, assertIdentity: check.run,
 		select: vi.fn(async (id: number) => context(id)),
 		read: vi.fn(async (contextId: string) => {
 			const id = idOf(contextId)
@@ -101,11 +105,16 @@ function setup() {
 			return { operation: 'update', file: context(proposed).file }
 		}),
 		scopeResource: client.scopeResource.bind(client),
+		...shares ? {
+			organizeRead: vi.fn(),
+			sharesRead: vi.fn(async (resourceId: string) => ({ resourceId, etag: file.revision, complete: true, coverage: 'all',
+				shares: [{ id: 5, shareType: 0, permissions: 1, path: '/plan.md', shareWith: 'bob', shareWithDisplayName: 'SHARED-WITH-BOB' }] })),
+		} : {},
 	} as unknown as FileApi
 	let script: Step[] = [], n = 0, between: (() => void) | undefined
-	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768,
+	const gateway = new FakeGateway({ serverUrl: who.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768,
 		contract: [{ name: 'nc_read_file', risk: 'read' }, { name: 'nc_update_text_file', risk: 'write' }, { name: 'nc_search_content', risk: 'read' },
-			{ name: 'nc_search_files', risk: 'read' }, { name: 'nc_list_folder', risk: 'read' }, { name: 'nc_get_selected_file', risk: 'read' }] as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
+			{ name: 'nc_search_files', risk: 'read' }, { name: 'nc_list_folder', risk: 'read' }, { name: 'nc_get_selected_file', risk: 'read' }, { name: 'nc_files_shares_read', risk: 'read' }] as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
 	model: () => {
 		n++
 		const step = script.shift()
@@ -114,10 +123,13 @@ function setup() {
 		}
 		return step ?? { text: 'Answer ' + n }
 	} })
-	const host = new NextcloudAgent(identity, files, gateway.fetch)
+	const host = new NextcloudAgent(who, files, gateway.fetch)
 	return {
 		file, host, gateway, files, checks, check,
-		refuse: (status: number, message: string, reference = 'nextcloud:files:2') => { refusals.set(reference, { status, message }) },
+		/** `purpose`: only this check of the file is refused, such as the check of its shares. */
+		refuse: (status: number, message: string, reference = 'nextcloud:files:2', purpose?: string) => { refusals.set(reference, { status, message, purpose }) },
+		/** The file is back: the server answers its check again, with this class. */
+		restore: (as = 'standard', reference = 'nextcloud:files:2') => { refusals.delete(reference); sourceClass = as },
 		// The person includes the file, and the model reads it with the tool as well: the text is in the chat twice.
 		read: async () => {
 			host.offerSelection(await host.selection.select(2))
@@ -135,7 +147,7 @@ function setup() {
 		toolResults: () => JSON.stringify(gateway.modelCalls.at(-1)?.messages.filter((message) => message.role === 'tool')),
 	}
 }
-const run = async (body: (s: ReturnType<typeof setup>) => Promise<void>) => { const s = setup(); try { await s.host.signIn('alice', 'test'); await body(s) } finally { s.host.stop(); await s.host.dispose() } }
+const run = async (body: (s: ReturnType<typeof setup>) => Promise<void>, options: Parameters<typeof setup>[0] = {}) => { const s = setup(options); try { await s.host.signIn('alice', 'test'); await body(s) } finally { s.host.stop(); await s.host.dispose() } }
 
 describe('a changed file does not lock the chat', () => {
 	it('unchanged: the earlier text goes on being part of the chat', () => run(async (s) => {
@@ -202,8 +214,30 @@ describe('a deleted file does not lock the chat', () => {
 		await s.say('Anything else?')
 		expect(s.host.chat.error ?? '').toBe('')
 		expect(s.sent()).not.toContain('BUDGET-OLD')
-		// A deleted file is not asked for again.
-		expect(s.checks.length).toBe(asked)
+		// A deleted file is asked for again: it may be back.
+		expect(s.checks.slice(asked)).toContain('nextcloud:files:2')
+	}))
+
+	it('back, but out of reach now: the chat is refused as for any lost source', () => run(async (s) => {
+		await s.read()
+		s.refuse(410, 'The file was deleted.')
+		await s.say('And now?')
+		s.refuse(403, 'The source is unavailable in the configured agent scope.')
+		const before = s.calls()
+		await expect(s.say('After the restore?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before)
+	}))
+
+	it('back, but protected now: the chat is refused by the rules', () => run(async (s) => {
+		await s.read()
+		s.refuse(410, 'The file was deleted.')
+		await s.say('And now?')
+		s.restore('protected')
+		const before = s.calls()
+		// Refused at the start of the send or just before its request: nothing goes out, and the reason shows.
+		const refused = await s.say('After the restore?').then(() => s.host.refusal, (error: Error) => error.message)
+		expect(refused).toBe(REFUSAL_TEXT.policy)
+		expect(s.calls()).toBe(before)
 	}))
 
 	it('deleted while the model answers: a change of another file still asks for approval', () => run(async (s) => {
@@ -223,6 +257,48 @@ describe('a deleted file does not lock the chat', () => {
 		expect(s.host.chat.error ?? '').toBe('')
 		expect(s.sent()).not.toContain('BUDGET-OLD')
 	}))
+
+	it('deleted since an earlier question: a change of another file in the person\'s own folder still asks for approval', () => run(async (s) => {
+		await s.read()
+		s.refuse(410, 'The file was deleted.')
+		await s.say('Next question')
+		expect(s.host.chat.error ?? '').toBe('')
+		s.host.offerSelection(await s.host.selection.select(3))
+		const work = s.say('Shorten the other file', [{ toolCalls: [{ id: 'write-2', name: 'nc_update_text_file', arguments: { content: 'OTHER-WRITTEN', expectedEtag: 'etag-1' } }] }], true)
+		let part: ApprovalPart | undefined
+		await until(() => {
+			part = s.host.chat.turns.flatMap((turn) => [...turn.parts]).find((p) => p instanceof ApprovalPart) as ApprovalPart | undefined
+			expect(part?.isPending).toBe(true)
+		}, { chat: s.host.chat })
+		await s.host.approve(part!)
+		await work
+		expect(s.files.commit).toHaveBeenCalled()
+		expect(s.host.chat.error ?? '').toBe('')
+		expect(s.sent()).not.toContain('BUDGET-OLD')
+	}))
+
+	it('its shares were read: the next question is answered without them', () => run(async (s) => {
+		s.host.offerSelection(await s.host.selection.select(2))
+		await s.say('Who has it?', [{ toolCalls: [{ id: 'shares-1', name: 'nc_files_shares_read', arguments: { resource_id: 'nextcloud:files:2' } }] }], true)
+		expect(s.sent()).toContain('SHARED-WITH-BOB')
+		s.refuse(410, 'The file was deleted.')
+		const before = s.calls()
+		await s.say('Next question')
+		expect(s.calls()).toBe(before + 1)
+		expect(s.host.refusal).toBe('')
+		expect(s.sent()).not.toContain('SHARED-WITH-BOB')
+		expect(s.sent()).not.toContain('BUDGET-OLD')
+	}, { shares: true }))
+
+	it('its shares were read, and only their check fails now: the chat is refused as for any lost source', () => run(async (s) => {
+		s.host.offerSelection(await s.host.selection.select(2))
+		await s.say('Who has it?', [{ toolCalls: [{ id: 'shares-1', name: 'nc_files_shares_read', arguments: { resource_id: 'nextcloud:files:2' } }] }], true)
+		// The file is still there; the person may no longer see who has it.
+		s.refuse(404, 'The source is unavailable in the configured agent scope.', 'nextcloud:files:2', 'shares')
+		const before = s.calls()
+		await expect(s.say('Next question')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before)
+	}, { shares: true }))
 
 	it('lost access: the chat is refused as before, as the server cannot tell it from a deleted file', () => run(async (s) => {
 		await s.read()

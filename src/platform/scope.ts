@@ -63,6 +63,9 @@ export function communicationAllows(policy: ScopePolicy, source: SourceClass, au
 /** The refusal a person and the model read when this chat used protected content (translated in files.ts serverMessage). */
 export const MOVEMENT_PROTECTED = 'This chat used content marked as protected, so it cannot go into a mail or a Talk message. Start a new chat for this message.'
 
+/** The refusal while a file this chat used is deleted: its class now is unknown (translated in files.ts serverMessage). */
+export const MOVEMENT_GONE = 'A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.'
+
 export interface PublishedTool { readonly name: string, readonly risk: ToolRisk }
 export interface NativeResource {
 	readonly resourceId: string

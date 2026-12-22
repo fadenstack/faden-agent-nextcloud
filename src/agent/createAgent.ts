@@ -248,7 +248,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						try {
 							this.#sources.record(await files.scopeResource(reference, this.#sources.purpose(reference), signal))
 						} catch (error) {
-							if (!deleted(error)) {
+							if (!await this.#deletedNow(reference, error, () => files.scopeResource!(reference, 'metadata', signal))) {
 								throw error
 							}
 							this.#sources.gone(reference)
@@ -1343,7 +1343,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		// READ on the underlying file is insufficient after inspection rights are revoked.
 		for (const reference of this.#sources.references) {
 			if (this.#sources.purpose(reference) === 'shares') {
-				await this.authorizeSource(reference, call.signal, 'shares')
+				await this.#earlierFile(reference, call.signal, () => this.authorizeSource(reference, call.signal, 'shares'))
 			}
 		}
 		call.signal.throwIfAborted()
@@ -1446,18 +1446,48 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	 * of another file; its protection class still counts (SourceLedger.assertMovement).
 	 */
 	async #authorizeEarlierFiles(signal: AbortSignal) {
-		const sources = await Promise.all(this.#sources.references.map(async (reference) => {
-			try {
-				return await this.#scope!.authorize(reference, this.#sources.purpose(reference), signal)
-			} catch (error) {
-				if (!deleted(error)) {
-					throw error
-				}
+		const check = (reference: string) => this.#earlierFile(reference, signal, () => this.#scope!.authorize(reference, this.#sources.purpose(reference), signal))
+		const sources = await Promise.all(this.#sources.references.map(check))
+		return sources.filter((source) => source !== undefined)
+	}
+
+	/**
+	 * One earlier file, checked again by `check`. A file found deleted at an earlier check is asked for again first, as
+	 * it may be back. A deleted file (410) is marked gone and gives undefined: it does not refuse a change in the person's
+	 * own folder, and while it is gone the ledger keeps Mail, Talk and shared places closed (SourceLedger.assertMovement).
+	 */
+	async #earlierFile<T>(reference: string, signal: AbortSignal, check: () => Promise<T>): Promise<T | undefined> {
+		try {
+			if (this.#sources.isGone(reference)) {
+				this.#sources.record(await this.#scope!.bindSource(reference, signal))
+			}
+			return await check()
+		} catch (error) {
+			if (await this.#deletedNow(reference, error, () => this.#scope!.bindSource(reference, signal))) {
 				this.#sources.gone(reference)
 				return undefined
 			}
-		}))
-		return sources.filter((source) => source !== undefined)
+			throw error
+		}
+	}
+
+	/**
+	 * Whether a failed check of an earlier file means that the file was deleted (410). The check of a file's shares
+	 * answers a deleted file like one out of reach (404), so such a file is asked for once more by its details.
+	 */
+	async #deletedNow(reference: string, error: unknown, ask: () => Promise<unknown>): Promise<boolean> {
+		if (deleted(error)) {
+			return true
+		}
+		if (this.#sources.purpose(reference) !== 'shares' || requestStatus(error) !== 404) {
+			return false
+		}
+		try {
+			await ask()
+		} catch (again) {
+			return deleted(again)
+		}
+		return false
 	}
 
 	private async authorizeFolderDestination(reference: string, signal: AbortSignal) {
@@ -1637,7 +1667,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 							await this.rememberSource(`nextcloud:files:${result.file.id}`, call.signal)
 						}
 						for (const reference of this.#sources.references) {
-							await this.authorizeSource(reference, call.signal, this.#sources.purpose(reference))
+							await this.#earlierFile(reference, call.signal, () => this.authorizeSource(reference, call.signal, this.#sources.purpose(reference)))
 						}
 					} catch { this.#providerCompletion = 'Nextcloud confirmed the Files action. Start a new conversation; earlier source content can no longer be safely sent.' }
 					await this.selectAgainAfterWrite(result.file?.id, call.signal)
@@ -3256,7 +3286,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			throw new Error('The native content turn is unavailable.')
 		}
 		for (const reference of this.#sources.references) {
-			await this.authorizeSource(reference, signal, this.#sources.purpose(reference))
+			await this.#earlierFile(reference, signal, () => this.authorizeSource(reference, signal, this.#sources.purpose(reference)))
 		}
 		this.#sources.assertProcessing(this.#scope.policy)
 		this.#sources.assertMovement(this.#scope.policy, proposal.destinationAudience ?? proposal.resource.audience)

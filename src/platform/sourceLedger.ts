@@ -1,5 +1,5 @@
 import { ScopeViolation } from './limits.ts'
-import { communicationAllows, MOVEMENT_PROTECTED } from './scope.ts'
+import { communicationAllows, MOVEMENT_GONE, MOVEMENT_PROTECTED } from './scope.ts'
 import type { DestinationAudience, NativeResource, ScopePolicy, SourceClass } from './scope.ts'
 
 /** Calls one chat may remember for its files; more need a new conversation, as the 200 sources do. */
@@ -15,6 +15,12 @@ export interface FileCall {
 }
 
 /**
+ * The version of a deleted file: no read ever has it. A read whose version is unknown, such as an excerpt of the search
+ * index, has '' and so never matches either.
+ */
+const GONE = '\u0000deleted'
+
+/**
  * Content already in a conversation keeps its original classification after a file moves or changes. A file that changed
  * since it was read does not lock the chat: the text read before is withheld from the model from the next turn on, as for
  * the other apps (changedSources.ts). Its fence names it, so a repeated call id or a cut changes nothing.
@@ -25,7 +31,10 @@ export class SourceLedger {
 	/** The version of each file as last authorized: at its read, then again before every model request. */
 	readonly #revisions = new Map<string, string>()
 	readonly #calls: FileCall[] = []
-	/** Files the person deleted: not asked for again; their class stays for the checks of this chat. */
+	/**
+	 * Files the person deleted: asked for again before each request, as they may be back. Their class stays for the checks
+	 * of this chat. While one is gone, its class now is unknown, so nothing goes to Mail, Talk or a shared folder.
+	 */
 	readonly #gone = new Set<string>()
 	/** Each turn starts a new ledger from the last one; a read of this turn stays until its answer is done. */
 	readonly turn: number
@@ -51,8 +60,8 @@ export class SourceLedger {
 		}
 	}
 
-	/** The files to authorize again before their text goes out; a deleted file is not among them. */
-	get references(): readonly string[] { return [...this.#classes.keys()].filter((reference) => !this.#gone.has(reference)) }
+	/** The files to authorize again before their text goes out; a deleted file too, as it may be back. */
+	get references(): readonly string[] { return [...this.#classes.keys()] }
 	/** Share metadata requires current inspection permission even when file READ remains. */
 	purpose(reference: string): 'read' | 'shares' { return this.#shareSources.has(reference) ? 'shares' : 'read' }
 
@@ -86,12 +95,15 @@ export class SourceLedger {
 
 	/**
 	 * The person deleted the file: it is gone for everyone while it lies in their trash. Every earlier text of it is left
-	 * out from the next turn on, and the chat goes on. A new read records it again, for example after a restore.
+	 * out from the next turn on, and the chat goes on. A check that finds it again records it again, after a restore.
 	 */
 	gone(reference: string): void {
 		this.#gone.add(reference)
-		this.#revisions.set(reference, '')
+		this.#revisions.set(reference, GONE)
 	}
+
+	/** Whether the file was found deleted at its last check. */
+	isGone(reference: string): boolean { return this.#gone.has(reference) }
 
 	/** A read of files starts: a tool call, or the file the person included. An AI service may repeat an id: each gets its entry. */
 	beginCall(id: string): FileCall {
@@ -135,6 +147,9 @@ export class SourceLedger {
 	}
 
 	assertMovement(policy: ScopePolicy, audience: DestinationAudience): void {
+		if (this.#gone.size > 0 && audience !== 'private') {
+			throw new ScopeViolation('movement_forbidden', MOVEMENT_GONE)
+		}
 		for (const classes of this.#classes.values()) {
 			for (const source of classes) {
 				if (source === 'unknown' || !policy.movements.some((rule) => rule.source === source && rule.destination === audience)) {
@@ -146,6 +161,9 @@ export class SourceLedger {
 
 	/** Mail or Talk: every file this chat read must be allowed into that audience (communicationAllows). */
 	assertCommunication(policy: ScopePolicy, audience: DestinationAudience): void {
+		if (this.#gone.size > 0) {
+			throw new ScopeViolation('movement_forbidden', MOVEMENT_GONE)
+		}
 		for (const classes of this.#classes.values()) {
 			for (const source of classes) {
 				if (!communicationAllows(policy, source, audience)) {
