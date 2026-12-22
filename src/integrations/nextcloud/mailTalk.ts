@@ -22,8 +22,8 @@ export const TALK_MUTATIONS = new Set([
 
 export interface MailTalkHost {
 	files: FileApi
-	readMail?(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown>
-	readTalk?(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown>
+	readMail?(args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string): Promise<unknown>
+	readTalk?(args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string): Promise<unknown>
 	recordResult(callId: string, value: unknown, context: ToolCallContext): void
 	commitMailMutation?(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
 	commitTalkMutation?(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
@@ -140,7 +140,7 @@ export function mailTools(host: MailTalkHost) {
 				c.signal.throwIfAborted()
 				const { query, accountId } = validateMailReadArgs(args)
 				if (host.readMail) {
-					const result = await host.readMail(args, c.signal)
+					const result = await host.readMail(args, c.signal, c.callId)
 					host.recordResult(c.callId, result, c)
 					return result
 				}
@@ -230,7 +230,7 @@ export function talkTools(host: MailTalkHost) {
 				c.signal.throwIfAborted()
 				const { roomToken } = validateTalkReadArgs(args)
 				if (host.readTalk) {
-					const result = await host.readTalk(args, c.signal)
+					const result = await host.readTalk(args, c.signal, c.callId)
 					host.recordResult(c.callId, result, c)
 					return result
 				}

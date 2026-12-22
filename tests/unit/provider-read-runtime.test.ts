@@ -116,13 +116,32 @@ describe('Native provider read runtime', () => {
 		await expect(runtime.events(event.resourceId, signal())).rejects.toThrow('Choose a calendar collection')
 	})
 
-	it.each(['revision', 'audience', 'sourceClass', 'policyVersion', 'collectionId'] as const)('blocks historical replay after native %s changes', async field => {
+	it.each(['audience', 'sourceClass', 'policyVersion', 'collectionId'] as const)('blocks historical replay after native %s changes', async field => {
 		const { runtime, native } = await ready()
 		await runtime.collections(signal())
 		await runtime.events(collection.resourceId, signal())
-		const changes = { revision: 'event-r2', audience: 'public', sourceClass: 'protected', policyVersion: 'new-policy', collectionId: 'other' } as const
+		const changes = { audience: 'public', sourceClass: 'protected', policyVersion: 'new-policy', collectionId: 'other' } as const
 		vi.mocked(native.calendarEvent).mockResolvedValue({ ...event, etag: event.revision, [field]: changes[field] })
 		await expect(runtime.assertProcessing(signal())).rejects.toThrow('changed')
+	})
+
+	// A changed revision does not block; from the next turn on the result that read it is withheld.
+	it('withholds historical replay after the native revision changes', async () => {
+		const { runtime, native } = await ready()
+		const list = runtime.beginCall('list')
+		await runtime.collections(signal(), 'list')
+		runtime.endCall(list, '<<untrusted-calendar 1111111111111111>> x')
+		const read = runtime.beginCall('read')
+		await runtime.events(collection.resourceId, signal(), {}, 'read')
+		runtime.endCall(read, '<<untrusted-calendar 2222222222222222>> x')
+		vi.mocked(native.calendarEvent).mockResolvedValue({ ...event, revision: 'event-r2', etag: 'event-r2' })
+		await runtime.assertProcessing(signal())
+		expect(runtime.withheldMarkers()).toEqual([])
+		runtime.finish('session-1')
+		await runtime.prepare('session-1', published, policy, new TurnBudget(), () => {}, signal())
+		expect(runtime.withheldMarkers()).toEqual(['<<untrusted-calendar 2222222222222222>>'])
+		expect(runtime.isWithheld('read')).toBe(true)
+		expect(runtime.isWithheld('list')).toBe(false)
 	})
 
 	it('rechecks native authorization before a later turn and does not replay revoked content', async () => {

@@ -16,6 +16,7 @@ import { ProviderTurnScope } from './scope.ts'
 import type { ProviderResource } from './scope.ts'
 import type { CalendarRange, DavListAnswer, NativeProvidersApi } from './client.ts'
 import { strongEtagHeader } from '../integrations/nextcloud/adapterGuards.ts'
+import { fenceMarker } from '../agent/changedSources.ts'
 
 const IMPLEMENTATIONS = new ProviderRegistry([
 	{ provider: 'agentfile', apiVersions: ['declarative-v1.9-files-35-subset-v1'], tools: ['nc_agentfile_read'] },
@@ -48,10 +49,30 @@ const IMPLEMENTATIONS = new ProviderRegistry([
 	},
 ])
 
+/**
+ * Here the revision stands for the connection or the agent's own instructions, so a change still ends the
+ * chat. Whiteboard keeps the rule it has today.
+ */
+const STRICT_REVISION: ReadonlySet<string> = new Set(['agentfile', 'windmill', 'n8n', 'flow', 'whiteboard'])
+
+/** Calls one chat may remember for withholding; more need a new conversation, as the 200 sources do. */
+const CALL_LIMIT = 1000
+
+/** One tool call's reads: which sources at which revision, in which turn, and the fence of its result. */
+export interface CallRead {
+	readonly id: string
+	readonly turn: number
+	open: boolean
+	readonly reads: { readonly resourceId: string, readonly revision: string }[]
+	marker?: string
+}
+
 /** Read-only vertical slice; no cross-provider mutation is enabled by this class. */
 export class ProviderReadRuntime {
 	readonly #sessions = new Map<string, Map<string, Readonly<ProviderResource>>>()
+	readonly #sessionCalls = new Map<string, CallRead[]>()
 	#sources = new Map<string, Readonly<ProviderResource>>()
+	#calls: CallRead[] = []
 	#scope: ProviderTurnScope | undefined
 	#policy: ScopePolicy | undefined
 	#epoch = 0
@@ -101,6 +122,7 @@ export class ProviderReadRuntime {
 		const epoch = ++this.#epoch
 		this.#scope = undefined
 		this.#sources = new Map(sessionId ? this.#sessions.get(sessionId) : undefined)
+		this.#calls = [...(sessionId ? this.#sessionCalls.get(sessionId) ?? [] : [])]
 		this.#policy = policy
 		const capabilities = await this.api.capabilities(signal)
 		signal.throwIfAborted()
@@ -181,6 +203,46 @@ export class ProviderReadRuntime {
 		return current && typeof current === 'object' && 'resourceId' in current ? [current as ProviderResource] : []
 	}
 
+	/**
+	 * A tool call starts. Its reads are recorded under its id, passed on by name with each read, so two reads at the
+	 * same time each keep their own sources. An AI service may give several calls the same id: each gets its entry.
+	 */
+	beginCall(id: string): CallRead {
+		if (this.#calls.length >= CALL_LIMIT) {
+			throw new ScopeViolation('resource_limit', 'Start a new conversation to use more provider sources.')
+		}
+		const call: CallRead = { id, turn: this.#epoch, open: true, reads: [] }
+		this.#calls.push(call)
+		return call
+	}
+
+	/** The call ended; `result` is what the model got, and its fence's tag names it from now on. */
+	endCall(call: CallRead, result: unknown): void {
+		call.open = false
+		const marker = fenceMarker(result)
+		if (marker) {
+			call.marker = marker
+		}
+	}
+
+	/**
+	 * Results of earlier turns whose source changed since, by their fence. A result of the running turn stays until
+	 * the answer is done: it answers the question being answered now, and a source that changes all the time would
+	 * otherwise make the model read for ever.
+	 */
+	withheldMarkers(): string[] {
+		return this.#calls.filter((call) => call.marker && this.#withheld(call)).map((call) => call.marker!)
+	}
+
+	/** Whether a result with this call id is withheld: for `read_result` by id. */
+	isWithheld(id: string): boolean {
+		return this.#calls.some((call) => call.id === id && this.#withheld(call))
+	}
+
+	#withheld(call: CallRead): boolean {
+		return !call.open && call.turn !== this.#epoch && call.reads.some((read) => this.#sources.get(read.resourceId)?.revision !== read.revision)
+	}
+
 	begin(name: string): void {
 		if (!this.#scope) {
 			throw new Error('The native provider turn is unavailable.')
@@ -203,12 +265,13 @@ export class ProviderReadRuntime {
 		}
 	}
 
-	recordSource(value: unknown): void {
+	/** `callId`: the tool call that read it, passed on by name. */
+	recordSource(value: unknown, callId?: string): void {
 		if (!value || typeof value !== 'object') {
 			throw new Error('Invalid native provider resource metadata.')
 		}
 		// record/bind validates every field before retaining this boundary value.
-		this.record(value as ProviderResource)
+		this.record(value as ProviderResource, true, callId)
 	}
 
 	/** Proposal preimages stay in the local approval view; they are not model tool output. */
@@ -219,7 +282,7 @@ export class ProviderReadRuntime {
 		this.record(value as ProviderResource, false)
 	}
 
-	private record(resource: ProviderResource, retain = true): void {
+	private record(resource: ProviderResource, retain = true, callId?: string): void {
 		if (!this.#scope || !this.#policy) {
 			throw new Error('The native provider turn is unavailable.')
 		}
@@ -242,6 +305,13 @@ export class ProviderReadRuntime {
 		if (!retain) {
 			return
 		}
+		if (callId !== undefined) {
+			for (const call of this.#calls) {
+				if (call.id === callId && call.open) {
+					call.reads.push({ resourceId: resource.resourceId, revision: resource.revision })
+				}
+			}
+		}
 		// Keep authorization metadata only; provider bodies already belong to the SDK conversation.
 		this.#sources.set(resource.resourceId, Object.freeze({
 			provider: resource.provider,
@@ -255,13 +325,19 @@ export class ProviderReadRuntime {
 		}))
 	}
 
-	/** Before every model request, including replay of earlier tool output. */
+	/**
+	 * Before every model request, including replay of earlier tool output. Access, audience, protection class and policy
+	 * must be as they were (ASVS 5.0 V8.2.1, V8.3.1). The content may have changed: then its earlier results are
+	 * withheld (withheldMarkers), except where the revision stands for the connection.
+	 */
 	async assertProcessing(signal: AbortSignal): Promise<void> {
 		if (!this.#scope && this.hasSources) {
 			throw new ScopeViolation('source_forbidden', 'Earlier provider sources require current native authorization.')
 		}
 		for (const source of this.#sources.values()) {
-			const current = await this.#scope!.authorize(source.resourceId, source.provider, false, signal)
+			const current = STRICT_REVISION.has(source.provider)
+				? await this.#scope!.authorize(source.resourceId, source.provider, false, signal)
+				: await this.#scope!.reauthorize(source.resourceId, source.provider, signal)
 			this.record(current)
 		}
 	}
@@ -325,7 +401,7 @@ export class ProviderReadRuntime {
 		} catch { return false }
 	}
 
-	async collections(signal: AbortSignal): Promise<unknown> {
+	async collections(signal: AbortSignal, callId?: string): Promise<unknown> {
 		const scope = this.#scope
 		if (!scope) {
 			throw new Error('The native provider turn is unavailable.')
@@ -344,13 +420,13 @@ export class ProviderReadRuntime {
 			if (typeof resource.title !== 'string' || resource.title.length > 2048
 				|| !['calendar', 'tasks'].includes(resource.provider)
 				|| resource.resourceId !== collectionReference(resource.provider as 'calendar' | 'tasks', resource.collectionId)) { throw new Error('Invalid native Calendar collection result.') }
-			this.record(resource)
+			this.record(resource, true, callId)
 		}
 		return { provider: 'calendar', collections: [...values, ...tasks], scope: 'administrator-configured calendars and task lists', writesEnabled: scope.tools.some((tool) => ['calendar', 'tasks'].includes(tool.provider) && tool.risk !== 'read') }
 	}
 
 	/** At most 50 events of a UTC window, the earliest first; the answer says when more matched and how many were withheld. */
-	async events(reference: unknown, signal: AbortSignal, range: CalendarRange = {}): Promise<unknown> {
+	async events(reference: unknown, signal: AbortSignal, range: CalendarRange = {}, callId?: string): Promise<unknown> {
 		if (!this.#scope) {
 			throw new Error('The native provider turn is unavailable.')
 		}
@@ -378,7 +454,7 @@ export class ProviderReadRuntime {
 			if (parsed.instances < 1) {
 				throw new Error('The native event could not be parsed.')
 			}
-			this.record(resource)
+			this.record(resource, true, callId)
 			return {
 				resource_id: resource.resourceId,
 				revision: resource.revision,
@@ -393,7 +469,7 @@ export class ProviderReadRuntime {
 	}
 
 	/** Open tasks by default (include_completed adds the rest); at most 50, the earliest due first, undated last. */
-	async tasks(calendarId: unknown, includeCompleted: unknown, signal: AbortSignal): Promise<unknown> {
+	async tasks(calendarId: unknown, includeCompleted: unknown, signal: AbortSignal, callId?: string): Promise<unknown> {
 		const guard = this.readGuard()
 		if (typeof calendarId !== 'string' || !/^[A-Za-z0-9_.@-]{1,180}$/.test(calendarId)) {
 			throw new Error('A valid calendarId (task list) is required.')
@@ -420,7 +496,7 @@ export class ProviderReadRuntime {
 			return { item, properties: properties.values }
 		})
 		for (const { item } of parsed) {
-			this.record(item)
+			this.record(item, true, callId)
 		}
 		return {
 			calendarId,
@@ -432,7 +508,7 @@ export class ProviderReadRuntime {
 	}
 
 	/** One contact by filename, or at most 50 of an address book with the list answer. */
-	async contacts(bookId: unknown, filename: unknown, signal: AbortSignal): Promise<unknown> {
+	async contacts(bookId: unknown, filename: unknown, signal: AbortSignal, callId?: string): Promise<unknown> {
 		const guard = this.readGuard()
 		if (typeof bookId !== 'string' || !/^[A-Za-z0-9_.@-]{1,180}$/.test(bookId)) {
 			throw new Error('A valid bookId is required.')
@@ -449,19 +525,19 @@ export class ProviderReadRuntime {
 		if (filename) {
 			if (!res || !('content' in res) || res.provider !== 'contacts' || res.collectionId !== bookId || res.filename !== filename
 				|| typeof res.content !== 'string' || res.content.length > 65536 || res.etag !== res.revision) { throw new Error('Invalid native Contacts result.') }
-			this.record(res)
+			this.record(res, true, callId)
 			return { etag: res.etag, raw: res.content, values: parseDavProperties(res.content, 'VCARD').values }
 		}
 		if (!res || !('contacts' in res) || !Array.isArray(res.contacts) || res.contacts.length > LIST_LIMIT || !listAnswer(res)
 			|| res.contacts.some((resource) => resource.provider !== 'contacts' || resource.collectionId !== bookId)) { throw new Error('Invalid native Contacts result.') }
 		for (const resource of res.contacts) {
-			this.record(resource)
+			this.record(resource, true, callId)
 		}
 		return { bookId, contacts: res.contacts, ...answerOf(res), limit: LIST_LIMIT }
 	}
 
 	/** At most 20 matches across the authorized address books, with the list answer. */
-	async findContacts(query: unknown, signal: AbortSignal): Promise<unknown> {
+	async findContacts(query: unknown, signal: AbortSignal, callId?: string): Promise<unknown> {
 		const guard = this.readGuard()
 		if (typeof query !== 'string' || !query.length || query.length > 80) {
 			throw new Error('Use search text between 1 and 80 characters.')
@@ -475,7 +551,7 @@ export class ProviderReadRuntime {
 		if (!res || !Array.isArray(res.contacts) || res.contacts.length > FIND_LIMIT || !listAnswer(res)
 			|| res.contacts.some((resource) => resource.provider !== 'contacts')) { throw new Error('Invalid native Contacts result.') }
 		for (const resource of res.contacts) {
-			this.record(resource)
+			this.record(resource, true, callId)
 		}
 		return { contacts: res.contacts, ...answerOf(res), limit: FIND_LIMIT }
 	}
@@ -484,6 +560,7 @@ export class ProviderReadRuntime {
 		this.#epoch++
 		if (sessionId) {
 			this.#sessions.set(sessionId, new Map(this.#sources))
+			this.#sessionCalls.set(sessionId, [...this.#calls])
 		}
 		this.#scope?.invalidate()
 		this.#scope = undefined
@@ -495,6 +572,8 @@ export class ProviderReadRuntime {
 		this.#scope = undefined
 		this.#sources.clear()
 		this.#sessions.clear()
+		this.#calls = []
+		this.#sessionCalls.clear()
 	}
 }
 
@@ -556,7 +635,7 @@ export function nativeCalendarReadTools(runtime: ProviderReadRuntime, agent?: Ag
 				if (Object.keys(args).length) {
 					throw new Error('Calendar discovery accepts no arguments.')
 				}
-				return runtime.collections(call.signal)
+				return runtime.collections(call.signal, call.callId)
 			},
 		}),
 		defineTool({
@@ -575,7 +654,7 @@ export function nativeCalendarReadTools(runtime: ProviderReadRuntime, agent?: Ag
 				if (Object.keys(args).some((key) => !['resource_id', 'start', 'end'].includes(key))) {
 					throw new Error('Use only a canonical Calendar resource_id, start and end.')
 				}
-				return runtime.events(args.resource_id, call.signal, { start: args.start, end: args.end } as CalendarRange)
+				return runtime.events(args.resource_id, call.signal, { start: args.start, end: args.end } as CalendarRange, call.callId)
 			},
 		}),
 	]
@@ -609,7 +688,7 @@ export function nativeTasksTools(runtime: ProviderReadRuntime, agent?: AgentWith
 				if (Object.keys(args).some((key) => !['calendarId', 'include_completed'].includes(key))) {
 					throw new Error('Use only calendarId and include_completed.')
 				}
-				return runtime.tasks(args.calendarId, args.include_completed, call.signal)
+				return runtime.tasks(args.calendarId, args.include_completed, call.signal, call.callId)
 			},
 		}),
 		...writes,
@@ -637,7 +716,7 @@ export function nativeContactsTools(runtime: ProviderReadRuntime, agent?: AgentW
 				if (Object.keys(args).some((key) => key !== 'query')) {
 					throw new Error('Use only a search query.')
 				}
-				return runtime.findContacts(args.query, call.signal)
+				return runtime.findContacts(args.query, call.signal, call.callId)
 			},
 		}),
 		defineTool({
@@ -654,7 +733,7 @@ export function nativeContactsTools(runtime: ProviderReadRuntime, agent?: AgentW
 				if (Object.keys(args).some((key) => !['bookId', 'filename'].includes(key))) {
 					throw new Error('Use only bookId and filename.')
 				}
-				return runtime.contacts(args.bookId, args.filename, call.signal)
+				return runtime.contacts(args.bookId, args.filename, call.signal, call.callId)
 			},
 		}),
 		...writes,

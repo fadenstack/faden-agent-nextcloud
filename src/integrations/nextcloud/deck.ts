@@ -193,7 +193,7 @@ export function validateDeckLabelArgs(args: Readonly<Record<string, unknown>>): 
 }
 
 interface AgentWithDeck {
-	readDeck(boardId?: number, signal?: AbortSignal): Promise<unknown>
+	readDeck(boardId?: number, signal?: AbortSignal, callId?: string): Promise<unknown>
 	commitDeckMutation(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
 }
 
@@ -214,7 +214,7 @@ export function deckTools(agent: AgentWithDeck) {
 				},
 				additionalProperties: false,
 			},
-			run: (args, context) => agent.readDeck(args.boardId as number | undefined, context.signal),
+			run: (args, context) => agent.readDeck(args.boardId as number | undefined, context.signal, context.callId),
 		}),
 		defineTool({
 			name: 'nc_deck_patch',

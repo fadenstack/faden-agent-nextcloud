@@ -67,7 +67,15 @@ export class ProviderTurnScope {
 		this.#known.set(resource.resourceId, Object.freeze({ ...resource }))
 	}
 
-	async authorize(reference: unknown, provider: ProviderId, write: boolean, signal: AbortSignal): Promise<Readonly<ProviderResource>> {
+	/**
+	 * Before a model request: the person may still read the source with the same policy, protection class and
+	 * audience. Its content may have changed since; the caller then withholds what was read before.
+	 */
+	async reauthorize(reference: unknown, provider: ProviderId, signal: AbortSignal): Promise<Readonly<ProviderResource>> {
+		return this.authorize(reference, provider, false, signal, true)
+	}
+
+	async authorize(reference: unknown, provider: ProviderId, write: boolean, signal: AbortSignal, contentMayDiffer = false): Promise<Readonly<ProviderResource>> {
 		this.current()
 		const id = providerReference(reference, provider)
 		const known = this.#known.get(id)
@@ -79,7 +87,7 @@ export class ProviderTurnScope {
 		this.current()
 		signal.throwIfAborted()
 		if (current.provider !== known.provider || current.resourceId !== id || current.collectionId !== known.collectionId
-			|| current.policyVersion !== known.policyVersion || current.revision !== known.revision
+			|| current.policyVersion !== known.policyVersion || (!contentMayDiffer && current.revision !== known.revision)
 			|| current.audience !== known.audience || current.sourceClass !== known.sourceClass) { throw new ScopeViolation('revision_changed', 'The resource, audience or policy changed. Read it again before continuing.') }
 		return Object.freeze({ ...current })
 	}

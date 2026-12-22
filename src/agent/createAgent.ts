@@ -17,6 +17,7 @@ import { nextcloudLanguages } from './strings.ts'
 import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
 import { fenceRead, modelResult } from './untrusted.ts'
+import { CHANGED_RESULT, holdsWithheld, withoutChanged } from './changedSources.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS, filesFolderCreateTool, filesMutationTools, filesReadTools, validateCopyMoveArgs, validateFolderName, validateShareReadonlyArgs } from '../integrations/nextcloud/filesExtended.ts'
 import type { ExtendedProposal } from '../integrations/nextcloud/filesExtended.ts'
@@ -237,6 +238,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					this.#sources.record(await files.scopeResource(reference, this.#sources.purpose(reference), signal))
 				}
 				this.#sources.assertProcessing(config.scopePolicy)
+				// The last point before the request leaves. Earlier results of sources that changed since go out as
+				// a fixed sentence (changedSources.ts).
+				const withheld = this.#providerReads?.withheldMarkers() ?? []
+				if (withheld.length) {
+					init = { ...init, body: withoutChanged(init?.body, withheld) as BodyInit }
+				}
 			}
 			signal.throwIfAborted()
 			if (relay) {
@@ -695,12 +702,18 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			}))
 			.addToolStage(StageOrder.custom, {
 				invoke: async (invocation, next) => {
-					if (this.#providerReads && ['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(invocation.tool.name)?.subsystem ?? '')) {
-						this.#providerReads.begin(invocation.tool.name)
+					const providerRead = !!this.#providerReads && ['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(invocation.tool.name)?.subsystem ?? '')
+					if (providerRead) {
+						this.#providerReads!.begin(invocation.tool.name)
 					} else if (this.#scope && TRANSCRIPT_TOOLS.has(invocation.tool.name)) {
 						// Not a Nextcloud tool: the scope must still be current, and the call counts in the turn's budget.
 						this.#scope.assertCurrent()
 						this.#scope.budget.begin(false)
+						// read_result gives nothing back of a withheld result, by its id or by a search across the chat.
+						const id = invocation.arguments.id
+						if (this.#providerReads?.withheldMarkers().length && (typeof id !== 'string' || this.#providerReads.isWithheld(id))) {
+							return CHANGED_RESULT
+						}
 					} else {
 						this.#scope?.beginTool(invocation.tool.name)
 					}
@@ -710,9 +723,19 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					if (this.#providerReads?.filesWritable === false && fileCapability(invocation.tool.name)?.subsystem === 'files' && fileCapability(invocation.tool.name)?.risk !== 'read') {
 						throw new Error('Writing from provider sources is not enabled in this development read slice.')
 					}
-					const result = fileCapability(invocation.tool.name)?.risk === 'read'
-						? await interruptibleRead(() => next(invocation), invocation.context.signal)
-						: await next(invocation)
+					// The reads of this call are recorded under its id; the tools pass it on with each read.
+					const call = providerRead && fileCapability(invocation.tool.name)?.risk === 'read' ? this.#providerReads!.beginCall(invocation.context.callId) : undefined
+					let text: unknown
+					let result: unknown
+					try {
+						result = fileCapability(invocation.tool.name)?.risk === 'read'
+							? await interruptibleRead(() => next(invocation), invocation.context.signal)
+							: await next(invocation)
+					} finally {
+						if (call) {
+							this.#providerReads!.endCall(call, text = modelResult(invocation.tool.name, result))
+						}
+					}
 					try {
 						invocation.context.signal.throwIfAborted()
 						this.#scope?.budget.consumeResult(result, resultRecords(result))
@@ -723,7 +746,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						throw error
 					}
 					// The panel's cards read their own copy (#toolResults); only the model gets the fenced text.
-					return modelResult(invocation.tool.name, result)
+					text = call ? text : modelResult(invocation.tool.name, result)
+					// A read back that still holds a withheld result, by any other way, gives nothing of it either.
+					const withheld = TRANSCRIPT_TOOLS.has(invocation.tool.name) ? this.#providerReads?.withheldMarkers() ?? [] : []
+					return withheld.length && holdsWithheld(text, withheld) ? CHANGED_RESULT : text
 				},
 			})
 			.useSessionStore(new MemorySessionStore()).useApprovalStore(new MemoryApprovalStore())
@@ -1849,7 +1875,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		return { ...result, ...(activity ? { view: activity.view } : {}) }
 	}
 
-	async readTable(tableId?: number, signal?: AbortSignal): Promise<TableReadResult> {
+	async readTable(tableId?: number, signal?: AbortSignal, callId?: string): Promise<TableReadResult> {
 		if (!this.files.tables) {
 			throw new Error('Tables app is unavailable.')
 		}
@@ -1858,7 +1884,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		const s = await this.files.tables.readTable(tableId, signal)
 		guard?.()
 		if (s.nativeResource) {
-			this.#providerReads?.recordSource(s.nativeResource)
+			this.#providerReads?.recordSource(s.nativeResource, callId)
 		}
 		const rows = await Promise.all(s.rows.map(async (r) => ({
 			id: r.id,
@@ -2048,7 +2074,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 	}
 
-	async readDeck(boardId?: number, signal?: AbortSignal): Promise<unknown> {
+	async readDeck(boardId?: number, signal?: AbortSignal, callId?: string): Promise<unknown> {
 		if (!this.files.deck) {
 			throw new Error('Deck app is unavailable.')
 		}
@@ -2057,7 +2083,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		const b = await this.files.deck.readBoard(boardId, signal)
 		guard?.()
 		if (b.nativeResource) {
-			this.#providerReads?.recordSource(b.nativeResource)
+			this.#providerReads?.recordSource(b.nativeResource, callId)
 		}
 		const stacks = await Promise.all(b.stacks.map(async (stack) => ({
 			id: stack.id,
@@ -2508,7 +2534,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 	}
 
-	async readTasks(calendarId: string, signal?: AbortSignal): Promise<unknown> {
+	async readTasks(calendarId: string, signal?: AbortSignal, callId?: string): Promise<unknown> {
 		if (!this.files.tasks && !this.files.nativeProviders?.tasksItems) {
 			throw new Error('Tasks app is unavailable.')
 		}
@@ -2532,7 +2558,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				if (props.instances !== 1) {
 					throw new Error('Invalid native task content.')
 				}
-				this.#providerReads!.recordSource(item)
+				this.#providerReads!.recordSource(item, callId)
 				return {
 					filename: item.filename,
 					etag: item.revision,
@@ -2757,7 +2783,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 	}
 
-	async listContacts(signal?: AbortSignal): Promise<unknown> {
+	async listContacts(signal?: AbortSignal, callId?: string): Promise<unknown> {
 		if (!this.files.contacts && !this.files.nativeProviders?.contactsBooks) {
 			throw new Error('Contacts app is unavailable.')
 		}
@@ -2774,7 +2800,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				throw new Error('Invalid native Contacts result.')
 			}
 			for (const resource of addressBooks) {
-				this.#providerReads!.recordSource(resource)
+				this.#providerReads!.recordSource(resource, callId)
 			}
 			return { addressBooks, complete: true }
 		}
@@ -2782,7 +2808,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		return { addressBooks, complete: addressBooks.complete === true }
 	}
 
-	async findContacts(query: string, signal?: AbortSignal): Promise<unknown> {
+	async findContacts(query: string, signal?: AbortSignal, callId?: string): Promise<unknown> {
 		if (!this.files.contacts && !this.files.nativeProviders?.contactsFind) {
 			throw new Error('Contacts app is unavailable.')
 		}
@@ -2799,14 +2825,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				throw new Error('Invalid native Contacts result.')
 			}
 			for (const resource of contacts) {
-				this.#providerReads!.recordSource(resource)
+				this.#providerReads!.recordSource(resource, callId)
 			}
 			return contacts
 		}
 		return await this.files.contacts!.findContacts(query, signal)
 	}
 
-	async readContact(bookId: string, filename?: string, signal?: AbortSignal): Promise<unknown> {
+	async readContact(bookId: string, filename?: string, signal?: AbortSignal, callId?: string): Promise<unknown> {
 		if (!this.files.contacts && !this.files.nativeProviders?.contactsRead) {
 			throw new Error('Contacts app is unavailable.')
 		}
@@ -2822,7 +2848,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			if (filename) {
 				if (!('content' in res) || res.provider !== 'contacts' || res.collectionId !== bookId || res.filename !== filename
 					|| typeof res.content !== 'string' || res.content.length > 65536 || res.etag !== res.revision) { throw new Error('Invalid native Contacts result.') }
-				this.#providerReads!.recordSource(res)
+				this.#providerReads!.recordSource(res, callId)
 				const raw = res.content
 				const parsed = parseDavProperties(raw, 'VCARD')
 				if (parsed.instances !== 1) {
@@ -2837,7 +2863,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			if (!('contacts' in res) || !Array.isArray(res.contacts) || res.contacts.length > 50
 				|| res.contacts.some((resource) => resource.collectionId !== bookId)) { throw new Error('Invalid native Contacts result.') }
 			for (const resource of res.contacts) {
-				this.#providerReads!.recordSource(resource)
+				this.#providerReads!.recordSource(resource, callId)
 			}
 			return res.contacts
 		}
@@ -3061,14 +3087,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 	}
 
-	async readMail(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown> {
+	async readMail(args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string): Promise<unknown> {
 		if (this.files.nativeProviders?.communicationRead && this.#providerReads) {
-			return this.readCommunication('mail', args, signal)
+			return this.readCommunication('mail', args, signal, callId)
 		}
 		return this.files.mail!.readMail(args.query as string | undefined, args.accountId as string | undefined, signal)
 	}
 
-	async readContent(provider: ReadProviderId, args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown> {
+	async readContent(provider: ReadProviderId, args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string): Promise<unknown> {
 		if (['windmill', 'n8n'].includes(provider) && this.#engineTurn && args.connectionId === undefined && args.actionId === undefined) {
 			args = { ...args, connectionId: this.#engineTurn.surface.descriptor.connectionId }
 		}
@@ -3084,7 +3110,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			throw new Error('Invalid native content source.')
 		}
 		this.assertEngineRead(provider, result)
-		this.#providerReads!.recordSource(result.resource)
+		this.#providerReads!.recordSource(result.resource, callId)
 		return result
 	}
 
@@ -3270,14 +3296,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		} finally { call.signal.removeEventListener('abort', cancel) }
 	}
 
-	async readTalk(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown> {
+	async readTalk(args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string): Promise<unknown> {
 		if (this.files.nativeProviders?.communicationRead && this.#providerReads) {
-			return this.readCommunication('talk', args, signal)
+			return this.readCommunication('talk', args, signal, callId)
 		}
 		return this.files.talk!.readContext(args.roomToken as string, signal)
 	}
 
-	private async readCommunication(provider: 'mail' | 'talk', args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<CommunicationRead> {
+	private async readCommunication(provider: 'mail' | 'talk', args: Readonly<Record<string, unknown>>, signal: AbortSignal, callId?: string): Promise<CommunicationRead> {
 		await this.files.assertIdentity(signal)
 		const guard = this.#providerReads!.readGuard()
 		const result = await this.files.nativeProviders!.communicationRead!(provider, args, signal)
@@ -3286,7 +3312,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		if (result.resource.provider !== provider) {
 			throw new Error('Invalid native communications source.')
 		}
-		this.#providerReads!.recordSource(result.resource)
+		this.#providerReads!.recordSource(result.resource, callId)
 		return result
 	}
 

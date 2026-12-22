@@ -947,14 +947,14 @@ export interface AgentWithCalendar {
 }
 
 export interface AgentWithTasks {
-	readTasks(calendarId: string, signal?: AbortSignal): Promise<unknown>
+	readTasks(calendarId: string, signal?: AbortSignal, callId?: string): Promise<unknown>
 	commitTasksMutation(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
 }
 
 export interface AgentWithContacts {
-	listContacts(signal?: AbortSignal): Promise<unknown>
-	findContacts(query: string, signal?: AbortSignal): Promise<unknown>
-	readContact(bookId: string, filename?: string, signal?: AbortSignal): Promise<unknown>
+	listContacts(signal?: AbortSignal, callId?: string): Promise<unknown>
+	findContacts(query: string, signal?: AbortSignal, callId?: string): Promise<unknown>
+	readContact(bookId: string, filename?: string, signal?: AbortSignal, callId?: string): Promise<unknown>
 	commitContactsMutation(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
 }
 
@@ -1068,7 +1068,7 @@ export function tasksTools(agent: AgentWithTasks) {
 				required: ['calendarId'],
 				additionalProperties: false,
 			} as JsonSchema,
-			run: (args, context) => agent.readTasks(args.calendarId as string, context.signal),
+			run: (args, context) => agent.readTasks(args.calendarId as string, context.signal, context.callId),
 		}),
 		defineTool({
 			name: 'nc_tasks_create',
@@ -1152,7 +1152,7 @@ export function contactsTools(agent: AgentWithContacts) {
 				properties: {},
 				additionalProperties: false,
 			},
-			run: (_args, context) => agent.listContacts(context.signal),
+			run: (_args, context) => agent.listContacts(context.signal, context.callId),
 		}),
 		defineTool({
 			name: 'nc_contacts_find',
@@ -1166,7 +1166,7 @@ export function contactsTools(agent: AgentWithContacts) {
 				required: ['query'],
 				additionalProperties: false,
 			} as JsonSchema,
-			run: (args, context) => agent.findContacts(args.query as string, context.signal),
+			run: (args, context) => agent.findContacts(args.query as string, context.signal, context.callId),
 		}),
 		defineTool({
 			name: 'nc_contacts_read',
@@ -1181,7 +1181,7 @@ export function contactsTools(agent: AgentWithContacts) {
 				required: ['bookId'],
 				additionalProperties: false,
 			} as JsonSchema,
-			run: (args, context) => agent.readContact(args.bookId as string, args.filename as string | undefined, context.signal),
+			run: (args, context) => agent.readContact(args.bookId as string, args.filename as string | undefined, context.signal, context.callId),
 		}),
 		defineTool({
 			name: 'nc_contacts_create',

@@ -272,15 +272,29 @@ describe('Native Contacts mutation lifecycle and runtime', () => {
 		await host.dispose()
 	})
 
-	it.each(['revision', 'audience', 'sourceClass', 'policyVersion'] as const)('rechecks historical contact %s before a later model request', async field => {
+	it.each(['audience', 'sourceClass', 'policyVersion'] as const)('rechecks historical contact %s before a later model request', async field => {
 		const native = mockNativeApi()
 		const runtime = new ProviderReadRuntime(native)
 		await runtime.prepare('contact-history', published, policy, new TurnBudget(), () => {}, signal())
 		runtime.recordSource(contactReadResult)
 		runtime.finish('contact-history')
-		const changes = { revision: 'contact-r2', audience: 'public', sourceClass: 'protected', policyVersion: 'new-policy' } as const
+		const changes = { audience: 'public', sourceClass: 'protected', policyVersion: 'new-policy' } as const
 		vi.mocked(native.contactsRead!).mockResolvedValue({ ...contactReadResult, [field]: changes[field] })
 		await expect(runtime.prepare('contact-history', published, policy, new TurnBudget(), () => {}, signal())).rejects.toThrow('changed')
+	})
+
+	// A changed contact does not end the chat; the result that read it is withheld from the next turn on.
+	it('withholds a historical contact result after its revision changed', async () => {
+		const native = mockNativeApi()
+		const runtime = new ProviderReadRuntime(native)
+		await runtime.prepare('contact-history', published, policy, new TurnBudget(), () => {}, signal())
+		const call = runtime.beginCall('read')
+		runtime.recordSource(contactReadResult, 'read')
+		runtime.endCall(call, '<<untrusted-contacts 0123456789abcdef>> x')
+		runtime.finish('contact-history')
+		vi.mocked(native.contactsRead!).mockResolvedValue({ ...contactReadResult, revision: 'contact-r2', etag: 'contact-r2' })
+		await runtime.prepare('contact-history', published, policy, new TurnBudget(), () => {}, signal())
+		expect(runtime.withheldMarkers()).toEqual(['<<untrusted-contacts 0123456789abcdef>>'])
 	})
 
 	it('rejects an unresolvable contact reference before retaining its body', async () => {

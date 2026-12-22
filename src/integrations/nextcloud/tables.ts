@@ -179,7 +179,7 @@ export function validateDeleteRowArgs(args: Readonly<Record<string, unknown>>): 
 }
 
 interface AgentWithTables {
-	readTable(tableId?: number, signal?: AbortSignal): Promise<unknown>
+	readTable(tableId?: number, signal?: AbortSignal, callId?: string): Promise<unknown>
 	commitTablesMutation(name: string, args: Readonly<Record<string, unknown>>, call: ToolCallContext): Promise<unknown>
 }
 
@@ -205,7 +205,7 @@ export function tablesTools(agent: AgentWithTables) {
 				},
 				additionalProperties: false,
 			},
-			run: (args, context) => agent.readTable(args.tableId as number | undefined, context.signal),
+			run: (args, context) => agent.readTable(args.tableId as number | undefined, context.signal, context.callId),
 		}),
 		defineTool({
 			name: 'nc_tables_add_column',
