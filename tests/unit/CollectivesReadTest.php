@@ -322,6 +322,30 @@ final class CollectivesReadTest extends TestCase {
 		self::assertStringNotContainsString('Budget 2026', json_encode($answer, JSON_THROW_ON_ERROR));
 	}
 
+	/**
+	 * Under class rules, `complete` says nothing of a match the agent may not read: two searches that differ only in a
+	 * hidden title get the same answer, with 100 pages shown.
+	 */
+	public function testUnderClassRulesASearchSaysNothingOfAHiddenMatchInComplete(): void {
+		$secret = $this->createMock(Folder::class);
+		$secret->method('getPath')->willReturn(self::HOME . '/Collectives/Handbook/Secret');
+		$secret->method('isReadable')->willReturn(true);
+		$this->files[77] = $secret;
+		$this->classRules = [['scope' => ['kind' => 'folder', 'resourceId' => 'nextcloud:files:77'], 'class' => 'protected']];
+		$pages = self::pages('4.9.0', 101, static fn (int $i): string => $i === 1 ? 'Budget secret' : 'Budget ' . $i);
+		$this->files[1001] = $this->file(1001, 'Secret budget', 'Handbook/Secret');
+		foreach (range(2, 101) as $i) {
+			$this->files[1000 + $i] = $this->file(1000 + $i, 'Text ' . $i);
+		}
+		$with = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'budget secret']);
+		$without = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'budget nothing']);
+		unset($with['resource'], $without['resource']);
+		self::assertSame($without, $with);
+		self::assertCount(100, $with['pages']);
+		self::assertFalse($with['complete']);
+		self::assertStringNotContainsString('Budget secret', json_encode($with, JSON_THROW_ON_ERROR));
+	}
+
 	/** Under class rules a page asked for by its ID without its file is refused: its class cannot be checked. */
 	public function testUnderClassRulesAPageWithoutItsFileIsRefused(): void {
 		$secret = $this->createMock(Folder::class);

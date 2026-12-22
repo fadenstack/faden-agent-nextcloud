@@ -109,11 +109,15 @@ final class ContentPlan {
 				$readable = array_flip($readable);
 				$shown = array_values(array_filter(array_slice($notes, 0, $checked), static fn (array $note): bool => isset($readable[$note['id']])));
 				$part = NativeList::part($shown);
-				// Notes left unchecked: the list goes on, and the number withheld is a lower bound.
-				$part['complete'] = $part['complete'] && $checked === count($notes);
 				// Under class rules a search or a category gives no count: search by search, it would tell which titles
-				// the agent may not read. The same note stands with or without a hit.
+				// the agent may not read. The same note stands with or without a hit. Such a list is complete only with
+				// fewer notes shown than one answer holds and a check that ended before its limit, so a hidden match does
+				// not change it either.
 				$hidden = ($category !== null || $query !== '') && $this->native->classRules();
+				// Otherwise, notes left unchecked: the list goes on, and the number withheld is a lower bound.
+				$part['complete'] = $hidden
+					? count($part['entries']) < NativeList::LIMIT && $checked < ContentAuthority::CHECKS
+					: $part['complete'] && $checked === count($notes);
 				$snapshot = NativeList::answer('notes', $part, $hidden ? 0 : $withheld,
 					'More notes match than the ' . count($part['entries']) . ' shown, ' . ($query === '' ? 'which are the ones changed last' : 'which fit the search best')
 					. '. Search the titles with query, or choose a category.',

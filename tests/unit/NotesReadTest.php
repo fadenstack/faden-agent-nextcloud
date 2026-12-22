@@ -463,6 +463,29 @@ final class NotesReadTest extends TestCase {
 		self::assertSame([], $this->plan('6.1.2', $list)->read('notes', ['query' => 'travel budget policy'])['notes']);
 	}
 
+	/**
+	 * Under class rules, `complete` says nothing of a match the agent may not read: two searches that differ only in a
+	 * hidden title get the same answer. With 50 shown it is false; it is true only with fewer shown and fewer than 500
+	 * checks.
+	 */
+	public function testUnderClassRulesASearchSaysNothingOfAHiddenMatchInComplete(): void {
+		$this->protectedFolder();
+		$list = [];
+		foreach (range(1, 50) as $i) {
+			$this->files[100 + $i] = $this->file(100 + $i, 'Text ' . $i);
+			$list[] = ['id' => 100 + $i, 'title' => 'Budget ' . $i, 'category' => '', 'modified' => 1797800100 + $i] + self::list('6.1.2')[0];
+		}
+		$this->files[100] = $this->file(100, 'SECRET-TEXT', folder: 'Secret');
+		$list[] = ['id' => 100, 'title' => 'Budget secret', 'category' => '', 'modified' => 1797800000] + self::list('6.1.2')[0];
+		$with = $this->plan('6.1.2', $list)->read('notes', ['query' => 'budget secret']);
+		$without = $this->plan('6.1.2', $list)->read('notes', ['query' => 'budget nothing']);
+		unset($with['resource'], $without['resource']);
+		self::assertSame($without, $with);
+		self::assertCount(50, $with['notes']);
+		self::assertFalse($with['complete']);
+		self::assertStringNotContainsString('Budget secret', json_encode($with, JSON_THROW_ON_ERROR));
+	}
+
 	/** With download turned off, a note keeps the class its place gives it; it is not taken as standard. */
 	public function testANoteWithDownloadOffKeepsItsClass(): void {
 		$list = $this->protectedFolder();

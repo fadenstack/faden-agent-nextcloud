@@ -113,11 +113,14 @@ final class CollectivesRead {
 			}
 			$fitted[] = $entry;
 		}
-		$complete = $part['complete'] && $checked === count($pages) && count($fitted) === count($part['entries']);
+		// Under class rules a search is complete only with fewer pages shown than one answer holds and a check that ended
+		// before its limit, so a hidden match does not change it.
+		$hidden = $query !== '' && $this->native->classRules();
+		$complete = ($hidden ? count($part['entries']) < self::PAGES && $checked < ContentAuthority::CHECKS : $part['complete'] && $checked === count($pages))
+			&& count($fitted) === count($part['entries']);
 		$more = count($fitted) === self::PAGES
 			? 'The collective has more pages than the 100 shown, ' . ($query === '' ? 'which are the ones changed last' : 'which fit the search best') . '. Search the titles with query.'
 			: 'The collective has more pages than the ' . count($fitted) . ' shown, as more do not fit in one answer. Search the titles with query.';
-		$hidden = $query !== '' && $this->native->classRules();
 		return ['collective' => $collective, ...NativeList::answer('pages', ['entries' => $fitted, 'complete' => $complete], $hidden ? 0 : $checked - count($readable), $more,
 			$hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: $checked < count($pages))];
 	}
