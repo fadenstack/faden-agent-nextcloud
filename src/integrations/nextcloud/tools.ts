@@ -6,6 +6,8 @@ import historyContract from '../../../contracts/history-tools.json'
 
 export interface ToolHost {
 	context(): FileContext
+	/** The included file's details, checked and recorded as a read of this call. */
+	selectedFile(signal: AbortSignal, callId?: string): Promise<FileContext['file']>
 	read(signal: AbortSignal, resourceId?: string, callId?: string): Promise<unknown>
 	list(signal: AbortSignal, callId?: string): Promise<unknown>
 	write(args: WriteArguments, call: ToolCallContext, resourceId?: unknown): Promise<unknown>
@@ -141,7 +143,7 @@ export function nextcloudTools(host: ToolHost) {
 			description: 'Metadata of the file deliberately included in this turn. Never changes during a turn.',
 			toolClass: 'read',
 			parameters: empty,
-			run: () => host.context().file,
+			run: (_, c) => host.selectedFile(c.signal, c.callId),
 		}),
 		defineTool({
 			name: 'nc_read_file',

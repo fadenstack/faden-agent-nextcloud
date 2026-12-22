@@ -1163,6 +1163,13 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	get selectionIncluded(): boolean { return this.#attachment?.sends ?? false }
 	get contextAttachment(): AttachmentViewModel | undefined { return this.#attachment }
 
+	/** The included file's details as the turn took them; the chat counts them with that version. */
+	async selectedFile(signal: AbortSignal, callId?: string): Promise<FileContext['file']> {
+		const selected = this.context()
+		await this.authorizeSource(`nextcloud:files:${selected.file.id}`, signal, 'metadata', callId, selected.file.etag)
+		return selected.file
+	}
+
 	async read(signal: AbortSignal, id?: string, callId?: string): Promise<unknown> {
 		const selected = id ? undefined : this.context()
 		await this.authorizeSource(id ?? `nextcloud:files:${selected!.file.id}`, signal, 'read', callId)
@@ -1221,11 +1228,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		this.discovery.rememberReference(reference)
 	}
 
-	async authorizeSource(reference: string, signal: AbortSignal, purpose: 'read' | 'metadata' | 'shares' = 'read', callId?: string): Promise<void> {
+	/** `revision`: the version the result came with, where it is known; otherwise the version at this check. */
+	async authorizeSource(reference: string, signal: AbortSignal, purpose: 'read' | 'metadata' | 'shares' = 'read', callId?: string, revision?: string): Promise<void> {
 		if (!this.#scope) {
 			return
 		}
-		this.#sources.record(await this.#scope.authorize(reference, purpose, signal), purpose, callId)
+		this.#sources.record(await this.#scope.authorize(reference, purpose, signal), purpose, callId, revision)
 	}
 
 	/** The fences of earlier results whose source changed since: of other apps and of files. */
