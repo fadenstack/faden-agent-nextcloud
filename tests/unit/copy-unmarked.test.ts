@@ -1,0 +1,194 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FadenstackAgent } from '@fadenstack/agents'
+import type { FetchLike } from '@fadenstack/client'
+import { OpenAiFake } from '@fadenstack/testing'
+import { FakeGateway } from '../helpers/gateway071.ts'
+import { NextcloudAgent } from '../../src/agent/createAgent.ts'
+import { nextcloudLanguages } from '../../src/agent/strings.ts'
+import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
+import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
+
+vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}/index.php${path}` }))
+
+/**
+ * A copy or a saved chat that cannot get its AI mark. With the organisation's server, the server signs the mark's record,
+ * and that request, as every request, checks the Nextcloud session first: while Nextcloud does not answer, or while the
+ * server does not sign, a copy with its HTML and a saved chat are refused, and the chat says "Not copied" or "Not saved".
+ * Code goes as it is. With the person's own AI this browser signs; a copy that leaves without its mark gets the panel's
+ * note. Nothing leaves without its mark silently.
+ */
+type Mode = 'server' | 'own'
+type Fault = 'signs' | 'records503' | 'recordsLost' | 'nextcloudGone' | 'throws'
+type Kind = 'copy' | 'file' | 'code'
+const serverIdentity: Identity = { userId: 'alice', binding: 'binding', enabled: true, serverUrl: 'https://faden.test', agent: 'nc', development: false }
+const sharedAi = { origin: 'http://ai.lan:11434', host: 'ai.lan', model: 'qwen3:4b', kind: 'ollama', check: null }
+const ownIdentity: Identity = { userId: 'alice', binding: 'binding-1', enabled: true, serverUrl: '', agent: '', development: false, aiMode: 'shared', sharedAi } as Identity
+const lost = () => Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', isAxiosError: true })
+const SHORT = 'The report says 3 % of the budget went to travel.'
+// Above the policy's 200 tokens: the policy wants a watermark, and neither fake brings one.
+const LONG = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of the report says that the budget for travel went up again this year.`).join(' ')
+const CODE = 'const budget = 3'
+const strings = nextcloudLanguages.en!
+
+/** Reads a Blob as text, as a browser's FileReader does. */
+function textOf(blob: Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader()
+		reader.onload = () => resolve(String(reader.result))
+		reader.onerror = () => reject(reader.error)
+		reader.readAsText(blob)
+	})
+}
+
+function fixture(mode: Mode, answer: string, policy?: Record<string, unknown>) {
+	const state = { fault: 'signs' as Fault }
+	const who = mode === 'own' ? ownIdentity : serverIdentity
+	const files = {
+		identity: vi.fn(async () => who), select: vi.fn(), read: vi.fn(), pdf: vi.fn(), list: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(),
+		assertIdentity: vi.fn(async () => {
+			if (state.fault === 'nextcloudGone') {
+				throw lost()
+			}
+		}),
+	} as unknown as FileApi
+	const gateway = new FakeGateway({ agents: [{ slug: 'nc', version: 1, contract: [{ name: 'nc_read_file', risk: 'read' }] }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
+		model: () => ({ text: answer }), ...(policy ? { provenance: { policy } } : {}) })
+	const ai = new OpenAiFake()
+	ai.answers.push(OpenAiFake.text(answer))
+	// The server's signing of a record: unavailable (503) or out of reach.
+	const fetch: FetchLike = (input, init) => {
+		if (new URL(String(input)).pathname.endsWith('/provenance/records')) {
+			if (state.fault === 'records503') {
+				return Promise.resolve(Response.json({ error: { message: 'The provenance service is not available.', type: 'server_error' } }, { status: 503 }))
+			}
+			if (state.fault === 'recordsLost') {
+				return Promise.reject(new TypeError('Failed to fetch'))
+			}
+		}
+		return mode === 'own' ? ai.fetch(input, init) : gateway.fetch(input, init)
+	}
+	// The SDK's marking failing on its own: the chat would copy and save as it is.
+	const markCopy = FadenstackAgent.prototype.markCopy
+	vi.spyOn(FadenstackAgent.prototype, 'markCopy').mockImplementation(function (this: FadenstackAgent, ...args: Parameters<typeof markCopy>) {
+		return state.fault === 'throws' ? Promise.reject(new Error('The marking failed.')) : markCopy.apply(this, args)
+	})
+	const host = new NextcloudAgent(who, files, fetch)
+	// The browser's clipboard and file saving.
+	const clipboard = { writeText: vi.fn(async (_text: string) => {}), write: vi.fn(async (_items: { items: Record<string, Blob> }[]) => {}) }
+	Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true })
+	vi.stubGlobal('ClipboardItem', class { constructor(readonly items: Record<string, Blob>) {} })
+	const saved: Blob[] = []
+	vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: (blob: Blob) => { saved.push(blob); return 'blob:saved' }, revokeObjectURL: () => {} }))
+	const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+	return {
+		host, state, clipboard, saved, warn,
+		start: () => (mode === 'own' ? host.connectShared() : host.signIn('alice', 'test')),
+		/** What the copy or save put on the clipboard or in the file, if anything; and whether it carries the AI mark. */
+		act: async (kind: Kind): Promise<{ result: string, out?: string, marked?: boolean }> => {
+			const writes = clipboard.write.mock.calls.length + clipboard.writeText.mock.calls.length
+			const files = saved.length
+			let result: string
+			if (kind === 'copy') {
+				const turn = host.chat.turns.at(-1)!
+				await turn.copy()
+				result = turn.copyRefused ? 'refused' : turn.copyStatus === strings.copied ? 'copied' : turn.copyStatus
+			} else if (kind === 'code') {
+				result = await host.chat.copyContent({ text: CODE, code: true })
+			} else {
+				await host.chat.saveChatMarkdown()
+				result = saved.length > files ? 'saved' : host.chat.error ?? 'nothing'
+			}
+			if (kind === 'file' && saved.length > files) {
+				const out = await textOf(saved.at(-1)!)
+				return { result, out, marked: out.startsWith('---\n') && out !== host.chat.exportMarkdown() }
+			}
+			if (clipboard.write.mock.calls.length + clipboard.writeText.mock.calls.length > writes) {
+				const html = clipboard.write.mock.calls.length > 0 && clipboard.write.mock.calls.at(-1)![0][0]!.items['text/html']
+				const out = html ? await textOf(html) : clipboard.writeText.mock.calls.at(-1)![0]
+				return { result, out, marked: out.includes('data-ai-generated') }
+			}
+			return { result }
+		},
+	}
+}
+
+afterEach(() => {
+	vi.restoreAllMocks()
+	vi.unstubAllGlobals()
+	Reflect.deleteProperty(navigator, 'clipboard')
+})
+
+const FAULTS: Fault[] = ['signs', 'records503', 'recordsLost', 'nextcloudGone', 'throws']
+const cases = (['server', 'own'] as Mode[]).flatMap((mode) => FAULTS.flatMap((fault) => (['copy', 'file', 'code'] as Kind[]).flatMap((kind) =>
+	[['short', SHORT], ['long', LONG]].map(([length, answer]) => ({ mode, fault, kind, length, answer: answer! })))))
+
+describe('a copy or a saved chat that cannot get its AI mark', () => {
+	it.each(cases)('$mode mode, $fault, $kind, $length answer', async ({ mode, fault, kind, answer }) => {
+		const run = fixture(mode, answer)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = fault
+			const done = await run.act(kind)
+			// Where the mark is made: the server signs in server mode, this browser with the own AI. Code has none.
+			const markFails = kind !== 'code' && (mode === 'server' ? fault !== 'signs' : fault === 'throws')
+			if (kind === 'code') {
+				expect(done).toMatchObject({ result: 'copied', out: CODE, marked: false })
+			} else if (!markFails) {
+				expect(done).toMatchObject({ result: kind === 'file' ? 'saved' : 'copied', marked: true })
+			} else if (mode === 'server') {
+				// Refused: nothing on the clipboard and no file, and the chat says so.
+				expect(done).toEqual({ result: kind === 'file' ? strings.exportRefused : 'refused' })
+				if (kind === 'copy') {
+					expect(run.host.chat.turns.at(-1)!.copyStatus).toBe(strings.copyRefused)
+				}
+				expect(run.warn.mock.calls.map((call) => String(call[0]))).toContain(`Fadenstack Agent: a ${kind === 'file' ? 'saved chat' : 'copied answer'} was refused, because its AI mark could not be signed.`)
+			} else {
+				// The own AI: it leaves without its mark, and the panel says so.
+				expect(done).toMatchObject({ result: kind === 'file' ? 'saved' : 'copied', marked: false })
+			}
+			expect(run.host.copyNotes.unmarked).toBe(markFails && mode === 'own' ? 1 : 0)
+			expect(JSON.stringify(run.warn.mock.calls)).not.toContain('budget')
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it.each(['records503', 'recordsLost', 'nextcloudGone', 'throws'] as Fault[])('copies and saves with the mark again with the same buttons once the server signs again, after %s', async (fault) => {
+		const run = fixture('server', LONG)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = fault
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			expect(await run.act('file')).toEqual({ result: strings.exportRefused })
+			run.state.fault = 'signs'
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: true })
+			expect(await run.act('file')).toMatchObject({ result: 'saved', marked: true })
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it('keeps the organisation\'s own refusal: a long answer without a watermark is refused, a short one is copied with its mark', async () => {
+		const long = fixture('server', LONG, { on_missing: 'refuse' })
+		try {
+			await long.start()
+			await long.host.send('What does the report say?')
+			expect(await long.act('copy')).toEqual({ result: 'refused' })
+			expect(long.warn.mock.calls.join('\n')).not.toContain('was refused, because its AI mark could not be signed')
+		} finally { long.host.stop(); await long.host.dispose() }
+		vi.restoreAllMocks()
+		const short = fixture('server', SHORT, { on_missing: 'refuse' })
+		try {
+			await short.start()
+			await short.host.send('What does the report say?')
+			expect(await short.act('copy')).toMatchObject({ result: 'copied', marked: true })
+		} finally { short.host.stop(); await short.host.dispose() }
+	})
+
+	it('says "Not copied" and "Not saved" without naming the organisation, in five languages', () => {
+		for (const language of ['en', 'de', 'es', 'fr', 'zh-Hans']) {
+			const words = nextcloudLanguages[language]!
+			expect(words.copyRefused).not.toMatch(/organi[sz]ation|Organisation|organización|组织/)
+			expect(words.exportRefused).not.toMatch(/organi[sz]ation|Organisation|organización|组织/)
+		}
+	})
+})

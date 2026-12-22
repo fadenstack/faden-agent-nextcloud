@@ -1,7 +1,7 @@
 import { AgentPairing, AgentTokenProvider, FadenstackClient, loginWithPassword, MemoryTokenStore } from '@fadenstack/client'
 import type { ChatUpdate, FetchLike, PairingStart } from '@fadenstack/client'
 import { FadenstackAgent, MemoryApprovalStore, MemoryAuditLog, MemorySessionStore, StageOrder, toolHook } from '@fadenstack/agents'
-import type { ApprovalRequest, MessageAttachment, ToolCallContext, ToolCallHookContext, ToolHookVerdict } from '@fadenstack/agents'
+import type { AnswerCopy, ApprovalRequest, MarkedCopy, MessageAttachment, ToolCallContext, ToolCallHookContext, ToolHookVerdict } from '@fadenstack/agents'
 import { t } from '@nextcloud/l10n'
 import { AgentChatViewModel, ApprovalBroker, AttachmentViewModel, MyDataSettingsViewModel, StopEverythingViewModel } from '@fadenstack/ui'
 import type { ApprovalPart, PreferenceStore, ToolCallPart } from '@fadenstack/ui'
@@ -857,6 +857,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// The SDK's marking: what the person copies out of the chat carries the AI mark in its HTML, signed by the
 			// organisation's server, in the panel's language. Native writes keep their own marking below. With shared AI the
 			// record is signed in this browser (SharedAiMarks), and a copy that leaves without its mark gets the panel's note.
+			// With the organisation's server such a copy is refused (#markCopy).
 			.use(provenanceModule({
 				strings: () => markStringsFor(this.chat.language === 'auto' ? language : this.chat.language),
 				...(this.marks ? { backend: this.marks, observers: [unmarkedCopies(() => this.#copyUnmarked())] } : {}),
@@ -939,6 +940,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// suggestions an administrator can take in, so the empty chat starts with ready questions.
 			.describeApp({ name: 'Nextcloud Files', displayNames: { ...APP_DISPLAY_NAMES }, version: APP_VERSION, context: [{ id: 'nextcloud:selected', title: 'User-included file or folder', kind: 'document' }], ui: { greeting: APP_UI.greeting, suggestions: [...APP_UI.suggestions] } })
 			.build()
+		// Every copy and saved chat, from the chat or from the app, goes through the app's rule for its mark (#markCopy).
+		const markCopy = this.agent.markCopy.bind(this.agent)
+		this.agent.markCopy = (copy, signal) => this.#markCopy(markCopy, copy, signal)
 		this.chat = new AgentChatViewModel(this.agent, this.approvals, {
 			// The browser's clipboard, link opener and file saving (SDK 0.3.0 asks the host for them); the
 			// preferences below stay the Nextcloud user's own.
@@ -1044,6 +1048,38 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	/** Who the turn's scope is bound to: the Fadenstack sign-in's device, or with shared AI the Nextcloud session's binding. */
 	#scopePrincipal(): string {
 		return this.sharedAi ? this.config.binding : this.tokens?.deviceId ?? ''
+	}
+
+	/**
+	 * A copy or a saved chat, through the SDK's marking. With the organisation's server, the server signs the record of the
+	 * AI mark: a copy with its HTML or a saved chat that does not get its signed record is refused, and the chat says
+	 * "Not copied" or "Not saved" (the SDK's `refused`). That is so while Nextcloud does not answer, as every request checks
+	 * the Nextcloud session first, and while the server does not sign. The same when the marking fails on its own, which
+	 * the SDK's chat would copy or save as it is. Code, an exempt copy and a copy of text alone carry no mark and go as
+	 * they are; an answer whose record is signed goes with its mark, with or without a watermark; a refusal by the
+	 * organisation's policy stays the SDK's. With the person's own AI this browser signs: a copy that leaves without
+	 * its mark gets the panel's note (#copyUnmarked). EU AI Act Art. 50(2); ASVS 5.0 V2.3.3.
+	 */
+	async #markCopy(markCopy: (copy: AnswerCopy, signal?: AbortSignal) => Promise<MarkedCopy>, copy: AnswerCopy, signal?: AbortSignal): Promise<MarkedCopy> {
+		const carriesMark = copy.code !== true && (copy.file === true || (copy.html ?? '') !== '')
+		let marked: MarkedCopy
+		try {
+			marked = await markCopy(copy, signal)
+		} catch (error) {
+			if (!carriesMark) {
+				throw error
+			}
+			if (this.marks) {
+				// The SDK's chat copies or saves it as it is: the panel says so.
+				this.#copyUnmarked()
+				throw error
+			}
+			return refusedCopy(copy)
+		}
+		if (!this.marks && carriesMark && !marked.marked && marked.refused !== true && marked.exemptBecause === undefined) {
+			return refusedCopy(copy)
+		}
+		return marked
 	}
 
 	/**
@@ -4376,6 +4412,16 @@ function resultRecords(result: unknown): number {
 		}
 	}
 	return 1
+}
+
+/**
+ * A copy or a saved chat that is refused because it could not get its AI mark: nothing is copied or saved, and the chat
+ * says so. The browser's console gets one line without content: no text, record or key (ASVS 5.0 V16.2.5).
+ */
+function refusedCopy(copy: AnswerCopy): MarkedCopy {
+	// eslint-disable-next-line no-console -- Compliance's condition: a failed signing is logged, without content.
+	console.warn(`Fadenstack Agent: a ${copy.file === true ? 'saved chat' : 'copied answer'} was refused, because its AI mark could not be signed.`)
+	return { text: copy.text, marked: false, refused: true }
 }
 
 /** The language the user picked, in this browser, per Nextcloud user (a shared computer keeps each user's own). */
