@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, nextTick } from 'vue'
+import AdminSettings from '../../src/components/AdminSettings.vue'
+
+/**
+ * The administrator's cards for the other Nextcloud apps. An app the agent only reads has no switch to propose changes,
+ * and a save never asks for its changes, whatever the page held before.
+ */
+const { put, states } = vi.hoisted(() => ({ put: vi.fn(), states: {} as Record<string, unknown> }))
+vi.mock('@nextcloud/axios', () => ({ default: { put, get: vi.fn() } }))
+vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `/index.php${path}` }))
+vi.mock('@nextcloud/initial-state', () => ({ loadState: (_app: string, key: string, fallback?: unknown) => key in states ? states[key] : fallback }))
+
+const app = (enabled: boolean, writesEnabled = false) => ({ enabled, writesEnabled, collections: enabled ? ['personal'] : [], sourceClass: 'standard' })
+
+function mount(apps: Record<string, ReturnType<typeof app>>, readOnly: string[], unsupported: Record<string, unknown> = {}) {
+	Object.assign(states, {
+		'admin-config': { enabled: true, serverUrl: 'https://faden.example', agent: 'nc', development: false },
+		'admin-providers': { apps, policyValid: true, organisationDomains: [], readOnly },
+		'admin-unsupported-versions': unsupported,
+	})
+	const root = document.createElement('div')
+	document.body.append(root)
+	const view = createApp(AdminSettings)
+	view.mount(root)
+	return { root, unmount: () => { view.unmount(); root.remove() } }
+}
+
+const card = (root: HTMLElement, name: string) => [...root.querySelectorAll('section.fadenstack-app')].find((section) => section.querySelector('h3')?.textContent?.trim() === name) as HTMLElement | undefined
+
+afterEach(() => {
+	put.mockReset()
+})
+
+describe('the card of an app the agent only reads', () => {
+	it('has its name, its read switch and no switch to propose changes', async () => {
+		const { root, unmount } = mount({ talk: app(false), notes: app(true, true) }, ['notes'])
+		try {
+			await nextTick()
+			const notes = card(root, 'Notes')
+			expect(notes).toBeDefined()
+			expect(notes!.textContent).toContain('The agent may read in Notes')
+			expect(notes!.textContent).not.toContain('propose changes')
+			expect(notes!.querySelector('.fadenstack-app__state')?.textContent?.trim()).toBe('Read only')
+			expect(notes!.textContent).toContain('Enter personal for each person\'s own notes.')
+			expect(notes!.querySelector('svg path')?.getAttribute('d')).toBeTruthy()
+			// An app that may write keeps its switch.
+			expect(card(root, 'Talk')!.textContent).toContain('The agent may propose changes in Talk')
+		} finally { unmount() }
+	})
+
+	it('is saved without changes, whatever the page held', async () => {
+		put.mockResolvedValue({ data: { apps: { notes: app(true) }, policyValid: true, organisationDomains: [] } })
+		const { root, unmount } = mount({ notes: app(true, true) }, ['notes'])
+		try {
+			await nextTick()
+			const save = [...root.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Save' && button.closest('.fadenstack-settings--apps'))
+			save!.click()
+			await vi.waitFor(() => expect(put).toHaveBeenCalled())
+			const [url, body] = put.mock.calls[0]! as [string, { apps: Record<string, { writesEnabled: boolean }> }]
+			expect(url).toBe('/index.php/apps/fadenstack_agent/config/providers')
+			expect(body.apps.notes!.writesEnabled).toBe(false)
+		} finally { unmount() }
+	})
+
+	it('says when the installed Notes version is not supported, as for Mail and Talk', async () => {
+		const { root, unmount } = mount({ notes: app(true) }, ['notes'], { notes: { version: '4.11.0', supported: ['5.0.2', '6.1.0'], laterMinorRead: true } })
+		try {
+			await nextTick()
+			const notes = card(root, 'Notes')!
+			expect(notes.querySelector('.fadenstack-app__state')?.textContent?.trim()).toBe('Version not supported')
+			expect(notes.querySelector('.fadenstack-app__version')?.textContent).toContain('Notes 4.11.0 is installed, and this release of Fadenstack Agent does not support it.')
+			expect(notes.querySelector('.fadenstack-app__version')?.textContent).toContain('Supported versions: 5.0.2–5.0.x, 6.1.0–6.1.x.')
+		} finally { unmount() }
+	})
+})

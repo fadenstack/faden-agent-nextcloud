@@ -556,5 +556,7 @@ OC.L10N.register("fadenstack_agent", {
   "The rules for the agent changed after this chat began. Start a new chat to go on.": "此聊天开始后，智能体的规则已更改。请开始新的聊天以继续。",
   "The chat changed while your message was on its way. Please send it again.": "发送消息时，聊天已切换。请重新发送。",
   "A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.": "此聊天使用的一个文件已被删除。在其恢复之前，此聊天的内容不能放入邮件、Talk 消息或共享文件夹。请为此消息开始新的聊天。",
+  "Notes": "笔记",
+  "Enter personal for each person's own notes.": "输入 personal 表示每个人自己的笔记。",
   "A source used earlier in this chat changed. Start a new chat to go on.": "此聊天中先前使用的某个来源已更改。请开始新的聊天以继续。"
 }, "nplurals=1; plural=0;");

@@ -13,8 +13,8 @@ use PHPUnit\Framework\TestCase;
 
 /** What the settings page gets, under Nextcloud's own rule for initial state. */
 final class AdminSettingsTest extends TestCase {
-	/** @return array<string, string> the state as JSON, by key */
-	private function states(string $mail): array {
+	/** @return array<string, string> the state as JSON, by key, with one app installed at `$version` */
+	private function states(string $version, string $installed = 'mail'): array {
 		$states = [];
 		$state = $this->createMock(IInitialState::class);
 		$state->method('provideInitialState')->willReturnCallback(static function (string $key, mixed $data) use (&$states): void {
@@ -26,8 +26,8 @@ final class AdminSettingsTest extends TestCase {
 		$config = $this->createMock(IConfig::class);
 		$config->method('getAppValue')->willReturnCallback(static fn (string $app, string $key, string $default = ''): string => $default);
 		$apps = $this->createMock(IAppManager::class);
-		$apps->method('isInstalled')->willReturnCallback(static fn (string $app): bool => $app === 'mail');
-		$apps->method('getAppVersion')->willReturn($mail);
+		$apps->method('isInstalled')->willReturnCallback(static fn (string $app): bool => $app === $installed);
+		$apps->method('getAppVersion')->willReturn($version);
 		(new Admin(new Configuration($config), $state, $apps))->provideState();
 		return $states;
 	}
@@ -39,5 +39,10 @@ final class AdminSettingsTest extends TestCase {
 	public function testThePageLearnsWhichInstalledVersionIsNotSupported(): void {
 		self::assertSame('{"mail":{"version":"5.14.0","supported":["5.13.1"],"laterMinorRead":false}}', $this->states('5.14.0')['admin-unsupported-versions']);
 		self::assertSame('[]', $this->states('5.13.6')['admin-unsupported-versions']);
+	}
+
+	public function testThePageLearnsANotesVersionItDoesNotSupport(): void {
+		self::assertSame('{"notes":{"version":"4.11.0","supported":["5.0.2","6.1.0"],"laterMinorRead":true}}', $this->states('4.11.0', 'notes')['admin-unsupported-versions']);
+		self::assertSame('[]', $this->states('6.1.2', 'notes')['admin-unsupported-versions']);
 	}
 }

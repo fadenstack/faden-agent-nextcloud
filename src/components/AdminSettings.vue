@@ -30,6 +30,8 @@ interface ProviderSettings {
 	apps: Record<string, ProviderApp>
 	policyValid: boolean
 	organisationDomains: string[]
+	/** The apps the agent only reads: their changes stay off, and their card has no switch for them. */
+	readOnly?: string[]
 }
 /** Installed Mail or Talk versions this release does not work with, and the lowest supported version of each release line. */
 type UnsupportedVersions = Record<string, { version: string, supported: string[] }>
@@ -66,6 +68,7 @@ const apps = reactive(Object.fromEntries(Object.entries(initial.apps).map(([name
 	collections: app.collections.join(', '),
 	sourceClass: app.sourceClass === 'protected' ? 'protected' : 'standard',
 }])))
+const READ_ONLY = new Set(initial.readOnly ?? [])
 const policyValid = ref(initial.policyValid)
 const domains = ref(initial.organisationDomains.join(', '))
 const providerOutcome = ref<Outcome>({ text: '', ok: true })
@@ -82,6 +85,7 @@ const ICONS: Record<string, string> = {
 	contacts: 'M12 5.9c1.16 0 2.1.94 2.1 2.1s-.94 2.1-2.1 2.1S9.9 9.16 9.9 8s.94-2.1 2.1-2.1m0 9c2.97 0 6.1 1.46 6.1 2.1v1.1H5.9V17c0-.64 3.13-2.1 6.1-2.1M12 4C9.79 4 8 5.79 8 8s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm0 9c-2.67 0-8 1.34-8 4v3h16v-3c0-2.66-5.33-4-8-4z',
 	mail: 'M22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6zm-2 0-8 5-8-5h16zm0 12H4V8l8 5 8-5v10z',
 	talk: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z',
+	notes: 'M19 5v9h-5v5H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zm-7 11H7v-2h5v2zm5-4H7V8h10v2z',
 }
 
 function appName(name: string): string {
@@ -91,6 +95,7 @@ function appName(name: string): string {
 		contacts: t('fadenstack_agent', 'Contacts'),
 		mail: t('fadenstack_agent', 'Mail'),
 		talk: t('fadenstack_agent', 'Talk'),
+		notes: t('fadenstack_agent', 'Notes'),
 	} as Record<string, string>)[name] ?? name
 }
 
@@ -101,6 +106,7 @@ function collectionLabel(name: string): string {
 		contacts: t('fadenstack_agent', 'Address books'),
 		mail: t('fadenstack_agent', 'Mail accounts'),
 		talk: t('fadenstack_agent', 'Conversations'),
+		notes: t('fadenstack_agent', 'Notes'),
 	} as Record<string, string>)[name] ?? ''
 }
 
@@ -110,6 +116,9 @@ function collectionHelp(name: string): string {
 	}
 	if (name === 'talk') {
 		return t('fadenstack_agent', 'Enter personal for the conversations each person takes part in.')
+	}
+	if (name === 'notes') {
+		return t('fadenstack_agent', 'Enter personal for each person\'s own notes.')
 	}
 	const example = ({ calendar: 'personal', tasks: 'personal, tasks', contacts: 'contacts' } as Record<string, string>)[name] ?? ''
 	return t('fadenstack_agent', 'Their names in each person\'s account, separated by commas, for example: {example}', { example })
@@ -123,7 +132,7 @@ function appState(name: string, app: { enabled: boolean, writesEnabled: boolean,
 	if (unsupported[name]) {
 		return t('fadenstack_agent', 'Version not supported')
 	}
-	if (!app.writesEnabled) {
+	if (!app.writesEnabled || READ_ONLY.has(name)) {
 		return t('fadenstack_agent', 'Read only')
 	}
 	return SENDING.includes(name) && app.sendEnabled
@@ -148,7 +157,7 @@ async function saveProviders() {
 		const body = {
 			apps: Object.fromEntries(Object.entries(apps).map(([name, app]) => [name, {
 				enabled: app.enabled,
-				writesEnabled: app.enabled && app.writesEnabled,
+				writesEnabled: app.enabled && app.writesEnabled && !READ_ONLY.has(name),
 				...(SENDING.includes(name) ? { sendEnabled: app.enabled && app.writesEnabled && app.sendEnabled } : {}),
 				collections: list(app.collections),
 				sourceClass: app.sourceClass,
@@ -259,7 +268,8 @@ async function saveProviders() {
 						:text="versionNotice(name)" />
 					<NcFormBox>
 						<NcFormBoxSwitch v-model="app.enabled" :label="t('fadenstack_agent', 'The agent may read in {app}', { app: appName(name) })" />
-						<NcFormBoxSwitch :model-value="app.enabled && app.writesEnabled"
+						<NcFormBoxSwitch v-if="!READ_ONLY.has(name)"
+							:model-value="app.enabled && app.writesEnabled"
 							:disabled="!app.enabled"
 							:label="t('fadenstack_agent', 'The agent may propose changes in {app}', { app: appName(name) })"
 							@update:model-value="app.writesEnabled = $event" />

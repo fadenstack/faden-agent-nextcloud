@@ -59,6 +59,10 @@ class ReleasedProvidersTest extends TestCase {
 		self::assertSame(['enabled' => false, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard'], $configuration->providers()['apps']['calendar']);
 	}
 
+	public function testThePageKnowsWhichAppsTheAgentOnlyReads(): void {
+		self::assertSame(ProviderPolicy::READ_ONLY, (new Configuration($this->config([])))->providers()['readOnly']);
+	}
+
 	public function testOnlyTurnedOnAndAvailableAppsAreActive(): void {
 		$values = ['provider_reads_enabled' => '1', 'provider_policy' => self::policy([
 			'calendar' => self::on(), 'contacts' => ['enabled' => false, 'collections' => [], 'sourceClass' => 'standard'],

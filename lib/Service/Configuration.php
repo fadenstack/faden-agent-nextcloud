@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Service;
 
 use OCA\FadenstackAgent\AppInfo\Application;
+use OCA\FadenstackAgent\Providers\ProviderPolicy;
 use OCA\FadenstackAgent\Providers\ProviderPolicyDocument;
 use OCA\FadenstackAgent\SharedAi\Address;
 use OCA\FadenstackAgent\SharedAi\Settings;
@@ -154,7 +155,7 @@ class Configuration {
 		return $active;
 	}
 
-	/** The settings page's view of the released apps; an unset app shows as off. */
+	/** The settings page's view of the released apps; an unset app shows as off. `readOnly`: the apps the agent only reads. */
 	public function providers(): array {
 		$raw = $this->config->getAppValue(Application::APP_ID, 'provider_policy', '');
 		$valid = true;
@@ -180,7 +181,7 @@ class Configuration {
 				unset($apps[$section]['sendEnabled']);
 			}
 		}
-		return ['apps' => $apps, 'policyValid' => $valid, 'organisationDomains' => $this->organisationDomains()];
+		return ['apps' => $apps, 'policyValid' => $valid, 'organisationDomains' => $this->organisationDomains(), 'readOnly' => ProviderPolicy::READ_ONLY];
 	}
 
 	/**
