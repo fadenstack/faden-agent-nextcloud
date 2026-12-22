@@ -19,6 +19,8 @@ final class ContentPlan {
 	public const NOTE_PART_CHARS = 50000;
 	/** A bookmark's address is cut after this many characters, so 50 long ones still fit in one answer. */
 	public const ADDRESS_CHARS = 800;
+	/** A bookmark's title is cut after this many characters; the app keeps titles up to 1,024 bytes. */
+	public const TITLE_CHARS = 200;
 
 	public function __construct(
 		private ContentAuthority $native,
@@ -121,13 +123,15 @@ final class ContentPlan {
 			}
 			// The app's own list, newest first, 50 at a time; a search is the app's own. Only the named fields.
 			$items = NativeFields::list($this->native->bookmarks($policy, NativeList::LIMIT, $page - 1, $query), self::BOOKMARK);
-			// The user name and password go first; then a long address is cut, so the page is answered whole.
-			$cut = false;
+			// The user name and password go first; then a long title or address is cut, so the page is answered whole.
+			$cut = ['title' => false, 'address' => false];
 			foreach ($items as &$bookmark) {
 				$bookmark['address'] = self::withoutCredentials($bookmark['address']);
-				if (mb_strlen($bookmark['address']) > self::ADDRESS_CHARS) {
-					$bookmark['address'] = mb_substr($bookmark['address'], 0, self::ADDRESS_CHARS) . '…';
-					$cut = true;
+				foreach (['title' => self::TITLE_CHARS, 'address' => self::ADDRESS_CHARS] as $field => $chars) {
+					if (mb_strlen($bookmark[$field]) > $chars) {
+						$bookmark[$field] = mb_substr($bookmark[$field], 0, $chars) . '…';
+						$cut[$field] = true;
+					}
 				}
 			}
 			unset($bookmark);
@@ -135,7 +139,8 @@ final class ContentPlan {
 			$more = count($items) === NativeList::LIMIT && $this->native->bookmarks($policy, 1, $page * NativeList::LIMIT, $query) !== [];
 			$snapshot = NativeList::answer('bookmarks', ['entries' => $items, 'complete' => !$more], 0,
 				'There are more bookmarks than the 50 shown. Ask for page ' . ($page + 1) . ', or search with query.',
-				$cut ? 'Addresses longer than 800 characters are cut, and end with "…".' : null);
+				implode(' ', array_filter([$cut['title'] ? 'Titles longer than 200 characters are cut, and end with "…".' : null,
+					$cut['address'] ? 'Addresses longer than 800 characters are cut, and end with "…".' : null])) ?: null);
 		}
 		if ($this->native->policy($provider, $audit)['policyVersion'] !== $policy['policyVersion']) {
 			throw new Problem('The content policy changed.', 409);

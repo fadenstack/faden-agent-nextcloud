@@ -229,6 +229,34 @@ final class BookmarksReadTest extends TestCase {
 		self::assertSame('Addresses longer than 800 characters are cut, and end with "…".', $answer['note']);
 	}
 
+	/**
+	 * A long title is cut at 200 characters and ends with "…". The app keeps titles up to 1,024 bytes, so 50 long ones
+	 * would fill the answer: the page still gives all 50, and the note says what was cut.
+	 */
+	public function testLongTitlesAreCutAndThePageIsAnswered(): void {
+		$long = str_repeat('Ü', 300) . str_repeat('t', 424);
+		$all = array_map(static fn (array $b): array => ['title' => $long] + $b, self::bookmarks('17.0.3', 50));
+		$answer = $this->plan('17.0.3', $all)->read('bookmarks', []);
+		self::assertCount(50, $answer['bookmarks']);
+		foreach ($answer['bookmarks'] as $bookmark) {
+			self::assertSame(str_repeat('Ü', 200) . '…', $bookmark['title']);
+		}
+		// The characters the model gets: the chat's history counts characters, not escaped bytes.
+		self::assertLessThan(NativeList::BYTES, mb_strlen(json_encode(array_diff_key($answer, ['resource' => true]), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)));
+		self::assertSame('Titles longer than 200 characters are cut, and end with "…".', $answer['note']);
+	}
+
+	/** A title of 200 characters stays whole; with long titles and long addresses, the note names both. */
+	public function testTheNoteNamesEachCut(): void {
+		$title = str_repeat('t', 200);
+		$address = 'https://example.org/' . str_repeat('a', 2000);
+		$all = [['title' => $title] + self::bookmarks('17.0.3', 1)[0], ['title' => $title . 'x', 'url' => $address, 'target' => $address] + self::bookmarks('17.0.3', 2)[1]];
+		$answer = $this->plan('17.0.3', $all)->read('bookmarks', []);
+		self::assertSame([$title, $title . '…'], array_column($answer['bookmarks'], 'title'));
+		self::assertSame('Titles longer than 200 characters are cut, and end with "…". Addresses longer than 800 characters are cut, and end with "…".', $answer['note']);
+		self::assertNull($this->plan('17.0.3', [['title' => $title] + self::bookmarks('17.0.3', 1)[0]])->read('bookmarks', [])['note']);
+	}
+
 	/** The user name and password go first: a long one does not move the address's host past the cut. */
 	public function testACutAddressKeepsNoUserNameOrPassword(): void {
 		$url = 'https://reader:' . str_repeat('s', 30000) . '@example.org/x';
