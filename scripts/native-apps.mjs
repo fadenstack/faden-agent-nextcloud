@@ -6,6 +6,7 @@
 // NATIVE_APPS_PACKAGES  a folder of app packages (<app>-<version>.tar.gz with SHA256SUMS): install these, checked, and
 //                       download nothing. Without it the App Store installs the newest version for that Nextcloud.
 // NATIVE_APPS_PORT      the local port (default 8100 + version); NATIVE_APPS_LABEL  a docker label key=value.
+// NATIVE_APPS_SHORT_ADDRESSES=off  run without short addresses (no htaccess.RewriteBase), as many installations do.
 // Local development only: the instance listens on 127.0.0.1, with disposable fixture passwords.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -51,6 +52,14 @@ console.log(`Nextcloud ${nextcloud} on http://localhost:${port}`)
 occ('app:disable', 'firstrunwizard')
 occ('config:system:set', 'auth.bruteforce.protection.enabled', '--value=false', '--type=boolean')
 occ('config:system:set', 'ratelimit.protection.enabled', '--value=false', '--type=boolean')
+if (process.env.NATIVE_APPS_SHORT_ADDRESSES === 'off') {
+	// The image turns short addresses on; without them an app's route answers only through index.php.
+	docker(['exec', name, 'rm', '-f', '/var/www/html/config/apache-pretty-urls.config.php'])
+	try { occ('config:system:delete', 'htaccess.RewriteBase') } catch { /* not set */ }
+	occ('maintenance:update:htaccess')
+	const rewrite = docker(['exec', name, 'sh', '-c', 'grep -c "^ *RewriteBase" /var/www/html/.htaccess || true']).trim()
+	console.log(`Short addresses off (RewriteBase lines in .htaccess: ${rewrite})`)
+}
 
 // This app, as the server runs it.
 docker(['exec', name, 'mkdir', '-p', '/var/www/html/custom_apps/fadenstack_agent'])
