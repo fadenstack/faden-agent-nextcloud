@@ -77,7 +77,16 @@ await native(bob, 'POST', `${formsBase}/${form}/submissions`, { answers: { [alle
 const tablesBase = '/index.php/apps/tables/api/1'
 const table = (await native(alice, 'POST', `${tablesBase}/tables`, { title: 'Suppliers', emoji: '', template: 'custom' })).id
 const column = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Name', type: 'text', subtype: 'line', mandatory: false })).id
-for (let i = 0; i < 20; i++) await native(alice, 'POST', `${tablesBase}/tables/${table}/rows`, { data: { [column]: `Supplier ${i}` } })
+const stage = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Stage', type: 'selection', subtype: '', mandatory: false,
+	selectionOptions: JSON.stringify([{ id: 1, label: 'Offer' }, { id: 2, label: 'Order' }]) })).id
+// A people column: its cells hold user IDs.
+const owner = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Owner', type: 'usergroup', subtype: '', mandatory: false })).id
+for (let i = 0; i < 20; i++) {
+	await native(alice, 'POST', `${tablesBase}/tables/${table}/rows`, { data: { [column]: `Supplier ${i}`, [stage]: i % 2 ? 2 : 1, ...(i ? {} : { [owner]: [{ id: 'pilot-bob', type: 0 }] }) } })
+}
+const privateTable = (await native(alice, 'POST', `${tablesBase}/tables`, { title: 'Private numbers', emoji: '', template: 'custom' })).id
+await native(alice, 'POST', `${tablesBase}/tables/${table}/shares`, { receiver: 'pilot-bob', receiverType: 'user', permissionRead: true, permissionCreate: false,
+	permissionUpdate: false, permissionDelete: false, permissionManage: false })
 const collectivesBase = '/ocs/v2.php/apps/collectives/api/v1.0/collectives'
 const collective = (await native(alice, 'POST', collectivesBase, { name: 'Handbook' })).collective.id
 const root = (await native(alice, 'GET', `${collectivesBase}/${collective}/pages`)).pages[0].id
@@ -86,7 +95,7 @@ await native(alice, 'POST', `${collectivesBase}/${collective}/pages/${root}`, { 
 // The administrator turns the six apps on for reading (development apps are set with occ, as the settings page keeps them).
 const section = (collections) => ({ enabled: true, collections, sourceClass: 'standard' })
 occ('config:app:set', 'fadenstack_agent', 'provider_policy', `--value=${JSON.stringify({ version: 1, notes: section(['personal']), bookmarks: section(['personal']),
-	forms: section(['personal']), collectives: section([String(collective)]), deck: section(['personal']), tables: section([String(table)]) })}`)
+	forms: section(['personal']), collectives: section([String(collective)]), deck: section(['personal']), tables: section(['personal']) })}`)
 
 // The installed version of each app is one the agent reads, under its one API name, and it only reads.
 // The web server may keep the earlier settings for a short while (its local cache), so wait until they arrive.
@@ -216,8 +225,32 @@ check('deck: a board with 55 cards answers 50, and says there are more', () => {
 	assert.equal(big.complete, false)
 	assert.match(big.note, /stackId/)
 })
-const tableRead = await read(alice, '/providers/structured/read', { provider: 'tables', collectionId: table })
-check('tables: a table with its rows', () => assert.match(JSON.stringify(tableRead), /Supplier 19/))
+const tablesRead = async (args, user = alice, expected = 200) => (await read(user, '/providers/structured/read', { provider: 'tables', args }, expected))?.snapshot
+const aliceTables = await tablesRead({})
+check('tables: her tables, by ID and title only', () => {
+	for (const id of [table, privateTable]) assert.ok(aliceTables.tables.some((t) => t.id === id), String(id))
+	for (const entry of aliceTables.tables) assert.deepEqual(Object.keys(entry), ['id', 'title'])
+	assert.equal(aliceTables.complete, true)
+})
+const oneTable = await tablesRead({ tableId: table })
+const named = (rows) => rows.map((row) => Object.fromEntries(row.cells.map((cell) => [oneTable.columns.find((c) => c.id === cell.column).title, cell.value])))
+check('tables: a table gives its columns and rows; a choice by its label, people cells left out', () => {
+	assert.deepEqual(oneTable.columns, [{ id: column, title: 'Name', type: 'text-line' }, { id: stage, title: 'Stage', type: 'selection' }, { id: owner, title: 'Owner', type: 'usergroup' }])
+	assert.equal(oneTable.rows.length, 20)
+	assert.deepEqual(named(oneTable.rows).find((row) => row.Name === 'Supplier 0'), { Name: 'Supplier 0', Stage: 'Offer' })
+	assert.deepEqual(named(oneTable.rows).find((row) => row.Name === 'Supplier 1'), { Name: 'Supplier 1', Stage: 'Order' })
+	for (const row of oneTable.rows) assert.deepEqual(Object.keys(row), ['id', 'cells'])
+	assert.equal(oneTable.complete, true)
+	assert.equal(oneTable.note, 'The cells of people columns are not shown.')
+})
+const fromOffset = await tablesRead({ tableId: table, offset: 15 })
+check('tables: offset goes on from the 16th row', () => {
+	assert.deepEqual(named(fromOffset.rows).map((row) => row.Name), ['Supplier 15', 'Supplier 16', 'Supplier 17', 'Supplier 18', 'Supplier 19'])
+	assert.equal(fromOffset.complete, true)
+})
+check('tables: no user ID, owner, share right or date', () => {
+	assert.doesNotMatch(JSON.stringify([aliceTables, oneTable, fromOffset]), /pilot-alice|pilot-bob|ownership|ownerDisplayName|createdBy|lastEditBy|createdAt|onSharePermissions|isShared/i)
+})
 
 // A second person: the shared board is read, Alice's own board and notes are not.
 const bobBoards = (await deckRead({}, bob)).snapshot
@@ -229,6 +262,15 @@ await deckRead({ boardId: board }, bob)
 check('deck: Bob reads the board Alice shares with him', () => true)
 await deckRead({ boardId: privateBoard }, bob, 404)
 check('deck: Bob cannot read the board Alice does not share', () => true)
+const bobTables = await tablesRead({}, bob)
+check('tables: Bob\'s list has the table shared with him and not Alice\'s private one', () => {
+	assert.ok(bobTables.tables.some((t) => t.id === table))
+	assert.ok(!bobTables.tables.some((t) => t.id === privateTable))
+})
+const bobTable = await tablesRead({ tableId: table }, bob)
+check('tables: Bob reads the rows of the shared table', () => assert.equal(bobTable.rows.length, 20))
+await tablesRead({ tableId: privateTable }, bob, 404)
+check('tables: Bob cannot read Alice\'s private table', () => true)
 const bobForms = await read(bob, '/providers/content/read', { provider: 'forms', args: {} })
 check('forms: Bob\'s list has the form shared with him and not Alice\'s private one', () => {
 	assert.ok(bobForms.forms.some((f) => f.id === form))
