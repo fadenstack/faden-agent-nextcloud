@@ -54,6 +54,7 @@ const SHARED_AI_AREAS: readonly { area: string, offered: (name: string) => boole
 	{ area: 'bookmarks', offered: (name) => name === 'nc_bookmarks_read' },
 	{ area: 'forms', offered: (name) => name === 'nc_forms_read' },
 	{ area: 'tables', offered: (name) => name === 'nc_tables_read' },
+	{ area: 'Collectives pages', offered: (name) => name === 'nc_collectives_read' },
 ]
 
 /** The contract's read tools: what the definition offers at most. */

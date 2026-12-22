@@ -78,6 +78,11 @@ describe('shared AI instructions name an app only when its tool is offered', () 
 		expect(sharedAiInstructions(['nc_read_file'])).not.toMatch(/notes/i)
 	})
 
+	it('names Collectives pages with the Collectives read tool, and not without it', () => {
+		expect(sharedAiInstructions(['nc_read_file', 'nc_collectives_read'])).toContain('In this chat you can read files and Collectives pages.')
+		expect(sharedAiInstructions(['nc_read_file'])).not.toMatch(/collective/i)
+	})
+
 	it('names tables with the Tables read tool, and not without it', () => {
 		expect(sharedAiInstructions(['nc_read_file', 'nc_tables_read'])).toContain('In this chat you can read files and tables.')
 		expect(sharedAiInstructions(['nc_read_file'])).not.toMatch(/\btables?\b/i)
