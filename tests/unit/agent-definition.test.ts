@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import definition from '../../contracts/nextcloud-agent.json'
 import {
 	CALENDAR_CAPABILITIES, CONTACTS_CAPABILITIES, EXTENDED_FILE_CAPABILITIES, FILE_CAPABILITIES, HISTORY_CAPABILITIES,
-	BOOKMARKS_CAPABILITIES, DECK_CAPABILITIES, FORMS_CAPABILITIES, MAIL_CAPABILITIES, NOTES_CAPABILITIES, TABLES_CAPABILITIES, TALK_CAPABILITIES, TASKS_CAPABILITIES,
+	BOOKMARKS_CAPABILITIES, COLLECTIVES_CAPABILITIES, DECK_CAPABILITIES, FORMS_CAPABILITIES, MAIL_CAPABILITIES, NOTES_CAPABILITIES, TABLES_CAPABILITIES, TALK_CAPABILITIES, TASKS_CAPABILITIES,
 } from '../../src/platform/catalog.ts'
 import { APP_UI } from '../../src/agent/appUi.ts'
 // The SDK's own hash of a command's schema (not exported from the package root).
@@ -15,17 +15,18 @@ import historyContract from '../../contracts/history-tools.json'
 const released = [
 	...FILE_CAPABILITIES, ...HISTORY_CAPABILITIES, ...EXTENDED_FILE_CAPABILITIES.filter((tool) => tool.risk === 'read'),
 	...CALENDAR_CAPABILITIES, ...TASKS_CAPABILITIES, ...CONTACTS_CAPABILITIES, ...MAIL_CAPABILITIES, ...TALK_CAPABILITIES,
-	// Notes, Deck, Bookmarks, Forms and Tables are read only: their write tools stay out.
+	// Notes, Deck, Bookmarks, Forms, Tables and Collectives are read only: their write tools stay out.
 	...NOTES_CAPABILITIES.filter((tool) => tool.risk === 'read'), ...DECK_CAPABILITIES.filter((tool) => tool.risk === 'read'),
 	...BOOKMARKS_CAPABILITIES.filter((tool) => tool.risk === 'read'), ...FORMS_CAPABILITIES.filter((tool) => tool.risk === 'read'),
-	...TABLES_CAPABILITIES.filter((tool) => tool.risk === 'read'),
+	...TABLES_CAPABILITIES.filter((tool) => tool.risk === 'read'), ...COLLECTIVES_CAPABILITIES.filter((tool) => tool.risk === 'read'),
 ]
 const contract = definition.version.host_tool_contract as { name: string, risk: string, approval?: string }[]
 
 describe('contracts/nextcloud-agent.json', () => {
 	it('allows exactly the released tools', () => {
 		expect(contract.map((tool) => tool.name).sort()).toEqual(released.map((tool) => tool.name).sort())
-		expect(contract).toHaveLength(40)
+		expect(contract).toHaveLength(41)
+		for (const write of ['nc_collectives_create_page', 'nc_collectives_delete_page']) expect(contract.map((tool) => tool.name)).not.toContain(write)
 		for (const write of ['nc_tables_add_column', 'nc_tables_add_row', 'nc_tables_update_row', 'nc_tables_delete_row']) expect(contract.map((tool) => tool.name)).not.toContain(write)
 		expect(contract.map((tool) => tool.name)).not.toContain('nc_bookmarks_create')
 		for (const write of ['nc_forms_create_form', 'nc_forms_submit_response']) expect(contract.map((tool) => tool.name)).not.toContain(write)

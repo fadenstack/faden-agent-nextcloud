@@ -228,6 +228,10 @@
       {
         "name": "nc_tables_read",
         "risk": "read"
+      },
+      {
+        "name": "nc_collectives_read",
+        "risk": "read"
       }
     ],
     "approvals": {

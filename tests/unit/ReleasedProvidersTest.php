@@ -93,6 +93,14 @@ class ReleasedProvidersTest extends TestCase {
 		self::assertSame('0', $this->values['provider_writes_enabled']);
 	}
 
+	public function testCollectivesAreReadWithoutTheDevelopmentOptionAndTheirChangesStayOff(): void {
+		$configuration = new Configuration($this->config(['development' => '0', 'provider_reads_enabled' => '1']));
+		self::assertTrue($configuration->providerReadsEnabled('collectives'));
+		$configuration->saveProviders(['collectives' => ['enabled' => true, 'writesEnabled' => true, 'collections' => ['personal', '5'], 'sourceClass' => 'standard']], []);
+		self::assertSame(['enabled' => true, 'collections' => ['personal', '5'], 'sourceClass' => 'standard', 'writesEnabled' => false], ProviderPolicyDocument::decode($this->values['provider_policy'])['collectives']);
+		self::assertSame('0', $this->values['provider_writes_enabled']);
+	}
+
 	public function testFormsAreReadWithoutTheDevelopmentOptionAndTheirChangesStayOff(): void {
 		$configuration = new Configuration($this->config(['development' => '0', 'provider_reads_enabled' => '1']));
 		self::assertTrue($configuration->providerReadsEnabled('forms'));
@@ -147,6 +155,7 @@ class ReleasedProvidersTest extends TestCase {
 			'a mail account by name' => [['mail' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
 			'a Bookmarks collection other than personal' => [['bookmarks' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
 			'a Forms collection other than personal' => [['forms' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['7'], 'sourceClass' => 'standard']], []],
+			'a collective by name' => [['collectives' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['handbook'], 'sourceClass' => 'standard']], []],
 			'a Tables table by name' => [['tables' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['suppliers'], 'sourceClass' => 'standard']], []],
 			'a Deck board by name' => [['deck' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['launch'], 'sourceClass' => 'standard']], []],
 			'a Notes collection other than personal' => [['notes' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],

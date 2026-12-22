@@ -472,6 +472,30 @@ describe('shared AI: the instructions name only the tools of each request', () =
 		}
 	})
 
+	it('names Collectives pages and no other app when only Collectives is on', async () => {
+		const collectivesPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-collectives-1', tools: [...fileTools, 'nc_collectives_read'] }
+		const hostIdentity: Identity = { ...identity, providerSections: ['collectives'], scopePolicy: collectivesPolicy }
+		const collectives = (): NativeProvidersApi => ({
+			capabilities: vi.fn(async () => [{ ...calendarCapability, provider: 'collectives', apiVersion: 'collectives-v1.0', tools: ['nc_collectives_read'] }]),
+			contentRead: vi.fn(), contentPropose: vi.fn(),
+		}) as unknown as NativeProvidersApi
+		const { host, sent } = fixture([OpenAiFake.text('You have no page on that.')], hostIdentity, { scopeResource: scopeResource(collectivesPolicy), nativeProviders: collectives() })
+		try {
+			await host.connectShared()
+			await host.send('Which collectives do I have?')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining(['nc_collectives_read', 'nc_read_file']))
+			for (const write of ['nc_collectives_create_page', 'nc_collectives_delete_page']) expect(request!.tools).not.toContain(write)
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('In this chat you can read files and Collectives pages.')
+			expect(request!.system).not.toMatch(/calendar|tasks|contacts|mail|talk|notes|deck|bookmark|forms|tables/i)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
+
 	it('names tables and no other app when only Tables is on', async () => {
 		const tablesPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-tables-1', tools: [...fileTools, 'nc_tables_read'] }
 		const hostIdentity: Identity = { ...identity, providerSections: ['tables'], scopePolicy: tablesPolicy }
