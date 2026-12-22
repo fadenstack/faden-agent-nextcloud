@@ -88,6 +88,19 @@ describe('the card of an app the agent only reads', () => {
 		} finally { unmount() }
 	})
 
+	it('has a card for Collectives: the person\'s collectives or listed IDs, read only, and the version notice', async () => {
+		const { root, unmount } = mount({ notes: app(false), collectives: app(true, true) }, ['notes', 'collectives'], { collectives: { version: '4.6.0', supported: ['4.7.1'], laterMinorRead: true } })
+		try {
+			await nextTick()
+			const collectives = card(root, 'Collectives')!
+			expect(collectives.textContent).toContain('The agent may read in Collectives')
+			expect(collectives.textContent).not.toContain('propose changes')
+			expect(collectives.textContent).toContain('Enter personal for the collectives each person is a member of. To narrow it, enter collective IDs, separated by commas.')
+			expect(collectives.querySelector('svg path')?.getAttribute('d')).toBeTruthy()
+			expect(collectives.querySelector('.fadenstack-app__version')?.textContent).toContain('Collectives 4.6.0 is installed')
+		} finally { unmount() }
+	})
+
 	it('has a card for Tables: the person\'s tables or listed IDs, read only, and the version notice', async () => {
 		const { root, unmount } = mount({ notes: app(false), tables: app(true, true) }, ['notes', 'tables'], { tables: { version: '0.9.0', supported: ['1.0.10', '2.4.0'], laterMinorRead: true } })
 		try {

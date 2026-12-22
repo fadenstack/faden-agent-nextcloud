@@ -89,6 +89,7 @@ const ICONS: Record<string, string> = {
 	deck: 'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM8 18H4V6h4v12zm6 0h-4V6h4v12zm6 0h-4V6h4v12z',
 	bookmarks: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z',
 	tables: 'M20 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 2v3H5V5h15zm-5 14h-5v-9h5v9zM5 10h3v9H5v-9zm12 9v-9h3v9h-3z',
+	collectives: 'M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9H9V9h10v2zm-4 4H9v-2h6v2zm4-8H9V5h10v2z',
 	forms: 'M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 16H5V5h2v3h10V5h2v14zM7 10h10v2H7zm0 4h7v2H7z',
 }
 
@@ -104,6 +105,7 @@ function appName(name: string): string {
 		bookmarks: t('fadenstack_agent', 'Bookmarks'),
 		forms: t('fadenstack_agent', 'Forms'),
 		tables: t('fadenstack_agent', 'Tables'),
+		collectives: t('fadenstack_agent', 'Collectives'),
 	} as Record<string, string>)[name] ?? name
 }
 
@@ -119,6 +121,7 @@ function collectionLabel(name: string): string {
 		bookmarks: t('fadenstack_agent', 'Bookmarks'),
 		forms: t('fadenstack_agent', 'Forms'),
 		tables: t('fadenstack_agent', 'Tables'),
+		collectives: t('fadenstack_agent', 'Collectives'),
 	} as Record<string, string>)[name] ?? ''
 }
 
@@ -140,6 +143,9 @@ function collectionHelp(name: string): string {
 	}
 	if (name === 'tables') {
 		return t('fadenstack_agent', 'Enter personal for the tables each person can open. To narrow it, enter table IDs, separated by commas.')
+	}
+	if (name === 'collectives') {
+		return t('fadenstack_agent', 'Enter personal for the collectives each person is a member of. To narrow it, enter collective IDs, separated by commas.')
 	}
 	if (name === 'deck') {
 		return t('fadenstack_agent', 'Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.')

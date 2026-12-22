@@ -52,6 +52,12 @@ final class AdminSettingsTest extends TestCase {
 		self::assertSame('[]', $this->states('2.5.0', 'tables')['admin-unsupported-versions']);
 	}
 
+	public function testThePageLearnsACollectivesVersionItDoesNotSupport(): void {
+		self::assertSame('{"collectives":{"version":"4.6.0","supported":["4.7.1"],"laterMinorRead":true}}', $this->states('4.6.0', 'collectives')['admin-unsupported-versions']);
+		self::assertSame('[]', $this->states('4.7.1', 'collectives')['admin-unsupported-versions']);
+		self::assertSame('[]', $this->states('4.9.0', 'collectives')['admin-unsupported-versions']);
+	}
+
 	public function testThePageLearnsAFormsVersionItDoesNotSupport(): void {
 		self::assertSame('{"forms":{"version":"4.3.0","supported":["5.3.11"],"laterMinorRead":true}}', $this->states('4.3.0', 'forms')['admin-unsupported-versions']);
 		self::assertSame('[]', $this->states('5.5.1', 'forms')['admin-unsupported-versions']);

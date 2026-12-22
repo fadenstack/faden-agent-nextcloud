@@ -569,5 +569,7 @@ OC.L10N.register("fadenstack_agent", {
   "Enter personal for the forms each person owns and those shared with them.": "Escriba personal para los formularios propios de cada persona y los compartidos con ella.",
   "Tables": "Tablas",
   "Enter personal for the tables each person can open. To narrow it, enter table IDs, separated by commas.": "Escriba personal para las tablas que cada persona puede abrir. Para limitarlo, escriba los ID de las tablas, separados por comas.",
+  "Collectives": "Cuadernos",
+  "Enter personal for the collectives each person is a member of. To narrow it, enter collective IDs, separated by commas.": "Escriba personal para los cuadernos de los que cada persona es miembro. Para limitarlo, escriba los ID de los cuadernos, separados por comas.",
   "A source used earlier in this chat changed. Start a new chat to go on.": "Una fuente usada antes en este chat cambió. Empiece un chat nuevo para continuar."
 }, "nplurals=2; plural=(n != 1);");
