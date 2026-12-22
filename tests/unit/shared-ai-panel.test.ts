@@ -424,6 +424,30 @@ describe('shared AI: the instructions name only the tools of each request', () =
 		}
 	})
 
+	it('names Deck boards and no other app when only Deck is on', async () => {
+		const deckPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-deck-1', tools: [...fileTools, 'nc_deck_read'] }
+		const hostIdentity: Identity = { ...identity, providerSections: ['deck'], scopePolicy: deckPolicy }
+		const deck = (): NativeProvidersApi => ({
+			capabilities: vi.fn(async () => [{ ...calendarCapability, provider: 'deck', apiVersion: 'deck-v1.0', tools: ['nc_deck_read'] }]),
+			structuredRead: vi.fn(), structuredPropose: vi.fn(),
+		}) as unknown as NativeProvidersApi
+		const { host, sent } = fixture([OpenAiFake.text('Nothing is due on your boards.')], hostIdentity, { scopeResource: scopeResource(deckPolicy), nativeProviders: deck(), deck: { readBoard: vi.fn() } })
+		try {
+			await host.connectShared()
+			await host.send('What is due on my boards?')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining(['nc_deck_read', 'nc_read_file']))
+			for (const write of ['nc_deck_patch', 'nc_deck_create', 'nc_deck_move', 'nc_deck_assign', 'nc_deck_label']) expect(request!.tools).not.toContain(write)
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('In this chat you can read files and Deck boards.')
+			expect(request!.system).not.toMatch(/calendar|tasks|contacts|mail|talk|notes/i)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
+
 	it('names the calendar read and no other app when only Calendar is on', async () => {
 		const hostIdentity: Identity = { ...identity, providerSections: ['calendar'], scopePolicy: calendarPolicy }
 		const { host, sent } = fixture([OpenAiFake.text('Nothing is planned today.')], hostIdentity, { scopeResource: scopeResource(calendarPolicy), nativeProviders: calendar() })

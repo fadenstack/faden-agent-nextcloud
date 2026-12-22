@@ -43,12 +43,12 @@ class ReleasedProvidersTest extends TestCase {
 		self::assertTrue($configuration->providerAvailable('calendar'));
 		self::assertTrue($configuration->providerReadsEnabled('calendar'));
 		self::assertTrue($configuration->providerWritesEnabled('contacts'));
-		self::assertFalse($configuration->providerAvailable('deck'));
-		self::assertFalse($configuration->providerReadsEnabled('deck'));
+		self::assertFalse($configuration->providerAvailable('tables'));
+		self::assertFalse($configuration->providerReadsEnabled('tables'));
 		self::assertFalse($configuration->providerWritesEnabled('windmill'));
 
 		$development = new Configuration($this->config(['development' => '1', 'provider_reads_enabled' => '1']));
-		self::assertTrue($development->providerReadsEnabled('deck'));
+		self::assertTrue($development->providerReadsEnabled('tables'));
 	}
 
 	public function testTheReadAndWriteSwitchesStayOffByDefault(): void {
@@ -69,6 +69,14 @@ class ReleasedProvidersTest extends TestCase {
 		self::assertSame('0', $this->values['provider_writes_enabled']);
 	}
 
+	public function testDeckIsReadWithoutTheDevelopmentOptionAndItsChangesStayOff(): void {
+		$configuration = new Configuration($this->config(['development' => '0', 'provider_reads_enabled' => '1']));
+		self::assertTrue($configuration->providerReadsEnabled('deck'));
+		$configuration->saveProviders(['deck' => ['enabled' => true, 'writesEnabled' => true, 'collections' => ['personal', '7'], 'sourceClass' => 'standard']], []);
+		self::assertSame(['enabled' => true, 'collections' => ['personal', '7'], 'sourceClass' => 'standard', 'writesEnabled' => false], ProviderPolicyDocument::decode($this->values['provider_policy'])['deck']);
+		self::assertSame('0', $this->values['provider_writes_enabled']);
+	}
+
 	public function testThePageKnowsWhichAppsTheAgentOnlyReads(): void {
 		self::assertSame(ProviderPolicy::READ_ONLY, (new Configuration($this->config([])))->providers()['readOnly']);
 	}
@@ -76,21 +84,21 @@ class ReleasedProvidersTest extends TestCase {
 	public function testOnlyTurnedOnAndAvailableAppsAreActive(): void {
 		$values = ['provider_reads_enabled' => '1', 'provider_policy' => self::policy([
 			'calendar' => self::on(), 'contacts' => ['enabled' => false, 'collections' => [], 'sourceClass' => 'standard'],
-			'deck' => self::on(['12']), 'tasks' => ['enabled' => true, 'collections' => []],
+			'tables' => self::on(['12']), 'tasks' => ['enabled' => true, 'collections' => []],
 		])];
-		self::assertSame(['calendar'], (new Configuration($this->config($values)))->providerSections(), 'an invalid tasks section is skipped, deck needs development');
-		self::assertSame(['calendar', 'deck'], (new Configuration($this->config(['development' => '1', ...$values])))->providerSections());
+		self::assertSame(['calendar'], (new Configuration($this->config($values)))->providerSections(), 'an invalid tasks section is skipped, tables needs development');
+		self::assertSame(['calendar', 'tables'], (new Configuration($this->config(['development' => '1', ...$values])))->providerSections());
 	}
 
 	public function testSavingKeepsDevelopmentOnlySectionsAndSetsTheSwitches(): void {
-		$deck = self::on(['12'], true);
-		$configuration = new Configuration($this->config(['provider_policy' => self::policy(['deck' => $deck])]));
+		$tables = self::on(['12'], true);
+		$configuration = new Configuration($this->config(['provider_policy' => self::policy(['tables' => $tables])]));
 		$saved = $configuration->saveProviders([
 			'calendar' => ['enabled' => true, 'writesEnabled' => true, 'collections' => [' personal ', 'personal', ''], 'sourceClass' => 'standard'],
 			'mail' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['personal'], 'sourceClass' => 'protected'],
 		], ['@Example.ORG', ' .sub.example.com', 'example.org']);
 		$document = ProviderPolicyDocument::decode($this->values['provider_policy']);
-		self::assertSame($deck, $document['deck']);
+		self::assertSame($tables, $document['tables']);
 		self::assertSame(['enabled' => true, 'collections' => ['personal'], 'sourceClass' => 'standard', 'writesEnabled' => true], $document['calendar']);
 		self::assertFalse($document['mail']['writesEnabled']);
 		self::assertSame('1', $this->values['provider_reads_enabled']);
@@ -109,10 +117,11 @@ class ReleasedProvidersTest extends TestCase {
 
 	public static function invalidSaves(): array {
 		return [
-			'a development-only app' => [['deck' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['12'], 'sourceClass' => 'standard']], []],
+			'a development-only app' => [['tables' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['12'], 'sourceClass' => 'standard']], []],
 			'on without a collection' => [['calendar' => ['enabled' => true, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard']], []],
 			'a path in a collection' => [['contacts' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['../x'], 'sourceClass' => 'standard']], []],
 			'a mail account by name' => [['mail' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
+			'a Deck board by name' => [['deck' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['launch'], 'sourceClass' => 'standard']], []],
 			'a Notes collection other than personal' => [['notes' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
 			'an unknown data class' => [['talk' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['personal'], 'sourceClass' => 'unknown']], []],
 			'nine collections' => [['calendar' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], 'sourceClass' => 'standard']], []],
@@ -192,11 +201,12 @@ class ReleasedProvidersTest extends TestCase {
 	}
 
 	public function testTheDefaultScopeOffersTheToolsOfTheAppsTurnedOn(): void {
-		$tools = $this->scopeTools(['provider_reads_enabled' => '1', 'provider_policy' => self::policy(['tasks' => self::on(), 'deck' => self::on(['12'])])]);
+		$tools = $this->scopeTools(['provider_reads_enabled' => '1', 'provider_policy' => self::policy(['tasks' => self::on(), 'tables' => self::on(['12']), 'deck' => self::on(['personal'])])]);
 		self::assertContains('nc_tasks_read', $tools);
 		self::assertContains('nc_calendar_list', $tools, 'Tasks finds its lists with the calendar list');
 		self::assertNotContains('nc_calendar_read', $tools);
-		self::assertNotContains('nc_deck_read', $tools, 'deck is development-only');
+		self::assertNotContains('nc_tables_read', $tools, 'tables is development-only');
+		self::assertContains('nc_deck_read', $tools);
 		self::assertSame(ScopePolicy::FILE_TOOLS, array_values(array_intersect($tools, ScopePolicy::FILE_TOOLS)));
 	}
 
