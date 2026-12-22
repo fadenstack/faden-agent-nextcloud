@@ -208,6 +208,10 @@
         "name": "nc_talk_send_message",
         "risk": "destructive",
         "approval": "always"
+      },
+      {
+        "name": "nc_notes_read",
+        "risk": "read"
       }
     ],
     "approvals": {

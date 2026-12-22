@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import definition from '../../contracts/nextcloud-agent.json'
 import {
 	CALENDAR_CAPABILITIES, CONTACTS_CAPABILITIES, EXTENDED_FILE_CAPABILITIES, FILE_CAPABILITIES, HISTORY_CAPABILITIES,
-	MAIL_CAPABILITIES, TALK_CAPABILITIES, TASKS_CAPABILITIES,
+	MAIL_CAPABILITIES, NOTES_CAPABILITIES, TALK_CAPABILITIES, TASKS_CAPABILITIES,
 } from '../../src/platform/catalog.ts'
 import { APP_UI } from '../../src/agent/appUi.ts'
 // The SDK's own hash of a command's schema (not exported from the package root).
@@ -15,12 +15,16 @@ import historyContract from '../../contracts/history-tools.json'
 const released = [
 	...FILE_CAPABILITIES, ...HISTORY_CAPABILITIES, ...EXTENDED_FILE_CAPABILITIES.filter((tool) => tool.risk === 'read'),
 	...CALENDAR_CAPABILITIES, ...TASKS_CAPABILITIES, ...CONTACTS_CAPABILITIES, ...MAIL_CAPABILITIES, ...TALK_CAPABILITIES,
+	// Notes is read only: its write tool stays out.
+	...NOTES_CAPABILITIES.filter((tool) => tool.risk === 'read'),
 ]
 const contract = definition.version.host_tool_contract as { name: string, risk: string, approval?: string }[]
 
 describe('contracts/nextcloud-agent.json', () => {
 	it('allows exactly the released tools', () => {
 		expect(contract.map((tool) => tool.name).sort()).toEqual(released.map((tool) => tool.name).sort())
+		expect(contract).toHaveLength(36)
+		expect(contract.map((tool) => tool.name)).not.toContain('nc_notes_create')
 	})
 
 	it('classes every change and every message as destructive, always approved one by one', () => {

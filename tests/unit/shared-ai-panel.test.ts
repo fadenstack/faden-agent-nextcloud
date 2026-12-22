@@ -400,6 +400,30 @@ describe('shared AI: the instructions name only the tools of each request', () =
 		}
 	})
 
+	it('names notes and no other app when only Notes is on', async () => {
+		const notesPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-notes-1', tools: [...fileTools, 'nc_notes_read'] }
+		const hostIdentity: Identity = { ...identity, providerSections: ['notes'], scopePolicy: notesPolicy }
+		const notes = (): NativeProvidersApi => ({
+			capabilities: vi.fn(async () => [{ ...calendarCapability, provider: 'notes', apiVersion: 'notes-v1', tools: ['nc_notes_read'] }]),
+			contentRead: vi.fn(), contentPropose: vi.fn(),
+		}) as unknown as NativeProvidersApi
+		const { host, sent } = fixture([OpenAiFake.text('You have no notes on that.')], hostIdentity, { scopeResource: scopeResource(notesPolicy), nativeProviders: notes() })
+		try {
+			await host.connectShared()
+			await host.send('What do my notes say about the trip?')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining(['nc_notes_read', 'nc_read_file']))
+			expect(request!.tools).not.toContain('nc_notes_create')
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('In this chat you can read files and notes.')
+			expect(request!.system).not.toMatch(/calendar|tasks|contacts|mail|talk/i)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
+
 	it('names the calendar read and no other app when only Calendar is on', async () => {
 		const hostIdentity: Identity = { ...identity, providerSections: ['calendar'], scopePolicy: calendarPolicy }
 		const { host, sent } = fixture([OpenAiFake.text('Nothing is planned today.')], hostIdentity, { scopeResource: scopeResource(calendarPolicy), nativeProviders: calendar() })

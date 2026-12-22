@@ -32,7 +32,7 @@ final class Settings {
 	/** The read tools of contracts/nextcloud-agent.json (risk "read"): the only tools shared AI offers until writes are allowed. */
 	public const READ_TOOLS = ['nc_get_selected_file', 'nc_get_file_metadata', 'nc_search_files', 'nc_search_in_file', 'nc_search_content',
 		'nc_read_file', 'nc_list_folder', 'nc_files_organize_read', 'nc_files_shares_read', 'nc_calendar_list', 'nc_calendar_read',
-		'nc_tasks_read', 'nc_contacts_list', 'nc_contacts_find', 'nc_contacts_read', 'nc_mail_read', 'nc_talk_read'];
+		'nc_tasks_read', 'nc_contacts_list', 'nc_contacts_find', 'nc_contacts_read', 'nc_mail_read', 'nc_talk_read', 'nc_notes_read'];
 	private const DOMAIN = 'fadenstack-shared-ai-key-v1';
 	private const MAX_CHECK_BYTES = 16384;
 	/** The steps SGLang's operator can leave out for its mark (RequestBody::SGLANG_REFUSALS), or none. */

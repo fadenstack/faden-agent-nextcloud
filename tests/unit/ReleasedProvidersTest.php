@@ -59,6 +59,16 @@ class ReleasedProvidersTest extends TestCase {
 		self::assertSame(['enabled' => false, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard'], $configuration->providers()['apps']['calendar']);
 	}
 
+	public function testNotesIsReadWithoutTheDevelopmentOptionAndItsChangesStayOff(): void {
+		$configuration = new Configuration($this->config(['development' => '0', 'provider_reads_enabled' => '1']));
+		self::assertTrue($configuration->providerReadsEnabled('notes'));
+		self::assertSame(['enabled' => false, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard'], $configuration->providers()['apps']['notes']);
+		$configuration->saveProviders(['notes' => ['enabled' => true, 'writesEnabled' => true, 'collections' => ['personal'], 'sourceClass' => 'standard']], []);
+		self::assertSame(['enabled' => true, 'collections' => ['personal'], 'sourceClass' => 'standard', 'writesEnabled' => false], ProviderPolicyDocument::decode($this->values['provider_policy'])['notes']);
+		self::assertSame('1', $this->values['provider_reads_enabled']);
+		self::assertSame('0', $this->values['provider_writes_enabled']);
+	}
+
 	public function testThePageKnowsWhichAppsTheAgentOnlyReads(): void {
 		self::assertSame(ProviderPolicy::READ_ONLY, (new Configuration($this->config([])))->providers()['readOnly']);
 	}
@@ -103,6 +113,7 @@ class ReleasedProvidersTest extends TestCase {
 			'on without a collection' => [['calendar' => ['enabled' => true, 'writesEnabled' => false, 'collections' => [], 'sourceClass' => 'standard']], []],
 			'a path in a collection' => [['contacts' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['../x'], 'sourceClass' => 'standard']], []],
 			'a mail account by name' => [['mail' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
+			'a Notes collection other than personal' => [['notes' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['work'], 'sourceClass' => 'standard']], []],
 			'an unknown data class' => [['talk' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['personal'], 'sourceClass' => 'unknown']], []],
 			'nine collections' => [['calendar' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'], 'sourceClass' => 'standard']], []],
 			'a domain with a space' => [[], ['example .org']],

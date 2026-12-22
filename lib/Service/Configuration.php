@@ -98,7 +98,7 @@ class Configuration {
 	 * needs the administrator's switches (provider_policy, provider_reads_enabled, provider_writes_enabled), off by
 	 * default. An app leaves this list, and stays development-only, when its code, marks or checks are not ready.
 	 */
-	public const RELEASED_PROVIDERS = ['calendar', 'tasks', 'contacts', 'mail', 'talk'];
+	public const RELEASED_PROVIDERS = ['calendar', 'tasks', 'contacts', 'mail', 'talk', 'notes'];
 
 	/**
 	 * The person's time zone as set in their Nextcloud (personal settings, Language and locale), or '' when unset. The
@@ -230,8 +230,9 @@ class Configuration {
 					$collections[] = $collection;
 				}
 			}
+			// An app the agent only reads keeps its changes off, whatever the page sends.
 			$entry = ['enabled' => $input['enabled'], 'collections' => $collections, 'sourceClass' => $input['sourceClass'],
-				'writesEnabled' => $input['enabled'] && $input['writesEnabled']];
+				'writesEnabled' => $input['enabled'] && $input['writesEnabled'] && !in_array($section, ProviderPolicy::READ_ONLY, true)];
 			if (in_array($section, ProviderPolicyDocument::SENDING, true)) {
 				$entry['sendEnabled'] = $entry['writesEnabled'] && ($input['sendEnabled'] ?? false);
 			}
@@ -275,6 +276,7 @@ class Configuration {
 				'calendar', 'tasks', 'contacts' => true,
 				'mail' => $id === 'personal' || preg_match('/^[1-9][0-9]{0,14}$/D', $id) === 1,
 				'talk' => $id === 'personal' || preg_match('/^[a-z0-9]{4,30}$/D', $id) === 1,
+				'notes' => $id === 'personal',
 				default => false,
 			};
 			if (!$ok) {
