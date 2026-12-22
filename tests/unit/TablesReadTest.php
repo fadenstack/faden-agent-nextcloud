@@ -278,12 +278,16 @@ final class TablesReadTest extends TestCase {
 			$link(['title' => 'See https://reader:secret@example.org/z here', 'value' => 'https:reader:secret@example.org/z', 'providerId' => 'url']),
 			$link(['title' => 'Back', 'value' => 'https:\\\\reader:secret@example.org/b', 'providerId' => 'url']),
 			['columnId' => 3, 'value' => 'https:/reader:secret@plain.example/y'],
+			// In an address, everything up to the last @ before the path goes, spaces included.
+			$link(['title' => 'Spaced', 'value' => 'https://reader:my secret@example.org/s', 'providerId' => 'url']),
+			['columnId' => 3, 'value' => 'https://reader:my secret@plain.example/s'],
 		];
 		$rows = array_map(static fn (array $cell, array $row): array => ['data' => [$cell]] + $row, $values, self::rows('2.5.0', count($values)));
 		$answer = $this->read($this->provider('2.5.0', rows: $rows, columns: $columns), ['tableId' => 1]);
 		self::assertSame(['id' => 3, 'title' => 'Site', 'type' => 'text-link'], $answer['columns'][2]);
 		self::assertSame(['Our site (https://example.org/desc)', 'https://example.org', 'Login (https://example.org/x)', 'https://example.org/y', 'https://example.org/empty',
-			'https://plain.example/x', 'See https://example.org/z here (https:example.org/z)', 'Back (https:\\\\example.org/b)', 'https:/plain.example/y'],
+			'https://plain.example/x', 'See https://example.org/z here (https:example.org/z)', 'Back (https:\\\\example.org/b)', 'https:/plain.example/y',
+			'Spaced (https://example.org/s)', 'https://plain.example/s'],
 			array_map(static fn (array $row): mixed => $row['cells'][0]['value'], $answer['rows']));
 		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
 		self::assertStringNotContainsString('reader', json_encode($answer, JSON_THROW_ON_ERROR));
@@ -311,6 +315,9 @@ final class TablesReadTest extends TestCase {
 			'a list' => ['["https://reader:secret@example.org"]'],
 			'a number' => ['42'],
 			'a JSON text' => ['"https://reader:secret@example.org"'],
+			'JSON nested deeper than four' => ['{"title":"x","value":"https://example.org","a":{"b":{"c":{"d":{"e":"https://reader:my secret@example.org"}}}}}'],
+			'a cell longer than 10,000 characters' => ['https://reader:secret@example.org/' . str_repeat('a', 10000)],
+			'a link longer than 10,000 characters' => ['{"title":"x","value":"https://reader:secret@example.org/' . str_repeat('a', 10000) . '"}'],
 		];
 	}
 

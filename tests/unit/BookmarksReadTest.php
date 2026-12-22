@@ -282,6 +282,14 @@ final class BookmarksReadTest extends TestCase {
 		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
 	}
 
+	/** In a bookmark's address, everything up to the last @ before the path goes, spaces included. */
+	public function testAnAddressLosesAPasswordWithSpaces(): void {
+		$url = 'https://reader:my secret@example.org/s';
+		$answer = $this->plan('17.0.3', [['url' => $url, 'target' => $url] + self::bookmarks('17.0.3', 1)[0]])->read('bookmarks', []);
+		self::assertSame('https://example.org/s', $answer['bookmarks'][0]['address']);
+		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
+	}
+
 	/** A bookmark with an odd date is listed without one; the page is answered. */
 	public function testABookmarkWithAnOddDateIsListedWithoutADate(): void {
 		$all = self::bookmarks('17.0.3', 3);

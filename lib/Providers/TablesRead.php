@@ -17,6 +17,8 @@ use OCA\FadenstackAgent\Service\Problem;
 final class TablesRead {
 	private const ARGS = ['tableId', 'offset'];
 	private const TABLE = ['id' => 'id', 'title' => 'string'];
+	/** A link cell longer than this is not read. */
+	private const LINK_CHARS = 10000;
 	/** The most rows one answer gives. */
 	public const ROWS = 100;
 
@@ -154,15 +156,20 @@ final class TablesRead {
 	 * form gives null, and the cell is left out.
 	 */
 	private static function link(string $value): ?string {
+		// A cell this long is not read: no address is cut before it is cleaned.
+		if (mb_strlen($value) > self::LINK_CHARS) {
+			return null;
+		}
 		try {
 			$link = json_decode($value, true, 4, JSON_THROW_ON_ERROR);
-		} catch (\JsonException) {
-			return ContentPlan::withoutCredentials($value);
+		} catch (\JsonException $error) {
+			// JSON nested too deeply is not read; other text is an address.
+			return $error->getCode() === JSON_ERROR_DEPTH ? null : ContentPlan::addressWithoutCredentials($value);
 		}
 		if (!is_array($link) || !is_string($link['value'] ?? null) || !(is_string($link['title'] ?? null) || !isset($link['title']))) {
 			return null;
 		}
-		$address = ContentPlan::withoutCredentials($link['value']);
+		$address = ContentPlan::addressWithoutCredentials($link['value']);
 		$title = ContentPlan::withoutCredentials(trim($link['title'] ?? ''));
 		return $title === '' || $title === $address ? $address : $title . ' (' . $address . ')';
 	}

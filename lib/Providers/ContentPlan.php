@@ -132,7 +132,7 @@ final class ContentPlan {
 			$cut = ['title' => false, 'address' => false];
 			foreach ($items as &$bookmark) {
 				$bookmark['title'] = self::withoutCredentials($bookmark['title']);
-				$bookmark['address'] = self::withoutCredentials($bookmark['address']);
+				$bookmark['address'] = self::addressWithoutCredentials($bookmark['address']);
 				foreach (['title' => self::TITLE_CHARS, 'address' => self::ADDRESS_CHARS] as $field => $chars) {
 					if (mb_strlen($bookmark[$field]) > $chars) {
 						$bookmark[$field] = mb_substr($bookmark[$field], 0, $chars) . '…';
@@ -377,14 +377,22 @@ final class ContentPlan {
 		return ['provider' => $provider, 'toolName' => $tool, 'args' => $args, 'operation' => $operation, 'collectionId' => $id, 'itemId' => $item, 'payload' => $payload, 'before' => $before, 'destinationBinding' => $destinationBinding,
 			'target' => $target, 'resource' => $resource, 'authority' => $value['authorityRevision'], 'display' => $display, 'steps' => $steps, 'history' => 'audit-only', 'limitation' => self::LIMITATION];
 	}
-	/** A bookmark's address without a user name or password (everything up to the last @ before the host). */
-	/** An address without its user name and password; Bookmarks and Tables links use it. */
 	/**
 	 * A text without the user name and password of any address in it: after a scheme and any slashes or backslashes,
 	 * everything up to the last @ before the path goes. Applied to whole texts, so an address inside a title is cleaned too.
 	 */
 	public static function withoutCredentials(string $text): string {
 		return preg_replace('~([a-z][a-z0-9+.-]*:)([/\\\\]*)[^/?#\\\\\s]*@~i', '$1$2', $text) ?? throw NativeFields::unexpected();
+	}
+
+	/**
+	 * An address field without the user name and password: after its scheme and any slashes or backslashes, everything up
+	 * to the last @ before the path goes, spaces included, as the field holds one address. Any further address in it is
+	 * cleaned as in a text.
+	 */
+	public static function addressWithoutCredentials(string $address): string {
+		$address = preg_replace('~^(\s*[a-z][a-z0-9+.-]*:)([/\\\\]*)[^/?#\\\\]*@~i', '$1$2', $address) ?? throw NativeFields::unexpected();
+		return self::withoutCredentials($address);
 	}
 
 	/** Restricted canonical URL surface avoids native WHATWG normalization merging an existing bookmark. */
