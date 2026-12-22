@@ -5,13 +5,28 @@ const CR = 0x0d
 const COLON = 0x3a
 
 /**
- * The finish reasons that end an answer well, by the kinds of server Settings::KINDS names: OpenAI and Azure OpenAI
- * (stop, tool_calls, function_call, content_filter), Ollama, LM Studio, llama.cpp, vLLM, SGLang, LiteLLM, OpenRouter and
- * Mistral (stop, tool_calls), and servers that pass a model's own end on (end_turn, eos). content_filter is the SDK's
- * refusal, which it shows as such. Every other reason ends an answer early: length and Mistral's model_length (a length
- * limit), error (OpenRouter, Mistral), abort (vLLM, SGLang), and any reason this list does not know.
+ * The finish reasons that end an answer early, by the docs of the kinds of server Settings::KINDS names: length (every
+ * kind), Mistral's model_length, max_tokens (passed on from a model's own end), error (OpenRouter, Mistral) and abort
+ * (vLLM, SGLang). Compared in lower case.
+ */
+const BAD_ENDS: ReadonlySet<string> = new Set(['length', 'model_length', 'max_tokens', 'error', 'abort'])
+
+/**
+ * The finish reasons that end an answer with a tool call well: OpenAI and Azure OpenAI (stop, tool_calls, function_call,
+ * content_filter), Ollama, LM Studio, llama.cpp, vLLM, SGLang, LiteLLM, OpenRouter and Mistral (stop, tool_calls), and
+ * servers that pass a model's own end on (end_turn, eos). content_filter is the SDK's refusal, which it shows as such.
  */
 const GOOD_ENDS: ReadonlySet<string> = new Set(['stop', 'tool_calls', 'function_call', 'end_turn', 'eos', 'content_filter'])
+
+/**
+ * Whether a finish reason ends an answer early. A reason in BAD_ENDS does, in any case. Another reason after text ends it
+ * well, as servers of the kind "openai-compatible" have their own (eos_token, stop_sequence, completed and the like).
+ * After a tool call only a reason in GOOD_ENDS does: the call of an answer that ended otherwise is not run.
+ */
+function endsEarly(reason: string, call: boolean): boolean {
+	const end = reason.toLowerCase()
+	return BAD_ENDS.has(end) || (call && !GOOD_ENDS.has(end))
+}
 
 /** The largest answer in one JSON piece the check reads, as the SDK reads an endpoint's answer (ENDPOINT_MAX_BODY_CHARS). */
 const WHOLE_LIMIT = 32 * 1024 * 1024
@@ -46,6 +61,8 @@ class AnswerEnd {
 	#error = false
 	/** A tool call came: [DONE] without a finish reason does not end it. */
 	#call = false
+	/** A finish reason came that GOOD_ENDS does not know: a tool call after it ends the answer early. */
+	#unknown = false
 
 	/** Reads a chunk: -1, or where to cut it, before the line end that would hand the SDK an event that ends the answer early. */
 	read(chunk: Uint8Array): number {
@@ -158,7 +175,8 @@ class AnswerEnd {
 
 	/**
 	 * One event: notes `[DONE]`, a finish reason, a tool call and an error. True for an event that ends the answer early: a
-	 * finish reason that is not a good one, and `[DONE]` without a finish reason after a tool call.
+	 * finish reason that does (endsEarly), a tool call after a finish reason that only ends text well, and `[DONE]`
+	 * without a finish reason after a tool call.
 	 */
 	#event(): boolean {
 		if (this.#data.length === 0 || (this.#name !== '' && this.#name !== 'message')) {
@@ -193,10 +211,11 @@ class AnswerEnd {
 			this.#call ||= call
 			if (reason !== undefined) {
 				this.#finished = true
-				cut ||= !GOOD_ENDS.has(reason)
+				this.#unknown ||= !GOOD_ENDS.has(reason.toLowerCase())
+				cut ||= endsEarly(reason, this.#call)
 			}
 		}
-		return cut
+		return cut || (this.#call && this.#unknown)
 	}
 }
 
@@ -212,7 +231,7 @@ function joined(parts: Uint8Array[]): Uint8Array {
 }
 
 /**
- * Whether an answer in one JSON piece ended early: a finish reason that is not a good one, or a tool call without a finish
+ * Whether an answer in one JSON piece ended early: a finish reason that does (endsEarly), or a tool call without a finish
  * reason. Text without a finish reason is whole, as with `[DONE]`. What is not a chat completion goes on as it is: the
  * SDK refuses it itself, and an error answer stays as it is.
  */
@@ -226,19 +245,16 @@ function wholeEndedEarly(text: string): boolean {
 	if (root === null || typeof root !== 'object' || Array.isArray(root) || !Array.isArray((root as { choices?: unknown }).choices)) {
 		return false
 	}
-	let finished = false
+	const reasons: string[] = []
 	let call = false
 	for (const choice of (root as { choices: unknown[] }).choices) {
 		const end = choiceEnd(choice, 'message')
 		call ||= end.call
 		if (end.reason !== undefined) {
-			if (!GOOD_ENDS.has(end.reason)) {
-				return true
-			}
-			finished = true
+			reasons.push(end.reason)
 		}
 	}
-	return call && !finished
+	return (call && reasons.length === 0) || reasons.some((reason) => endsEarly(reason, call))
 }
 
 /** A request body that asks for a streamed answer (`"stream": true`). */
@@ -310,7 +326,7 @@ function brokeOff(): FadenstackStreamError {
 
 /**
  * A streamed chat answer that stops before its end shows as broken off, not as a whole answer. Without a finish reason
- * and without `[DONE]`, with a finish reason that is not a good one (GOOD_ENDS: `length` and the like), or with `[DONE]`
+ * and without `[DONE]`, with a finish reason that ends it early (endsEarly: `length` and the like), or with `[DONE]`
  * without a finish reason after a tool call, the stream ends with an error for the SDK: the person sees "The answer broke
  * off. Try again." and keeps the text that came. Every byte goes on unchanged and at once, with one exception: the event
  * that ends the answer early is held back, since the SDK would end the turn on it and run a tool call cut short. A
