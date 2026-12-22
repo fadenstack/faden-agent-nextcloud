@@ -115,6 +115,12 @@ are on the [known limitations](docs/known-limitations.md) page.
   untested tools described under 0.2.0-beta.1. With an own AI service, those apps stay off. In both modes, it allows
   HTTP on localhost.
 - The limits of the beta versions, as they stood then: [known limitations](docs/known-limitations.md).
+- A chat stops answering once content it read in Talk, Mail, Calendar, Tasks or Contacts changes. After it read a
+  mailbox, one new mail is enough. Reading again does not help. Start a new chat.
+- If someone edits a file during a chat, the agent goes on with the text it read before and is not told. Start a new
+  chat for the new text.
+- In a Talk room where someone writes about every second, even the first question can break off. The panel then says
+  "Something went wrong. Try again."
 
 Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
 <https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).
