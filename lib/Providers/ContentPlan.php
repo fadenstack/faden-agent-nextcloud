@@ -68,7 +68,7 @@ final class ContentPlan {
 		}
 		$policy = $this->native->policy($provider, $audit);
 		$id = match ($provider) {
-			'collectives' => isset($args['collectiveId']) ? (string)ContentAuthority::id($args['collectiveId']) : $policy['collections'][0], 'forms' => isset($args['formId']) ? (string)ContentAuthority::id($args['formId']) : (in_array('personal', $policy['collections'], true) ? 'personal' : $policy['collections'][0]), default => 'personal'
+			'collectives' => isset($args['collectiveId']) ? (string)ContentAuthority::id($args['collectiveId']) : $policy['collections'][0], default => 'personal'
 		};
 		$value = $this->native->collection($provider, $id, $audit);
 		$class = null;
@@ -80,13 +80,8 @@ final class ContentPlan {
 			$snapshot = ['collective' => array_intersect_key($value['data'], array_flip(['id', 'name', 'canEdit', 'level'])),
 				...NativeList::answer('pages', $pages, 0, 'The collective has more pages than the 100 shown. Ask for a page by its ID, or name the page you are looking for.')];
 		} elseif ($provider === 'forms') {
-			if ($id === 'personal') {
-				$snapshot = ['forms' => array_map(static fn ($f) => array_intersect_key($f, array_flip(['id', 'title', 'permissions', 'state', 'submissionCount'])), $value['data'])];
-			} else {
-				$form = array_diff_key($value['data'], array_flip(['hash', 'lockedBy', 'lockedUntil', 'confirmationEmailBody', 'confirmationEmailSubject']));
-				$form['shares'] = array_map(static fn ($share) => array_intersect_key($share, array_flip(['id', 'shareType', 'shareWith', 'displayName', 'permissions'])), $form['shares'] ?? []);
-				$snapshot = ['form' => $form];
-			}
+			// The person's own forms and those shared with them; a form by its ID only from these two lists (FormsRead).
+			[$snapshot, $audience] = (new FormsRead($this->native))->read($policy, $args);
 		} elseif ($provider === 'notes') {
 			$category = isset($args['category']) ? self::text($args['category'], 200, true) : null;
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';

@@ -1,0 +1,52 @@
+{
+	"version": "5.5.1",
+	"path": "/ocs/v2.php/apps/forms/api/v3/forms?type=owned",
+	"status": 200,
+	"body": {
+		"ocs": {
+			"meta": {
+				"status": "ok",
+				"statuscode": 200,
+				"message": "OK"
+			},
+			"data": [
+				{
+					"id": 1,
+					"hash": "fixture-form-link-3",
+					"title": "Lunch order",
+					"expires": 0,
+					"opens": 0,
+					"lastUpdated": 1797899950,
+					"permissions": [
+						"edit",
+						"embed",
+						"results"
+					],
+					"partial": true,
+					"state": 0,
+					"lockedBy": "alice",
+					"lockedUntil": 1797900850,
+					"submissionCount": 0
+				},
+				{
+					"id": 2,
+					"hash": "fixture-form-link-4",
+					"title": "",
+					"expires": 0,
+					"opens": 0,
+					"lastUpdated": 1797899949,
+					"permissions": [
+						"edit",
+						"embed",
+						"results"
+					],
+					"partial": true,
+					"state": 0,
+					"lockedBy": null,
+					"lockedUntil": null,
+					"submissionCount": 0
+				}
+			]
+		}
+	}
+}

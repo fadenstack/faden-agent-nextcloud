@@ -1,0 +1,30 @@
+{
+	"version": "5.3.11",
+	"path": "/ocs/v2.php/apps/forms/api/v3/forms?type=shared",
+	"status": 200,
+	"body": {
+		"ocs": {
+			"meta": {
+				"status": "ok",
+				"statuscode": 200,
+				"message": "OK"
+			},
+			"data": [
+				{
+					"id": 1,
+					"hash": "fixture-form-link-1",
+					"title": "Lunch order",
+					"expires": 0,
+					"lastUpdated": 1797899604,
+					"permissions": [
+						"submit"
+					],
+					"partial": true,
+					"state": 0,
+					"lockedBy": "alice",
+					"lockedUntil": 1797900504
+				}
+			]
+		}
+	}
+}

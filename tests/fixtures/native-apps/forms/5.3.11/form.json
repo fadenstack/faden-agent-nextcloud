@@ -1,0 +1,107 @@
+{
+	"version": "5.3.11",
+	"path": "/ocs/v2.php/apps/forms/api/v3/forms/1",
+	"status": 200,
+	"body": {
+		"ocs": {
+			"meta": {
+				"status": "ok",
+				"statuscode": 200,
+				"message": "OK"
+			},
+			"data": {
+				"id": 1,
+				"hash": "fixture-form-link-1",
+				"title": "Lunch order",
+				"description": "For the workshop",
+				"ownerId": "alice",
+				"fileId": null,
+				"fileFormat": null,
+				"created": 1797899603,
+				"access": {
+					"permitAllUsers": false,
+					"showToAllUsers": false
+				},
+				"expires": 0,
+				"isAnonymous": false,
+				"submitMultiple": false,
+				"allowEditSubmissions": false,
+				"showExpiration": false,
+				"lastUpdated": 1797899604,
+				"submissionMessage": null,
+				"state": 0,
+				"lockedBy": "alice",
+				"lockedUntil": 1797900504,
+				"maxSubmissions": null,
+				"confirmationEmailEnabled": false,
+				"confirmationEmailSubject": null,
+				"confirmationEmailBody": null,
+				"confirmationEmailQuestionId": null,
+				"allowComments": false,
+				"questions": [
+					{
+						"id": 1,
+						"formId": 1,
+						"order": 1,
+						"type": "multiple_unique",
+						"isRequired": false,
+						"text": "Which menu?",
+						"name": "",
+						"description": "",
+						"extraSettings": [],
+						"options": [
+							{
+								"id": 1,
+								"questionId": 1,
+								"order": 1,
+								"text": "Soup",
+								"optionType": "choice"
+							},
+							{
+								"id": 2,
+								"questionId": 1,
+								"order": 2,
+								"text": "Salad",
+								"optionType": "choice"
+							}
+						],
+						"accept": []
+					},
+					{
+						"id": 2,
+						"formId": 1,
+						"order": 2,
+						"type": "short",
+						"isRequired": false,
+						"text": "Allergies?",
+						"name": "",
+						"description": "",
+						"extraSettings": [],
+						"options": [],
+						"accept": []
+					}
+				],
+				"shares": [
+					{
+						"id": 1,
+						"formId": 1,
+						"shareType": 0,
+						"shareWith": "bob",
+						"permissions": [
+							"submit"
+						],
+						"displayName": "Bob"
+					}
+				],
+				"permissions": [
+					"edit",
+					"embed",
+					"results"
+				],
+				"canSubmit": true,
+				"isMaxSubmissionsReached": false,
+				"submissionCount": 0
+			}
+		}
+	}
+}

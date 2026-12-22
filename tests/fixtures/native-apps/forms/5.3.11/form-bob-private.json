@@ -1,0 +1,15 @@
+{
+	"version": "5.3.11",
+	"path": "/ocs/v2.php/apps/forms/api/v3/forms/2",
+	"status": 403,
+	"body": {
+		"ocs": {
+			"meta": {
+				"status": "failure",
+				"statuscode": 403,
+				"message": ""
+			},
+			"data": []
+		}
+	}
+}
