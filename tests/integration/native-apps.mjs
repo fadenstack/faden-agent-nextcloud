@@ -61,6 +61,8 @@ for (let i = 0; i < 55; i++) await native(alice, 'POST', `${deck}/boards/${bigBo
 for (let i = 0; i < 55; i++) {
 	await native(alice, 'POST', '/index.php/apps/bookmarks/bookmark', { url: `https://example.invalid/page-${i}`, title: `Page ${i}`, description: '', tags: i % 5 ? [] : ['docs'] })
 }
+// A bookmark whose address carries a user name and password.
+await native(alice, 'POST', '/index.php/apps/bookmarks/bookmark', { url: 'https://reader:fixture-secret@example.invalid/private', title: 'Private page', description: '', tags: [] })
 const formsBase = '/ocs/v2.php/apps/forms/api/v3/forms'
 const form = (await native(alice, 'POST', formsBase, {})).id
 await native(alice, 'PATCH', `${formsBase}/${form}`, { keyValuePairs: { title: 'Lunch order' } })
@@ -141,6 +143,27 @@ const bookmarkList = await read(alice, '/providers/content/read', { provider: 'b
 check('bookmarks: 50, and the answer says there are more', () => {
 	assert.equal(bookmarkList.bookmarks.length, 50)
 	assert.equal(bookmarkList.complete, false)
+	assert.match(bookmarkList.note, /page 2/)
+	for (const entry of bookmarkList.bookmarks) assert.deepEqual(Object.keys(entry), ['id', 'title', 'address', 'tags', 'added'])
+	assert.doesNotMatch(JSON.stringify(bookmarkList), /pilot-alice|userId|lastmodified|clickcount/)
+})
+const secondPage = await read(alice, '/providers/content/read', { provider: 'bookmarks', args: { page: 2 } })
+check('bookmarks: page 2 gives the other 6, and the list is complete', () => {
+	assert.equal(secondPage.bookmarks.length, 6)
+	assert.equal(secondPage.complete, true)
+	const ids = new Set([...bookmarkList.bookmarks, ...secondPage.bookmarks].map((b) => b.id))
+	assert.equal(ids.size, 56)
+})
+const bookmarkSearch = await read(alice, '/providers/content/read', { provider: 'bookmarks', args: { query: 'Page 7' } })
+check('bookmarks: query uses the app\'s own search', () => {
+	assert.ok(bookmarkSearch.bookmarks.some((b) => b.title === 'Page 7'))
+	assert.ok(bookmarkSearch.bookmarks.every((b) => b.title.includes('7')), JSON.stringify(bookmarkSearch.bookmarks.map((b) => b.title)))
+})
+const privatePage = [...bookmarkList.bookmarks, ...secondPage.bookmarks].find((b) => b.title === 'Private page')
+check('bookmarks: an address keeps no user name or password', () => {
+	assert.ok(privatePage, 'the bookmark is listed')
+	assert.equal(privatePage.address, 'https://example.invalid/private')
+	assert.doesNotMatch(JSON.stringify([bookmarkList, secondPage]), /fixture-secret|reader:/)
 })
 const pages = await read(alice, '/providers/content/read', { provider: 'collectives', args: { collectiveId: collective } })
 check('collectives: the page titles, complete', () => {
@@ -188,6 +211,11 @@ await deckRead({ boardId: board }, bob)
 check('deck: Bob reads the board Alice shares with him', () => true)
 await deckRead({ boardId: privateBoard }, bob, 404)
 check('deck: Bob cannot read the board Alice does not share', () => true)
+const bobBookmarks = await read(bob, '/providers/content/read', { provider: 'bookmarks', args: {} })
+check('bookmarks: Bob sees none of Alice\'s bookmarks', () => {
+	assert.equal(bobBookmarks.bookmarks.length, 0)
+	assert.equal(bobBookmarks.complete, true)
+})
 const bobNotes = await read(bob, '/providers/content/read', { provider: 'notes', args: {} })
 check('notes: Bob sees none of Alice\'s notes', () => {
 	assert.equal(bobNotes.notes.length, 0)
