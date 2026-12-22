@@ -46,12 +46,16 @@ function textOf(blob: Blob): Promise<string> {
 }
 
 function fixture(mode: Mode, answer: string, policy?: Record<string, unknown>) {
-	// `fault` for the signing of records, `policyFault` for the route of the organisation's policy.
-	const state = { fault: 'signs' as Fault, policyFault: 'signs' as Fault }
+	// `fault` for the signing of records, `policyFault` for the route of the organisation's policy; `check` and
+	// `records`, when set, answer the session check and the signing in their place.
+	const state = { fault: 'signs' as Fault, policyFault: 'signs' as Fault, check: undefined as (() => Promise<void>) | undefined, records: undefined as (() => Promise<Response>) | undefined }
 	const who = mode === 'own' ? ownIdentity : serverIdentity
 	const files = {
 		identity: vi.fn(async () => who), select: vi.fn(), read: vi.fn(), pdf: vi.fn(), list: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(),
 		assertIdentity: vi.fn(async () => {
+			if (state.check) {
+				return state.check()
+			}
 			if (state.fault === 'nextcloudGone') {
 				throw lost()
 			}
@@ -64,6 +68,9 @@ function fixture(mode: Mode, answer: string, policy?: Record<string, unknown>) {
 	// The server's signing of a record: unavailable (503) or out of reach.
 	const fetch: FetchLike = (input, init) => {
 		const path = new URL(String(input)).pathname
+		if (path.endsWith('/provenance/records') && state.records) {
+			return state.records()
+		}
 		const fault = path.endsWith('/provenance/records') ? state.fault : path.endsWith('/provenance/policy') ? state.policyFault : undefined
 		if (fault !== undefined) {
 			if (fault === 'records503') {
@@ -294,6 +301,44 @@ describe('the organisation\'s server adds no AI marks', () => {
 			expect(await run.act('copy')).toEqual({ result: 'refused' })
 			expect(run.host.copyNotes.unmarked).toBe(0)
 		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it('does not let a copy go on the answer to another copy, when its own session check fails first', async () => {
+		const run = fixture('server', SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+			const noMarks = () => Response.json({ error: { type: 'provenance_unavailable', message: 'Content provenance is not switched on here.', param: null, code: 'provenance_off' } }, { status: 503 })
+			// While the first copy's signing waits for its answer ("adds no AI marks"), the session check of the second
+			// copy's signing gets no answer, after a while: by then the first copy is done, its answer in hand.
+			let waiting = false
+			let left!: () => void
+			const firstLeft = new Promise<void>((resolve) => {
+				left = resolve
+			})
+			run.state.check = async () => {
+				if (waiting) {
+					await sleep(120)
+					throw lost()
+				}
+			}
+			run.state.records = async () => {
+				waiting = true
+				left()
+				await sleep(30)
+				waiting = false
+				return noMarks()
+			}
+			const copy = () => run.host.agent.markCopy({ text: SHORT, html: `<p>${SHORT}</p>` })
+			const one = copy()
+			await firstLeft
+			const [first, second] = await Promise.all([one, copy()])
+			expect(first).toMatchObject({ marked: false })
+			expect(first.refused).not.toBe(true)
+			expect(second).toMatchObject({ marked: false, refused: true })
+			expect(run.host.copyNotes.unmarked).toBe(1)
+		} finally { run.state.check = undefined; run.host.stop(); await run.host.dispose() }
 	})
 
 	it('leaves the own AI as it is: this browser signs', async () => {

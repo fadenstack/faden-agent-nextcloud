@@ -244,9 +244,20 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				})
 			}
 			const signal = init?.signal ? AbortSignal.any([init.signal, this.#stop.signal]) : this.#stop.signal
-			signal.throwIfAborted()
-			await files.assertIdentity(signal)
-			this.#scope?.assertCurrent()
+			// The signing of a copy's record by the server signed in to: what it answered, for #markCopy. A signing that
+			// does not leave, as its session check fails, is an answer of its own: the copy does not go on what the server
+			// answered to another copy at the same time.
+			const signing = !relay && init?.method?.toUpperCase() === 'POST' && SIGN_RECORD.test(destination.pathname)
+			try {
+				signal.throwIfAborted()
+				await files.assertIdentity(signal)
+				this.#scope?.assertCurrent()
+			} catch (error) {
+				if (signing) {
+					this.#signed(false)
+				}
+				throw error
+			}
 			// Only data-bearing model requests replay native content. Sign-out and minimal reports
 			// must remain possible after a source is revoked. Reauthorize before every replay.
 			const chat = new URL(String(input)).pathname.endsWith('/chat/completions')
@@ -284,9 +295,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					init = { ...init, body: withChangedNote(init.body, changed, files.deleted, files.excerpts) as BodyInit }
 				}
 			}
+			if (signing && signal.aborted) {
+				this.#signed(false)
+			}
 			signal.throwIfAborted()
-			// The signing of a copy's record by the server signed in to: what it answered, for #markCopy.
-			const signing = !relay && init?.method?.toUpperCase() === 'POST' && SIGN_RECORD.test(destination.pathname)
 			// The relay's own check: its routes only, with the Nextcloud session (cookie, request token, binding).
 			let response: Response
 			try {
