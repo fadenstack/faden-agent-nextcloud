@@ -180,6 +180,25 @@ describe('SDK integration and file boundary', () => {
 			expect(gateway.refusedWhileOff(gateway.offAt)).toHaveLength(0)
 		} finally { await host.dispose() }
 	})
+	it('keeps the message in the field and the chat when Nextcloud does not answer the check before a send', async () => {
+		const { host, gateway, files } = fixture()
+		try {
+			await host.signIn('alice', 'test')
+			host.chat.setInput('What is in the plan?')
+			vi.mocked(files.assertIdentity).mockRejectedValueOnce(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK', isAxiosError: true }))
+			await host.chat.send()
+			expect(host.chat.input).toBe('What is in the plan?')
+			expect(host.chat.error).toBe('Connection unavailable')
+			expect(host.chat.turns).toHaveLength(0)
+			expect(host.chat.isReady).toBe(true)
+			expect(gateway.modelCalls).toHaveLength(0)
+			// Once Nextcloud answers, the same message goes out.
+			await host.chat.send()
+			expect(host.chat.input).toBe('')
+			expect(host.chat.turns).toHaveLength(1)
+			expect(gateway.modelCalls).toHaveLength(1)
+		} finally { await host.dispose() }
+	})
 	it('signs in to an agent that is turned off and shows the notice instead of failing the sign-in', async () => {
 		const { host, gateway } = fixture()
 		gateway.turnOff()

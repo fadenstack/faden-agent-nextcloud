@@ -107,7 +107,7 @@ import { interruptibleRead } from '../platform/cancellation.ts'
 import { SourceLedger } from '../platform/sourceLedger.ts'
 import { shallowReactive } from 'vue'
 import { commandChat } from './commands.ts'
-import { errorMessage, isAgentDisabled, requestStatus } from '../integrations/nextcloud/files.ts'
+import { errorMessage, isAgentDisabled, noAnswer, requestStatus } from '../integrations/nextcloud/files.ts'
 import { timeNote, withTimeNote } from './timeNote.ts'
 import { folderOutcome, folderProposal } from '../integrations/nextcloud/folderCreate.ts'
 import { nativeCalendarReadTools, nativeContactsTools, nativeTasksTools, ProviderReadRuntime } from '../providers/readRuntime.ts'
@@ -4134,6 +4134,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	async #refused(error: unknown, signal: AbortSignal): Promise<never> {
 		if (isAgentDisabled(error) && await this.agent.checkAgain(signal).catch(() => false)) {
 			this.chat.stop()
+		}
+		// Nextcloud did not answer before the send: the message stays in the field and the chat stays.
+		if (noAnswer(error)) {
+			throw new Error(t('fadenstack_agent', 'Connection unavailable'), { cause: error })
 		}
 		// The scope refuses the address Nextcloud is opened on: what is missing and who can set it up.
 		if (isNextcloudOriginRefused(error)) {

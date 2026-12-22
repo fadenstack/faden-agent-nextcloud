@@ -1,7 +1,7 @@
 import { markRaw, shallowReactive } from 'vue'
 import { getCanonicalLocale, getLanguage } from '@nextcloud/l10n'
 import { NextcloudAgent } from './createAgent.ts'
-import { errorMessage, NextcloudFiles, SettingsChanged } from '../integrations/nextcloud/files.ts'
+import { errorMessage, NextcloudFiles, noAnswer, SettingsChanged } from '../integrations/nextcloud/files.ts'
 import type { Identity } from '../integrations/nextcloud/types.ts'
 import { NativeWorkspace } from '../workspace/nativeWorkspace.ts'
 import { WorkspaceCoordinator } from '../workspace/coordinator.ts'
@@ -13,7 +13,9 @@ export function createRuntime(config: Identity) {
 	const native = new NativeWorkspace()
 	const workspace = new WorkspaceCoordinator({ guard: native, prepareProvider: (app, signal) => native.prepare(app, signal), refresh: (result, signal) => result.provider ? native.refresh(result, signal) : refreshFiles(result, signal) })
 	const files = new NextcloudFiles(config)
-	const state = shallowReactive({ host: undefined as NextcloudAgent | undefined, signedIn: false, checking: false, error: '', reload: false })
+	// unreachable: the last check got no answer from Nextcloud; the chat stays until a check gets one.
+	const state = shallowReactive({ host: undefined as NextcloudAgent | undefined, signedIn: false, checking: false, error: '', reload: false, unreachable: false })
+	let retry: ReturnType<typeof setTimeout> | undefined
 	const ensure = () => {
 		if (!state.host) {
 			state.host = markRaw(new NextcloudAgent({ ...config, locale: getCanonicalLocale(), language: getLanguage().replaceAll('_', '-') }, files, undefined, workspace))
@@ -26,6 +28,7 @@ export function createRuntime(config: Identity) {
 		const host = state.host
 		state.host = undefined
 		state.signedIn = false
+		state.unreachable = false
 		state.error = reason
 		void host?.dispose()
 	}
@@ -36,7 +39,22 @@ export function createRuntime(config: Identity) {
 		state.checking = true
 		try {
 			await files.assertIdentity()
+			state.unreachable = false
 		} catch (error) {
+			if (noAnswer(error)) {
+				// No answer from Nextcloud, such as a lost request or a laptop that wakes before its network is back: the
+				// chat stays. The first check after a good one is followed by another after 3 s, then the usual pace.
+				// Nothing goes out unchecked meanwhile: a send and every request check the session first (NextcloudAgent), and
+				// Nextcloud checks it again on each request (ASVS 5.0 V7.2.1).
+				if (!state.unreachable) {
+					clearTimeout(retry)
+					retry = setTimeout(() => {
+						void verify()
+					}, 3000)
+				}
+				state.unreachable = true
+				return
+			}
 			if (error instanceof SettingsChanged) {
 				// Another setup than the one this page loaded: the panel stops once and asks for a reload, instead of
 				// starting again from the old setup and being cleared every 15 s.
@@ -61,6 +79,7 @@ export function createRuntime(config: Identity) {
 		clear()
 		workspace.dispose()
 		clearInterval(timer)
+		clearTimeout(retry)
 		document.removeEventListener('visibilitychange', onVisibility)
 	}, { once: true })
 	const connected = () => {

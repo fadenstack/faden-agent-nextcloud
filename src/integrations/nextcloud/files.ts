@@ -965,6 +965,21 @@ export function requestStatus(error: unknown): number | undefined {
 	const status = (error as { response?: { status?: unknown } } | undefined)?.response?.status
 	return typeof status === 'number' ? status : undefined
 }
+/**
+ * Nextcloud did not answer: no response came back (a lost request, a network that is not back yet, a time-out), or a
+ * proxy answered in its place (502, 503, 504). Any other answer is Nextcloud's own, such as 401 or a changed setup.
+ */
+export function noAnswer(error: unknown): boolean {
+	if (error instanceof SettingsChanged) {
+		return false
+	}
+	const status = requestStatus(error)
+	if (status !== undefined) {
+		return status === 502 || status === 503 || status === 504
+	}
+	const code = (error as { code?: unknown } | undefined)?.code
+	return code === 'ERR_NETWORK' || code === 'ECONNABORTED' || code === 'ETIMEDOUT'
+}
 export function requestErrorName(status: number): string {
 	return ({ 403: 'NextcloudForbidden', 404: 'NextcloudNotFound', 409: 'NextcloudConflict', 412: 'NextcloudPreconditionFailed', 423: 'NextcloudLocked', 429: 'NextcloudTooManyRequests' } as Record<number, string>)[status] ?? (status >= 500 ? 'NextcloudServerError' : 'NextcloudRequestFailed')
 }
