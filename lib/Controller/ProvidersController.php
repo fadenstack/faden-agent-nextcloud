@@ -190,6 +190,7 @@ final class ProvidersController extends Controller {
 		return $this->auditRun(fn () => $this->workflows->cancel($id));
 	}
 	#[NoAdminRequired]
+	#[SharedAiRoute]
 	public function contentRead(string $provider, array $args = []): DataResponse {
 		return $this->run(fn () => $this->content->read($provider, $args));
 	}
