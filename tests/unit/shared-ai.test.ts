@@ -74,13 +74,33 @@ describe('shared AI relay matches the SDK', () => {
 })
 
 describe('shared AI instructions name an app only when its tool is offered', () => {
-	it('tells the model to list first when one of the six read-only apps is offered, in the contract\'s words', () => {
-		const line = 'Call the tool without an ID first; it lists what the person has, with the IDs.'
-		for (const tool of ['nc_notes_read', 'nc_deck_read', 'nc_bookmarks_read', 'nc_forms_read', 'nc_tables_read', 'nc_collectives_read']) {
-			expect(sharedAiInstructions(['nc_read_file', tool]), tool).toContain(line)
+	it('tells the model which offered tool reads what, not to guess an ID, and to read the list before it says nothing exists', () => {
+		const rules = ['Never guess an ID or the name of a list. First call the tool without any value; it lists what the person has, with the IDs. Then call it again with the ID from that list.',
+			'If a search finds nothing, read the list without a search before you say that something does not exist. When you need a tool, call it at once; do not only say that you will.']
+		const routed: Record<string, string> = {
+			nc_calendar_read: 'an event, meeting or appointment', nc_tasks_read: 'a task or to-do', nc_contacts_find: 'a person\'s contact details', nc_mail_read: 'a mail',
+			nc_talk_read: 'a Talk message', nc_notes_read: 'a note', nc_deck_read: 'a board or card', nc_bookmarks_read: 'a bookmark or saved link',
+			nc_forms_read: 'a form or its questions', nc_tables_read: 'a table or one of its rows', nc_collectives_read: 'a collective or wiki page',
 		}
-		expect(sharedAiInstructions(['nc_read_file', 'nc_mail_read', 'nc_calendar_read'])).not.toContain(line)
-		expect(contract.version.instructions).toContain(line)
+		for (const [tool, what] of Object.entries(routed)) {
+			const instructions = sharedAiInstructions(['nc_read_file', tool])
+			expect(instructions, tool).toContain(`Choose the tool by where the thing is kept: ${what}: ${tool}. Search the files only for documents.`)
+			for (const rule of rules) expect(instructions, tool).toContain(rule)
+			expect(instructions.indexOf('Choose the tool'), tool).toBeGreaterThan(instructions.indexOf('In this chat you can read files and '))
+			expect(instructions.indexOf('Choose the tool'), tool).toBeLessThan(instructions.indexOf('Use resource IDs from authorized results'))
+		}
+		expect(sharedAiInstructions(['nc_calendar_list', 'nc_calendar_read', 'nc_tasks_read'])).toContain('Choose the tool by where the thing is kept: an event, meeting or appointment: '
+			+ 'nc_calendar_list, then nc_calendar_read; a task or to-do: nc_calendar_list, then nc_tasks_read. ')
+		const files = sharedAiInstructions(['nc_search_files', 'nc_read_file'])
+		expect(files).not.toContain('Choose the tool')
+		expect(files).not.toContain('Never guess')
+	})
+
+	it('gives the server\'s agent definition the same tool choice and rules, for all its tools', () => {
+		const all = sharedAiInstructions(contract.version.host_tool_contract.filter((tool) => tool.risk === 'read').map((tool) => tool.name))
+		const rules = all.slice(all.indexOf('Choose the tool by where the thing is kept: '), all.indexOf('do not only say that you will.') + 'do not only say that you will.'.length)
+		expect(rules).toMatch(/^Choose the tool.*nc_collectives_read\. Search the files only for documents\. Never guess .* do not only say that you will\.$/)
+		expect(contract.version.instructions).toContain(rules)
 	})
 
 	it('names notes with the Notes read tool, and not without it', () => {
