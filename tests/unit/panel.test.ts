@@ -242,3 +242,48 @@ describe('Assistant details', () => {
 		await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
 	})
 })
+
+describe('Fadenstack Agent panel while Nextcloud does not answer', () => {
+	function signedIn() {
+		const state = shallowReactive({ host: { config: { binding: 'native-session' }, tokens: undefined, offerSelection: vi.fn() } as unknown, signedIn: true, checking: false, error: '', reload: false, unreachable: false, hidden: false })
+		const runtime = {
+			config: { userId: 'alice', binding: 'native-session', enabled: true, serverUrl: 'https://assistant.example.test', agent: 'nc', development: false },
+			state,
+			ensure: vi.fn(),
+			verify: vi.fn(async () => {}),
+			connected: vi.fn(),
+			clear: vi.fn(),
+		} as unknown as Runtime
+		return runtime
+	}
+	const chat = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-chat]')
+
+	it('shows a small line while checks fail, and takes the chat off the screen at the limit without closing it', async () => {
+		const runtime = signedIn()
+		const root = mountPanel(runtime)
+		await nextTick()
+		expect(chat(root)!.style.display).toBe('')
+		expect(root.querySelector('.fadenstack-panel-unreachable')).toBeNull()
+		runtime.state.unreachable = true
+		await nextTick()
+		const line = root.querySelector<HTMLElement>('.fadenstack-panel-unreachable')!
+		expect(line.getAttribute('role')).toBe('status')
+		expect(line.textContent).toContain('Connection unavailable')
+		expect(chat(root)!.style.display).toBe('')
+		runtime.state.hidden = true
+		await nextTick()
+		// The chat stays mounted with what it holds, but leaves the screen.
+		expect(chat(root)!.style.display).toBe('none')
+		expect(root.querySelector('.fadenstack-panel-unreachable')).toBeNull()
+		// Waiting is no error: role="status" in the quiet colour of the small line, not an alert.
+		expect(root.querySelector('.fadenstack-panel-message')).toBeNull()
+		const message = root.querySelector<HTMLElement>('.fadenstack-panel-waiting')!
+		expect(message.getAttribute('role')).toBe('status')
+		expect(message.textContent).toContain('Waiting for Nextcloud. Your chat comes back when it answers.')
+		expect(runtime.clear).not.toHaveBeenCalled()
+		Object.assign(runtime.state, { unreachable: false, hidden: false })
+		await nextTick()
+		expect(chat(root)!.style.display).toBe('')
+		expect(root.querySelector('.fadenstack-panel-waiting')).toBeNull()
+	})
+})

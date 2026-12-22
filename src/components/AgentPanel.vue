@@ -222,7 +222,16 @@ onUnmounted(() => {
 				<NcLoadingIcon v-if="busy" />
 			</form>
 			<template v-else-if="runtime.state.host">
-				<AgentChat :key="runtime.state.host.config.binding + (runtime.state.host.tokens?.deviceId ?? '')"
+				<!-- Nextcloud did not answer the session check: a small line, and after the limit the chat leaves the screen
+					but stays as it is (runtime.ts, UNANSWERED_LIMIT_MS). -->
+				<p v-if="runtime.state.hidden" class="fadenstack-panel-waiting" role="status">
+					{{ t('fadenstack_agent', 'Waiting for Nextcloud. Your chat comes back when it answers.') }}
+				</p>
+				<p v-else-if="runtime.state.unreachable" class="fadenstack-panel-unreachable" role="status">
+					{{ t('fadenstack_agent', 'Connection unavailable') }}
+				</p>
+				<AgentChat v-show="!runtime.state.hidden"
+					:key="runtime.state.host.config.binding + (runtime.state.host.tokens?.deviceId ?? '')"
 					:host="runtime.state.host"
 					:context="selected"
 					:loading-context="loadingContext"
@@ -238,6 +247,10 @@ onUnmounted(() => {
 .fadenstack-panel { --fdn-agent-plate: var(--color-main-text); --fdn-agent-plate-side: var(--color-text-maxcontrast); --fdn-agent-eye: var(--color-main-background); --fdn-agent-pupil: var(--color-main-text); padding: 0; display: flex; flex-direction: column; gap: 8px; color: var(--color-main-text); background: var(--color-main-background); min-width: 0; min-height: 0; height: 100%; box-sizing: border-box; }
 
 .fadenstack-panel-body { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 8px; }
+
+.fadenstack-panel-unreachable { margin: 0; padding: 0 16px; color: var(--color-text-maxcontrast); font-size: var(--font-size-small, 13px); }
+
+.fadenstack-panel-waiting { margin: 0; padding: 12px 16px; color: var(--color-text-maxcontrast); }
 
 .fadenstack-panel-message { padding: 12px 16px; color: var(--color-error-text, var(--color-main-text)); background: var(--color-background-hover); }
 

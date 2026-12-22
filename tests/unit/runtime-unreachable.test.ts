@@ -110,3 +110,82 @@ describe('the session check without an answer from Nextcloud', () => {
 		expect([runtime.state.host === host, runtime.state.signedIn, runtime.state.unreachable]).toEqual([true, true, false])
 	})
 })
+
+describe('five minutes without a good check', () => {
+	const LIMIT = 5 * 60 * 1000
+	const MINUTE = 60 * 1000
+
+	it('keeps the chat with a small line before the limit, then takes it off the screen and keeps it in memory', async () => {
+		const { runtime, host } = started()
+		get.mockRejectedValue(lost())
+		await vi.advanceTimersByTimeAsync(LIMIT - 1)
+		expect([runtime.state.unreachable, runtime.state.hidden]).toEqual([true, false])
+		await vi.advanceTimersByTimeAsync(1)
+		expect([runtime.state.unreachable, runtime.state.hidden]).toEqual([true, true])
+		expect(runtime.state.host).toBe(host)
+		expect(host.dispose).not.toHaveBeenCalled()
+		expect([runtime.state.signedIn, runtime.state.error, runtime.state.reload]).toEqual([true, '', false])
+		// A good check for the same person and setup shows it again.
+		get.mockResolvedValue({ data: initial })
+		await vi.advanceTimersByTimeAsync(15000)
+		expect([runtime.state.host === host, runtime.state.unreachable, runtime.state.hidden]).toEqual([true, false, false])
+	})
+
+	it('takes Nextcloud\'s maintenance mode, a 503, as no answer', async () => {
+		const { runtime, host } = started()
+		get.mockRejectedValue(status(503, 'Service Unavailable'))
+		await vi.advanceTimersByTimeAsync(LIMIT)
+		expect([runtime.state.host === host, runtime.state.unreachable, runtime.state.hidden]).toEqual([true, true, true])
+	})
+
+	it('measures the time by the clock: after a sleep of an hour the chat leaves the screen on waking, before the check answers', async () => {
+		const { runtime, host } = started()
+		let answer!: (value: unknown) => void
+		get.mockReturnValue(new Promise((resolve) => { answer = resolve }))
+		// The clock moves on while the timers sleep, as on a laptop with its lid closed.
+		vi.setSystemTime(Date.now() + 60 * MINUTE)
+		document.dispatchEvent(new Event('visibilitychange'))
+		await vi.advanceTimersByTimeAsync(0)
+		expect([runtime.state.host === host, runtime.state.hidden]).toEqual([true, true])
+		answer({ data: initial })
+		await vi.advanceTimersByTimeAsync(0)
+		expect([runtime.state.host === host, runtime.state.signedIn, runtime.state.unreachable, runtime.state.hidden]).toEqual([true, true, false, false])
+	})
+
+	it('keeps the chat off the screen after waking while Nextcloud still does not answer', async () => {
+		const { runtime, host } = started()
+		get.mockRejectedValue(lost())
+		vi.setSystemTime(Date.now() + 6 * MINUTE)
+		document.dispatchEvent(new Event('visibilitychange'))
+		await vi.advanceTimersByTimeAsync(0)
+		expect([runtime.state.host === host, runtime.state.unreachable, runtime.state.hidden]).toEqual([true, true, true])
+		expect(host.dispose).not.toHaveBeenCalled()
+	})
+
+	it('starts the five minutes again with each good check', async () => {
+		const { runtime } = started()
+		get.mockRejectedValue(lost())
+		await vi.advanceTimersByTimeAsync(4 * MINUTE)
+		get.mockResolvedValue({ data: initial })
+		await vi.advanceTimersByTimeAsync(15000)
+		get.mockRejectedValue(lost())
+		await vi.advanceTimersByTimeAsync(4 * MINUTE)
+		expect([runtime.state.unreachable, runtime.state.hidden]).toEqual([true, false])
+	})
+
+	it.each([
+		['another person', () => get.mockResolvedValue({ data: { ...initial, userId: 'bob' } }), true],
+		['changed settings', () => get.mockResolvedValue({ data: { ...initial, agent: 'other' } }), true],
+		['a 401', () => get.mockRejectedValue(status(401, 'Current user is not logged in')), false],
+	] as const)('clears the chat off the screen for %s', async (_name, answer, reload) => {
+		const { runtime, host } = started()
+		get.mockRejectedValue(lost())
+		await vi.advanceTimersByTimeAsync(LIMIT)
+		expect(runtime.state.hidden).toBe(true)
+		answer()
+		await vi.advanceTimersByTimeAsync(15000)
+		expect(runtime.state.host).toBeUndefined()
+		expect(host.dispose).toHaveBeenCalledOnce()
+		expect([runtime.state.signedIn, runtime.state.hidden, runtime.state.unreachable, runtime.state.reload]).toEqual([false, false, false, reload])
+	})
+})

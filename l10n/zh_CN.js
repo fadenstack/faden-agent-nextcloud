@@ -145,6 +145,7 @@ OC.L10N.register("fadenstack_agent", {
   "Saved in Nextcloud. Refresh the native view after saving or cancelling your edits.": "已保存到 Nextcloud。保存或取消您的编辑后，请刷新原生视图。",
   "Dismiss activity": "关闭活动提示",
   "Connection unavailable": "连接不可用",
+  "Waiting for Nextcloud. Your chat comes back when it answers.": "正在等待 Nextcloud。Nextcloud 响应后，您的聊天将重新显示。",
   "Fadenstack AI assistant": "Fadenstack AI 助手",
   "Published agent": "已发布的智能体",
   "Current context": "当前上下文",

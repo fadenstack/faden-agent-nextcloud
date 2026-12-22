@@ -14,7 +14,7 @@ const configured = computed(() => !!props.state.runtime?.config.enabled
 	&& (sharedAiOf(props.state.runtime.config) ? true : !!props.state.runtime.config.serverUrl && !!props.state.runtime.config.agent))
 // Keep the native accessible heading/close control; the SDK owns the visible chat toolbar.
 const chatHeader = computed(() => !props.state.loading && !props.state.error
-	&& configured.value && props.state.runtime?.state.signedIn && !!props.state.runtime.state.host)
+	&& configured.value && props.state.runtime?.state.signedIn && !!props.state.runtime.state.host && !props.state.runtime.state.hidden)
 </script>
 
 <template>
