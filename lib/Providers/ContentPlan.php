@@ -18,7 +18,7 @@ final class ContentPlan {
 	/** A note's text comes in parts of this many characters. */
 	public const NOTE_PART_CHARS = 50000;
 	/** A bookmark's address is cut after this many characters, so 50 long ones still fit in one answer. */
-	public const ADDRESS_CHARS = 2000;
+	public const ADDRESS_CHARS = 800;
 
 	public function __construct(
 		private ContentAuthority $native,
@@ -135,7 +135,7 @@ final class ContentPlan {
 			$more = count($items) === NativeList::LIMIT && $this->native->bookmarks($policy, 1, $page * NativeList::LIMIT, $query) !== [];
 			$snapshot = NativeList::answer('bookmarks', ['entries' => $items, 'complete' => !$more], 0,
 				'There are more bookmarks than the 50 shown. Ask for page ' . ($page + 1) . ', or search with query.',
-				$cut ? 'Addresses longer than 2,000 characters are cut, and end with "…".' : null);
+				$cut ? 'Addresses longer than 800 characters are cut, and end with "…".' : null);
 		}
 		if ($this->native->policy($provider, $audit)['policyVersion'] !== $policy['policyVersion']) {
 			throw new Problem('The content policy changed.', 409);

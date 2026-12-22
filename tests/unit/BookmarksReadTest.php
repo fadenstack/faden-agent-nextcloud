@@ -7,6 +7,7 @@ namespace OCA\FadenstackAgent\Tests\Unit;
 use OCA\FadenstackAgent\Providers\ContentAuthority;
 use OCA\FadenstackAgent\Providers\ContentPlan;
 use OCA\FadenstackAgent\Providers\NativeApiBridge;
+use OCA\FadenstackAgent\Providers\NativeList;
 use OCA\FadenstackAgent\Providers\NativeRequest;
 use OCA\FadenstackAgent\Providers\ProviderPolicy;
 use OCA\FadenstackAgent\Service\Configuration;
@@ -215,23 +216,23 @@ final class BookmarksReadTest extends TestCase {
 		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
 	}
 
-	/** A long address is cut at 2,000 characters and ends with "…": 50 of them still give a whole page, and the note says so. */
+	/** A long address is cut at 800 characters and ends with "…": 50 of them still give a whole page in one answer, and the note says so. */
 	public function testLongAddressesAreCutAndThePageIsAnswered(): void {
 		$long = 'https://example.org/' . str_repeat('a', 30000);
 		$all = array_map(static fn (array $b): array => ['url' => $long, 'target' => $long] + $b, self::bookmarks('17.0.3', 50));
 		$answer = $this->plan('17.0.3', $all)->read('bookmarks', []);
 		self::assertCount(50, $answer['bookmarks']);
 		foreach ($answer['bookmarks'] as $bookmark) {
-			self::assertSame(mb_substr($long, 0, 2000) . '…', $bookmark['address']);
+			self::assertSame(mb_substr($long, 0, 800) . '…', $bookmark['address']);
 		}
-		self::assertLessThan(150000, strlen(json_encode($answer, JSON_THROW_ON_ERROR)));
-		self::assertSame('Addresses longer than 2,000 characters are cut, and end with "…".', $answer['note']);
+		self::assertLessThan(NativeList::BYTES, strlen(json_encode(array_diff_key($answer, ['resource' => true]), JSON_THROW_ON_ERROR)));
+		self::assertSame('Addresses longer than 800 characters are cut, and end with "…".', $answer['note']);
 	}
 
 	/** The user name and password go first: a long one does not move the address's host past the cut. */
 	public function testACutAddressKeepsNoUserNameOrPassword(): void {
 		$url = 'https://reader:' . str_repeat('s', 30000) . '@example.org/x';
-		$short = 'https://example.org/' . str_repeat('b', 1980);
+		$short = 'https://example.org/' . str_repeat('b', 780);
 		$all = [['url' => $url, 'target' => $url] + self::bookmarks('17.0.3', 1)[0], ['url' => $short, 'target' => $short] + self::bookmarks('17.0.3', 2)[1]];
 		$answer = $this->plan('17.0.3', $all)->read('bookmarks', []);
 		self::assertSame(['https://example.org/x', $short], array_column($answer['bookmarks'], 'address'));
