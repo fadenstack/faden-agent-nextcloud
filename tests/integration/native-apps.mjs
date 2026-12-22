@@ -1,0 +1,124 @@
+// Contract tests: our requests and the answer shapes fit the installed versions of Notes, Deck, Bookmarks, Forms, Tables
+// and Collectives, on a real Nextcloud. Start one with `node scripts/native-apps.mjs up <32..35>`, then run
+//   NEXTCLOUD_URL=http://localhost:<port> NATIVE_APPS_CONTAINER=native-apps-nc<v> node tests/integration/native-apps.mjs
+// The data is made up. The two people and their passwords are disposable fixtures of the local instance.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { metrics, User } from './client.mjs'
+
+const container = process.env.NATIVE_APPS_CONTAINER ?? ''
+assert.match(container, /^native-apps-nc3[2-5]$/, 'Name the instance that scripts/native-apps.mjs started.')
+const occ = (...args) => execFileSync('docker', ['exec', '-u', 'www-data', container, 'php', 'occ', ...args], { encoding: 'utf8' })
+const installed = JSON.parse(occ('app:list', '--output=json')).enabled
+const APIS = { notes: 'notes-v1', deck: 'deck-v1.0', bookmarks: 'bookmarks-api', forms: 'forms-v3', tables: 'tables-v1', collectives: 'collectives-v1.0' }
+console.log(`Nextcloud ${JSON.parse(occ('status', '--output=json')).versionstring}:`, Object.fromEntries(Object.keys(APIS).map((app) => [app, installed[app]])))
+
+const alice = new User('pilot-alice')
+const bob = new User('pilot-bob')
+await alice.login()
+await bob.login()
+
+/** A native app's own route, as its web page calls it. */
+async function native(user, method, path, body, expected = [200, 201]) {
+	const response = await user.request(path, { method, headers: { 'OCS-APIRequest': 'true', Accept: 'application/json', 'Content-Type': 'application/json' },
+		body: body === undefined ? undefined : JSON.stringify(body) })
+	const text = await response.text()
+	assert.ok(expected.includes(response.status), `${method} ${path}: ${response.status} ${text.slice(0, 300)}`)
+	const data = text ? JSON.parse(text) : null
+	return data?.ocs ? data.ocs.data : data
+}
+const read = (user, route, body, expected = 200) => user.api(route, body, expected)
+const check = (name, fn) => { fn(); metrics.checks++; console.log('ok', name) }
+
+// Made-up data in each app, as Alice.
+const notes = []
+for (let i = 0; i < 55; i++) {
+	notes.push((await native(alice, 'POST', '/index.php/apps/notes/api/v1/notes', { title: `Note ${String(i).padStart(2, '0')}`, content: `# Note ${i}\n\nText of note ${i}.`, category: i % 2 ? 'Work' : '' })).id)
+}
+const deck = '/index.php/apps/deck/api/v1.0'
+const board = (await native(alice, 'POST', `${deck}/boards`, { title: 'Launch', color: '0082c9' })).id
+const privateBoard = (await native(alice, 'POST', `${deck}/boards`, { title: 'Private plan', color: '0082c9' })).id
+await native(alice, 'POST', `${deck}/boards/${board}/acl`, { type: 0, participant: 'pilot-bob', permissionEdit: false, permissionShare: false, permissionManage: false })
+const stack = (await native(alice, 'POST', `${deck}/boards/${board}/stacks`, { title: 'To do', order: 0 })).id
+await native(alice, 'POST', `${deck}/boards/${board}/stacks/${stack}/cards`, { title: 'Book the room', type: 'plain', order: 1, description: 'Room 12.', duedate: '2027-01-11T09:00:00+00:00' })
+for (let i = 0; i < 55; i++) {
+	await native(alice, 'POST', '/index.php/apps/bookmarks/bookmark', { url: `https://example.invalid/page-${i}`, title: `Page ${i}`, description: '', tags: i % 5 ? [] : ['docs'] })
+}
+const formsBase = '/ocs/v2.php/apps/forms/api/v3/forms'
+const form = (await native(alice, 'POST', formsBase, {})).id
+await native(alice, 'PATCH', `${formsBase}/${form}`, { keyValuePairs: { title: 'Lunch order' } })
+const question = (await native(alice, 'POST', `${formsBase}/${form}/questions`, { type: 'multiple_unique', text: 'Which menu?' })).id
+await native(alice, 'POST', `${formsBase}/${form}/questions/${question}/options`, { optionTexts: ['Soup', 'Salad'] })
+const tablesBase = '/index.php/apps/tables/api/1'
+const table = (await native(alice, 'POST', `${tablesBase}/tables`, { title: 'Suppliers', emoji: '', template: 'custom' })).id
+const column = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Name', type: 'text', subtype: 'line', mandatory: false })).id
+for (let i = 0; i < 20; i++) await native(alice, 'POST', `${tablesBase}/tables/${table}/rows`, { data: { [column]: `Supplier ${i}` } })
+const collectivesBase = '/ocs/v2.php/apps/collectives/api/v1.0/collectives'
+const collective = (await native(alice, 'POST', collectivesBase, { name: 'Handbook' })).collective.id
+const root = (await native(alice, 'GET', `${collectivesBase}/${collective}/pages`)).pages[0].id
+await native(alice, 'POST', `${collectivesBase}/${collective}/pages/${root}`, { title: 'Travel rules' })
+
+// The administrator turns the six apps on for reading (development apps are set with occ, as the settings page keeps them).
+const section = (collections) => ({ enabled: true, collections, sourceClass: 'standard' })
+occ('config:app:set', 'fadenstack_agent', 'provider_policy', `--value=${JSON.stringify({ version: 1, notes: section(['personal']), bookmarks: section(['personal']),
+	forms: section(['personal']), collectives: section([String(collective)]), deck: section([String(board), String(privateBoard)]), tables: section([String(table)]) })}`)
+
+// The installed version of each app is one the agent reads, under its one API name, and it only reads.
+// The web server may keep the earlier settings for a short while (its local cache), so wait until they arrive.
+let providers = []
+for (let i = 0; i < 60 && Object.keys(APIS).some((app) => !providers.some((p) => p.provider === app)); i++) {
+	if (i) await new Promise((done) => setTimeout(done, 2000))
+	providers = (await read(alice, '/providers/capabilities', {})).providers
+}
+for (const [app, api] of Object.entries(APIS)) {
+	check(`${app} ${installed[app]} is offered for reading as ${api}`, () => {
+		const entry = providers.find((p) => p.provider === app)
+		assert.ok(entry, `${app} is missing from the capabilities: ${JSON.stringify(providers.map((p) => [p.provider, p.nativeStatus]))}`)
+		assert.equal(entry.apiVersion, api)
+		assert.equal(entry.enabled, true)
+		assert.equal(entry.canRead, true)
+		assert.equal(entry.canWrite, false)
+		assert.ok(entry.tools.includes(`nc_${app}_read`))
+	})
+}
+
+// A long list is answered in part, in Calendar's shape.
+const noteList = await read(alice, '/providers/content/read', { provider: 'notes', args: {} })
+check('notes: the 50 changed last, and the answer says there are more', () => {
+	assert.equal(noteList.notes.length, 50)
+	assert.equal(noteList.complete, false)
+	assert.equal(noteList.withheld, 0)
+	assert.equal(typeof noteList.note, 'string')
+})
+const bookmarkList = await read(alice, '/providers/content/read', { provider: 'bookmarks', args: {} })
+check('bookmarks: 50, and the answer says there are more', () => {
+	assert.equal(bookmarkList.bookmarks.length, 50)
+	assert.equal(bookmarkList.complete, false)
+})
+const pages = await read(alice, '/providers/content/read', { provider: 'collectives', args: { collectiveId: collective } })
+check('collectives: the page titles, complete', () => {
+	assert.ok(pages.pages.some((page) => page.title === 'Travel rules'))
+	assert.equal(pages.complete, true)
+})
+const forms = await read(alice, '/providers/content/read', { provider: 'forms', args: {} })
+check('forms: her own form is listed', () => assert.ok(forms.forms.some((f) => f.id === form)))
+const oneForm = await read(alice, '/providers/content/read', { provider: 'forms', args: { formId: form } })
+check('forms: the questions of one form', () => assert.ok(oneForm.form.questions.some((q) => q.text === 'Which menu?')))
+const boardRead = await read(alice, '/providers/structured/read', { provider: 'deck', collectionId: board })
+check('deck: a board with its list and card', () => assert.match(JSON.stringify(boardRead), /Book the room/))
+const tableRead = await read(alice, '/providers/structured/read', { provider: 'tables', collectionId: table })
+check('tables: a table with its rows', () => assert.match(JSON.stringify(tableRead), /Supplier 19/))
+
+// A second person: the shared board is read, Alice's own board and notes are not.
+await read(bob, '/providers/structured/read', { provider: 'deck', collectionId: board })
+check('deck: Bob reads the board Alice shares with him', () => true)
+const refused = await bob.request('/index.php/apps/fadenstack_agent/providers/structured/read', { method: 'POST',
+	headers: { 'Content-Type': 'application/json', 'X-Fadenstack-Session': bob.binding }, body: JSON.stringify({ provider: 'deck', collectionId: privateBoard }) })
+check('deck: Bob cannot read the board Alice does not share', () => assert.ok([403, 404].includes(refused.status), String(refused.status)))
+const bobNotes = await read(bob, '/providers/content/read', { provider: 'notes', args: {} })
+check('notes: Bob sees none of Alice\'s notes', () => {
+	assert.equal(bobNotes.notes.length, 0)
+	assert.equal(bobNotes.complete, true)
+})
+
+console.log(`Native apps contract: ${metrics.checks} checks passed.`)

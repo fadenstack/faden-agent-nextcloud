@@ -1,0 +1,35 @@
+name: Native apps contract
+# Our requests and the answer shapes fit the newest version of Notes, Deck, Bookmarks, Forms, Tables and Collectives that the
+# App Store offers for each Nextcloud version. The weekly run finds a new app version before people do.
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        nextcloud: ['32', '33', '34', '35']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+      - run: composer install --no-dev --no-interaction --no-progress
+      - run: node scripts/native-apps.mjs up ${{ matrix.nextcloud }}
+      - run: node tests/integration/native-apps.mjs
+        env:
+          NEXTCLOUD_URL: http://localhost:81${{ matrix.nextcloud }}
+          NATIVE_APPS_CONTAINER: native-apps-nc${{ matrix.nextcloud }}
+      - if: always()
+        run: node scripts/native-apps.mjs down ${{ matrix.nextcloud }}
