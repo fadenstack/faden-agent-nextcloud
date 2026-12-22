@@ -76,15 +76,17 @@ describe('shared AI relay matches the SDK', () => {
 describe('shared AI instructions name an app only when its tool is offered', () => {
 	it('tells the model which offered tool reads what, not to guess an ID, and to read the list before it says nothing exists', () => {
 		const rules = ['Never guess an ID or the name of a list. If you do not have it, get it first: call the tool without an ID when that is allowed',
-			'If a search finds nothing, read the list without a search before you say that something does not exist. When you need a tool, call it at once; do not only say that you will.']
+			'If a search finds nothing, read the list without a search before you say that something does not exist.']
 		const routed: Record<string, string> = {
 			nc_calendar_read: 'an event, meeting or appointment', nc_tasks_read: 'a task or to-do', nc_contacts_find: 'a person\'s contact details', nc_mail_read: 'a mail',
 			nc_talk_read: 'a Talk message', nc_notes_read: 'a note', nc_deck_read: 'a board or card', nc_bookmarks_read: 'a bookmark or saved link',
 			nc_forms_read: 'a form or its questions', nc_tables_read: 'a table or one of its rows', nc_collectives_read: 'a collective or wiki page',
 		}
+		const file = 'a document, contract, PDF or any other file: nc_read_file'
 		for (const [tool, what] of Object.entries(routed)) {
 			const instructions = sharedAiInstructions(['nc_read_file', tool])
-			expect(instructions, tool).toContain(`Choose the tool by where the thing is kept: ${what}: ${tool}. Search the files only for documents.`)
+			expect(instructions, tool).toContain(`Choose the tool by where the thing is kept: ${file}; ${what}: ${tool}. Never guess`)
+			expect(instructions, tool).not.toContain('Search the files only for documents')
 			for (const rule of rules) expect(instructions, tool).toContain(rule)
 			expect(instructions.indexOf('Choose the tool'), tool).toBeGreaterThan(instructions.indexOf('In this chat you can read files and '))
 			expect(instructions.indexOf('Choose the tool'), tool).toBeLessThan(instructions.indexOf('Use resource IDs from authorized results'))
@@ -98,15 +100,26 @@ describe('shared AI instructions name an app only when its tool is offered', () 
 		expect(sharedAiInstructions(['nc_calendar_list', 'nc_calendar_read', 'nc_talk_read'])).toContain(`get it first: call the tool without an ID when that is allowed; ${calendarList}; ${talk}. If a search`)
 		expect(sharedAiInstructions(['nc_calendar_read', 'nc_tasks_read'])).not.toContain('nc_calendar_list')
 		expect(sharedAiInstructions(['nc_notes_read', 'nc_mail_read'])).not.toContain('Talk conversation')
-		const files = sharedAiInstructions(['nc_search_files', 'nc_read_file'])
-		expect(files).not.toContain('Choose the tool')
-		expect(files).not.toContain('Never guess')
+		// Files alone: the search first, then the read.
+		expect(sharedAiInstructions(['nc_search_files', 'nc_read_file'])).toContain('Choose the tool by where the thing is kept: a document, contract, PDF or any other file: '
+			+ 'nc_search_files, then nc_read_file. ')
+	})
+
+	it('ends with the call to answer with a tool, when a tool is offered', () => {
+		const act = 'Answer with a tool call when you need something from Nextcloud. Never reply that you will search or look something up: do it now, with the tool.'
+		for (const tools of [['nc_search_files', 'nc_read_file'], ['nc_read_file', 'nc_collectives_read'], contract.version.host_tool_contract.map((tool) => tool.name)]) {
+			expect(sharedAiInstructions(tools).endsWith(` ${act}`), tools.join()).toBe(true)
+		}
+		expect(sharedAiInstructions([])).not.toContain(act)
+		expect(contract.version.instructions.endsWith(` ${act}`)).toBe(true)
+		expect(contract.version.instructions).not.toContain('do not only say that you will')
 	})
 
 	it('gives the server\'s agent definition the same tool choice and rules, for all its tools', () => {
 		const all = sharedAiInstructions(contract.version.host_tool_contract.filter((tool) => tool.risk === 'read').map((tool) => tool.name))
-		const rules = all.slice(all.indexOf('Choose the tool by where the thing is kept: '), all.indexOf('do not only say that you will.') + 'do not only say that you will.'.length)
-		expect(rules).toMatch(/^Choose the tool.*nc_collectives_read\. Search the files only for documents\. Never guess .* do not only say that you will\.$/)
+		const end = 'before you say that something does not exist.'
+		const rules = all.slice(all.indexOf('Choose the tool by where the thing is kept: '), all.indexOf(end) + end.length)
+		expect(rules).toMatch(/^Choose the tool by where the thing is kept: a document, contract, PDF or any other file: nc_search_files, then nc_read_file; .*nc_collectives_read\. Never guess .* does not exist\.$/)
 		expect(contract.version.instructions).toContain(rules)
 	})
 

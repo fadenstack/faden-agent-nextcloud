@@ -52,7 +52,7 @@ describe('contracts/nextcloud-agent.json', () => {
 
 	it('names a tool for each app in the tool choice, right after the line on the tools offered', () => {
 		const instructions = definition.version.instructions
-		const choice = instructions.slice(instructions.indexOf('Choose the tool by where the thing is kept: '), instructions.indexOf('. Search the files only for documents.'))
+		const choice = instructions.slice(instructions.indexOf('Choose the tool by where the thing is kept: '), instructions.indexOf('. Never guess an ID'))
 		expect(instructions.indexOf('Choose the tool')).toBe(instructions.indexOf('some may be off. ') + 'some may be off. '.length)
 		expect(instructions.indexOf('Choose the tool')).toBeLessThan(instructions.indexOf('Files: use nc_search_files'))
 		const apps: [string, readonly { name: string }[]][] = [['Calendar', CALENDAR_CAPABILITIES], ['Tasks', TASKS_CAPABILITIES], ['Contacts', CONTACTS_CAPABILITIES],

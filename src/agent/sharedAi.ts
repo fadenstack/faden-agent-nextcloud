@@ -58,10 +58,11 @@ const SHARED_AI_AREAS: readonly { area: string, offered: (name: string) => boole
 ]
 
 /**
- * Which tool reads what, so a model does not search the files for an event or a card. In the order of the areas; `first`
- * is the list tool that gives the ID, when it is offered too.
+ * Which tool reads what, so a model does not search the files for an event or a card. Files first, then in the order of
+ * the areas; `first` is the tool that gives the ID or the path, when it is offered too.
  */
 const SHARED_AI_ROUTES: readonly { what: string, tool: string, first?: string }[] = [
+	{ what: 'a document, contract, PDF or any other file', tool: 'nc_read_file', first: 'nc_search_files' },
 	{ what: 'an event, meeting or appointment', tool: 'nc_calendar_read', first: 'nc_calendar_list' },
 	{ what: 'a task or to-do', tool: 'nc_tasks_read', first: 'nc_calendar_list' },
 	{ what: 'a person\'s contact details', tool: 'nc_contacts_find' },
@@ -76,8 +77,8 @@ const SHARED_AI_ROUTES: readonly { what: string, tool: string, first?: string }[
 ]
 
 /**
- * With a tool of an app besides Files: how to get an ID instead of guessing it, naming only the tools offered, and to read
- * the list before saying that nothing exists.
+ * With a tool to choose: how to get an ID instead of guessing it, naming only the tools offered, and to read the list
+ * before saying that nothing exists.
  */
 function routeRules(names: ReadonlySet<string>): string[] {
 	const ways = ['call the tool without an ID when that is allowed']
@@ -87,9 +88,12 @@ function routeRules(names: ReadonlySet<string>): string[] {
 	if (names.has('nc_talk_read')) {
 		ways.push('a Talk conversation needs its token, so ask the person to open it in Talk or to give its link')
 	}
-	const search = 'If a search finds nothing, read the list without a search before you say that something does not exist. When you need a tool, call it at once; do not only say that you will.'
+	const search = 'If a search finds nothing, read the list without a search before you say that something does not exist.'
 	return [`Never guess an ID or the name of a list. If you do not have it, get it first: ${ways.join('; ')}.`, search]
 }
+
+/** The last sentence when a tool is offered. */
+const SHARED_AI_ACT_NOW = 'Answer with a tool call when you need something from Nextcloud. Never reply that you will search or look something up: do it now, with the tool.'
 
 /** The contract's read tools: what the definition offers at most. */
 const SHARED_AI_READ_TOOLS = contract.version.host_tool_contract.filter((tool) => tool.risk === 'read')
@@ -109,7 +113,9 @@ export function sharedAiInstructions(offered: Iterable<string>): string {
 	const routes = SHARED_AI_ROUTES.filter((route) => names.has(route.tool))
 		.map((route) => `${route.what}: ${route.first && names.has(route.first) ? `${route.first}, then ` : ''}${route.tool}`)
 	if (routes.length) {
-		lines.splice(areas.length ? 3 : 2, 0, `Choose the tool by where the thing is kept: ${routes.join('; ')}. Search the files only for documents.`, ...routeRules(names))
+		lines.splice(areas.length ? 3 : 2, 0, `Choose the tool by where the thing is kept: ${routes.join('; ')}.`, ...routeRules(names))
+		// Last, so it is the last thing a model reads: a model that only says it will search ends the turn without the tool.
+		lines.push(SHARED_AI_ACT_NOW)
 	}
 	return lines.join(' ')
 }
