@@ -79,23 +79,40 @@ const table = (await native(alice, 'POST', `${tablesBase}/tables`, { title: 'Sup
 const column = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Name', type: 'text', subtype: 'line', mandatory: false })).id
 const stage = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Stage', type: 'selection', subtype: '', mandatory: false,
 	selectionOptions: JSON.stringify([{ id: 1, label: 'Offer' }, { id: 2, label: 'Order' }]) })).id
-// A people column: its cells hold user IDs.
+// A people column: its cells hold user IDs and display names. A link column: Tables keeps a link as JSON text.
 const owner = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Owner', type: 'usergroup', subtype: '', mandatory: false })).id
+const site = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Site', type: 'text', subtype: 'link', textAllowedPattern: 'url', mandatory: false })).id
+const links = [{ title: 'Our site', value: 'https://reader:fixture-secret@example.org/desc', providerId: 'url' }, { title: 'https://example.org', value: 'https://example.org', providerId: 'url' }]
 for (let i = 0; i < 20; i++) {
-	await native(alice, 'POST', `${tablesBase}/tables/${table}/rows`, { data: { [column]: `Supplier ${i}`, [stage]: i % 2 ? 2 : 1, ...(i ? {} : { [owner]: [{ id: 'pilot-bob', type: 0 }] }) } })
+	await native(alice, 'POST', `${tablesBase}/tables/${table}/rows`, { data: { [column]: `Supplier ${i}`, [stage]: i % 2 ? 2 : 1,
+		...(i ? {} : { [owner]: [{ id: 'pilot-bob', type: 0 }] }), ...(i < 2 ? { [site]: JSON.stringify(links[i]) } : {}) } })
 }
 const privateTable = (await native(alice, 'POST', `${tablesBase}/tables`, { title: 'Private numbers', emoji: '', template: 'custom' })).id
 await native(alice, 'POST', `${tablesBase}/tables/${table}/shares`, { receiver: 'pilot-bob', receiverType: 'user', permissionRead: true, permissionCreate: false,
 	permissionUpdate: false, permissionDelete: false, permissionManage: false })
+// Alice's collective Handbook, with Bob as a member (its team), and her own collective Private notes.
 const collectivesBase = '/ocs/v2.php/apps/collectives/api/v1.0/collectives'
-const collective = (await native(alice, 'POST', collectivesBase, { name: 'Handbook' })).collective.id
+const handbook = (await native(alice, 'POST', collectivesBase, { name: 'Handbook' })).collective
+const collective = handbook.id
+const privateCollective = (await native(alice, 'POST', collectivesBase, { name: 'Private notes' })).collective.id
+await native(alice, 'POST', `/ocs/v2.php/apps/circles/circles/${handbook.circleId}/members`, { userId: 'pilot-bob', type: 1 })
 const root = (await native(alice, 'GET', `${collectivesBase}/${collective}/pages`)).pages[0].id
-await native(alice, 'POST', `${collectivesBase}/${collective}/pages/${root}`, { title: 'Travel rules' })
+// A page's text is its Markdown file, written as the Text editor saves it.
+const writePage = async (title, text) => {
+	const page = (await native(alice, 'POST', `${collectivesBase}/${collective}/pages/${root}`, { title })).page
+	const put = await alice.dav([page.collectivePath, page.filePath, page.fileName].filter(Boolean).join('/'), 'PUT', text)
+	assert.ok([201, 204].includes(put.status), `PUT ${title}: ${put.status}`)
+	return page.id
+}
+const TRAVEL = '# Travel rules\n\nTrains first. Flights need a reason.\n'
+const travelPage = await writePage('Travel rules', TRAVEL)
+const LONG_PAGE = Array.from({ length: 12000 }, (_, i) => `Rule ${i}.`.padEnd(10, ' ')).join('')
+const longPage = await writePage('Long handbook', LONG_PAGE)
 
 // The administrator turns the six apps on for reading (development apps are set with occ, as the settings page keeps them).
 const section = (collections) => ({ enabled: true, collections, sourceClass: 'standard' })
 occ('config:app:set', 'fadenstack_agent', 'provider_policy', `--value=${JSON.stringify({ version: 1, notes: section(['personal']), bookmarks: section(['personal']),
-	forms: section(['personal']), collectives: section([String(collective)]), deck: section(['personal']), tables: section(['personal']) })}`)
+	forms: section(['personal']), collectives: section(['personal']), deck: section(['personal']), tables: section(['personal']) })}`)
 
 // The installed version of each app is one the agent reads, under its one API name, and it only reads.
 // The web server may keep the earlier settings for a short while (its local cache), so wait until they arrive.
@@ -180,11 +197,51 @@ check('bookmarks: an address keeps no user name or password', () => {
 	assert.equal(privatePage.address, 'https://example.invalid/private')
 	assert.doesNotMatch(JSON.stringify([bookmarkList, secondPage]), /fixture-secret|reader:/)
 })
-const pages = await read(alice, '/providers/content/read', { provider: 'collectives', args: { collectiveId: collective } })
-check('collectives: the page titles, complete', () => {
-	assert.ok(pages.pages.some((page) => page.title === 'Travel rules'))
+const collectivesRead = (args, user = alice, expected = 200) => read(user, '/providers/content/read', { provider: 'collectives', args }, expected)
+const aliceCollectives = await collectivesRead({})
+check('collectives: her collectives, by ID and title only', () => {
+	assert.deepEqual(aliceCollectives.collectives, [{ id: collective, title: 'Handbook' }, { id: privateCollective, title: 'Private notes' }])
+	assert.equal(aliceCollectives.complete, true)
+})
+const pages = await collectivesRead({ collectiveId: collective })
+check('collectives: a collective gives its page titles: ID, title, parent and date changed', () => {
+	assert.deepEqual(pages.collective, { id: collective, title: 'Handbook' })
+	for (const page of pages.pages) assert.deepEqual(Object.keys(page), ['id', 'title', 'parent', 'changed'])
+	assert.deepEqual(pages.pages.filter((page) => page.id !== root).map((page) => [page.id, page.title, page.parent]).sort(),
+		[[travelPage, 'Travel rules', root], [longPage, 'Long handbook', root]].sort())
+	assert.equal(pages.pages.find((page) => page.id === root).parent, null)
+	assert.match(pages.pages[0].changed, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/)
 	assert.equal(pages.complete, true)
 })
+const pageSearch = await collectivesRead({ collectiveId: collective, query: 'TRAVEL' })
+check('collectives: query searches the page titles', () => {
+	assert.deepEqual(pageSearch.pages.map((page) => page.id), [travelPage])
+	assert.equal(pageSearch.complete, true)
+})
+const travel = await collectivesRead({ collectiveId: collective, pageId: travelPage })
+check('collectives: a page gives its text through its file', () => {
+	assert.equal(travel.page.text, TRAVEL)
+	assert.deepEqual([travel.page.part, travel.page.parts, travel.complete, travel.note], [1, 1, true, null])
+})
+const longSecond = await collectivesRead({ collectiveId: collective, pageId: longPage, part: 2 })
+check('collectives: a long page in parts of 50,000 characters', () => {
+	assert.equal(longSecond.page.parts, 3)
+	assert.equal(longSecond.page.text, LONG_PAGE.slice(50000, 100000))
+	assert.match(longSecond.note, /part 3/)
+})
+await collectivesRead({ collectiveId: collective, query: 'x', pageId: travelPage }, alice, 400)
+check('collectives: query with a page is refused', () => true)
+check('collectives: no user ID, path, file name, team or share token', () => {
+	assert.doesNotMatch(JSON.stringify([aliceCollectives, pages, pageSearch, travel]), /pilot-alice|pilot-bob|circleId|shareToken|\.Collectives|\.md"|lastUser|fileName|filePath|slug/)
+})
+const bobCollectives = await collectivesRead({}, bob)
+check('collectives: Bob\'s list has the shared collective and not Alice\'s private one', () => {
+	assert.deepEqual(bobCollectives.collectives, [{ id: collective, title: 'Handbook' }])
+})
+const bobTravel = await collectivesRead({ collectiveId: collective, pageId: travelPage }, bob)
+check('collectives: Bob reads a page of the shared collective', () => assert.equal(bobTravel.page.text, TRAVEL))
+await collectivesRead({ collectiveId: privateCollective }, bob, 404)
+check('collectives: Bob cannot read Alice\'s private collective', () => true)
 const forms = await read(alice, '/providers/content/read', { provider: 'forms', args: {} })
 check('forms: her own forms, by ID, title, state and expiry only', () => {
 	for (const id of [form, privateForm]) assert.ok(forms.forms.some((f) => f.id === id), String(id))
@@ -234,14 +291,18 @@ check('tables: her tables, by ID and title only', () => {
 })
 const oneTable = await tablesRead({ tableId: table })
 const named = (rows) => rows.map((row) => Object.fromEntries(row.cells.map((cell) => [oneTable.columns.find((c) => c.id === cell.column).title, cell.value])))
-check('tables: a table gives its columns and rows; a choice by its label, people cells left out', () => {
-	assert.deepEqual(oneTable.columns, [{ id: column, title: 'Name', type: 'text-line' }, { id: stage, title: 'Stage', type: 'selection' }, { id: owner, title: 'Owner', type: 'usergroup' }])
+check('tables: a table gives its columns and rows; a choice by its label, people by name, a link as title and address', () => {
+	assert.deepEqual(oneTable.columns, [{ id: column, title: 'Name', type: 'text-line' }, { id: stage, title: 'Stage', type: 'selection' }, { id: owner, title: 'Owner', type: 'usergroup' },
+		{ id: site, title: 'Site', type: 'text-link' }])
 	assert.equal(oneTable.rows.length, 20)
-	assert.deepEqual(named(oneTable.rows).find((row) => row.Name === 'Supplier 0'), { Name: 'Supplier 0', Stage: 'Offer' })
-	assert.deepEqual(named(oneTable.rows).find((row) => row.Name === 'Supplier 1'), { Name: 'Supplier 1', Stage: 'Order' })
+	const first = named(oneTable.rows).find((row) => row.Name === 'Supplier 0')
+	const second = named(oneTable.rows).find((row) => row.Name === 'Supplier 1')
+	assert.deepEqual([first.Stage, first.Owner, first.Site], ['Offer', ['Bob'], 'Our site (https://example.org/desc)'])
+	assert.deepEqual([second.Stage, second.Owner ?? [], second.Site], ['Order', [], 'https://example.org'])
 	for (const row of oneTable.rows) assert.deepEqual(Object.keys(row), ['id', 'cells'])
 	assert.equal(oneTable.complete, true)
-	assert.equal(oneTable.note, 'The cells of people columns are not shown.')
+	assert.equal(oneTable.note, null)
+	assert.doesNotMatch(JSON.stringify(oneTable), /fixture-secret|providerId|"type":0/)
 })
 const fromOffset = await tablesRead({ tableId: table, offset: 15 })
 check('tables: offset goes on from the 16th row', () => {
