@@ -140,8 +140,14 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly sharedAi: SharedAiPanelView | undefined
 	/** With shared AI: the marks on copies, signed in this browser (review R1). */
 	readonly marks: SharedAiMarks | undefined
-	/** Copies that left the chat without their AI mark since the panel opened: the panel says so (Compliance, 17 Dec). */
-	readonly copyNotes = shallowReactive({ unmarked: 0 })
+	/**
+	 * Copies that left the chat without their AI mark since the panel opened, and why the last one did: the panel says so
+	 * (Compliance, 17 Dec). `browser`: this browser could not sign it (own AI); `off`: marking is switched off on the
+	 * organisation's server.
+	 */
+	readonly copyNotes = shallowReactive({ unmarked: 0, cause: 'browser' as CopyNoteCause })
+	/** The copies being marked now, with what the server answered to their signing (#markCopy, the fetch below). */
+	readonly #signings = new Set<{ off: boolean, other: boolean }>()
 	/** The Nextcloud users whose panel preferences the running "Remove my data" takes (useHostData). */
 	#removingPreferences = new Set<string>()
 	readonly agent: FadenstackAgent
@@ -279,10 +285,23 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				}
 			}
 			signal.throwIfAborted()
+			// The signing of a copy's record by the server signed in to: what it answered, for #markCopy.
+			const signing = !relay && init?.method?.toUpperCase() === 'POST' && SIGN_RECORD.test(destination.pathname)
 			// The relay's own check: its routes only, with the Nextcloud session (cookie, request token, binding).
-			const response = relay
-				? await relay(input, { ...init, signal })
-				: await fetchImpl(input, { ...init, credentials: 'omit', redirect: 'error', signal })
+			let response: Response
+			try {
+				response = relay
+					? await relay(input, { ...init, signal })
+					: await fetchImpl(input, { ...init, credentials: 'omit', redirect: 'error', signal })
+			} catch (error) {
+				if (signing) {
+					this.#signed(false)
+				}
+				throw error
+			}
+			if (signing) {
+				this.#signed(await markingOff(response))
+			}
 			// A chat answer that stops before its end shows as broken off, in both modes (answerEnd.ts).
 			return chat ? checkedAnswer(response, signal, init?.body) : response
 		}
@@ -1055,13 +1074,19 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	 * AI mark: a copy with its HTML or a saved chat that does not get its signed record is refused, and the chat says
 	 * "Not copied" or "Not saved" (the SDK's `refused`). That is so while Nextcloud does not answer, as every request checks
 	 * the Nextcloud session first, and while the server does not sign. The same when the marking fails on its own, which
-	 * the SDK's chat would copy or save as it is. Code, an exempt copy and a copy of text alone carry no mark and go as
-	 * they are; an answer whose record is signed goes with its mark, with or without a watermark; a refusal by the
-	 * organisation's policy stays the SDK's. With the person's own AI this browser signs: a copy that leaves without
-	 * its mark gets the panel's note (#copyUnmarked). EU AI Act Art. 50(2); ASVS 5.0 V2.3.3.
+	 * the SDK's chat would copy or save as it is. One exception: the administrator has switched marking off on the
+	 * server, and the server says so to this copy's signing, as a 503 with the code `provenance_off` (markingOff). Then the
+	 * copy or the saved chat goes without its mark, and the panel's note names the cause. Each copy asks anew; any other
+	 * answer to its signing, or none, keeps the refusal. Code, an exempt copy and a copy of text alone carry no mark and
+	 * go as they are; an answer whose record is signed goes with its mark, with or without a watermark; a refusal by the
+	 * organisation's policy stays the SDK's, also the last one the panel read while marking is off. With the person's
+	 * own AI this browser signs: a copy that leaves without its mark gets the panel's note (#copyUnmarked).
+	 * EU AI Act Art. 50(2); ASVS 5.0 V2.3.3.
 	 */
 	async #markCopy(markCopy: (copy: AnswerCopy, signal?: AbortSignal) => Promise<MarkedCopy>, copy: AnswerCopy, signal?: AbortSignal): Promise<MarkedCopy> {
 		const carriesMark = copy.code !== true && (copy.file === true || (copy.html ?? '') !== '')
+		const signing = { off: false, other: false }
+		this.#signings.add(signing)
 		let marked: MarkedCopy
 		try {
 			marked = await markCopy(copy, signal)
@@ -1075,21 +1100,42 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				throw error
 			}
 			return refusedCopy(copy)
+		} finally {
+			this.#signings.delete(signing)
 		}
 		if (!this.marks && carriesMark && !marked.marked && marked.refused !== true && marked.exemptBecause === undefined) {
+			if (signing.off && !signing.other) {
+				this.#copyUnmarked('off', copy.file === true)
+				return marked
+			}
 			return refusedCopy(copy)
 		}
 		return marked
 	}
 
+	/** The server answered a copy's signing: `off` when it said that marking is switched off there (markingOff). */
+	#signed(off: boolean): void {
+		for (const signing of this.#signings) {
+			if (off) {
+				signing.off = true
+			} else {
+				signing.other = true
+			}
+		}
+	}
+
 	/**
-	 * A copy left the chat without its AI mark (shared AI: this browser could not sign it). The panel shows a note, and the
-	 * browser's console gets one line without content: no text, record or key (ASVS 5.0 V16.2.5).
+	 * A copy left the chat without its AI mark: this browser could not sign it (shared AI), or marking is switched off on
+	 * the organisation's server. The panel shows a note that names the cause, and the browser's console gets one line
+	 * without content: no text, record or key (ASVS 5.0 V16.2.5).
 	 */
-	#copyUnmarked(): void {
+	#copyUnmarked(cause: CopyNoteCause = 'browser', file = false): void {
+		this.copyNotes.cause = cause
 		this.copyNotes.unmarked++
+		const what = file ? 'a saved chat' : 'a copied answer'
+		const why = cause === 'off' ? 'marking is switched off on the server' : 'this browser could not sign it'
 		// eslint-disable-next-line no-console -- Compliance's condition: a failed signing is logged, without content.
-		console.warn('Fadenstack Agent: a copied answer left without its AI mark, because this browser could not sign it.')
+		console.warn(`Fadenstack Agent: ${what} left without its AI mark, because ${why}.`)
 	}
 
 	context(): FileContext {
@@ -4412,6 +4458,52 @@ function resultRecords(result: unknown): number {
 		}
 	}
 	return 1
+}
+
+/** Why the last copy left without its AI mark (NextcloudAgent.copyNotes). */
+export type CopyNoteCause = 'browser' | 'off'
+
+/** The server's signing of a copy's record: POST .../v1/agents/<agent>/provenance/records. */
+const SIGN_RECORD = /\/v1\/agents\/[^/]+\/provenance\/records$/
+
+/** The most of the server's answer to a signing that markingOff reads. */
+const SIGNING_ANSWER_LIMIT = 16 * 1024
+
+/**
+ * Whether the server's answer to a copy's signing says that marking is switched off there: a 503 in JSON whose error has
+ * exactly the code `provenance_off`, as the server answers with its marking module off. A redirect never counts (the
+ * request refuses one, and `redirected` stays false), nor another status, another code, an empty body, a page of a proxy
+ * in HTML, or an answer larger than a few KiB. The answer is read from a copy of it: the SDK reads its own.
+ */
+async function markingOff(response: Response): Promise<boolean> {
+	if (response.status !== 503 || response.redirected || !response.body || !/^\s*application\/json\s*(;|$)/i.test(response.headers.get('content-type') ?? '')) {
+		return false
+	}
+	const reader = response.clone().body!.getReader()
+	const parts: Uint8Array[] = []
+	let size = 0
+	try {
+		for (;;) {
+			const next = await reader.read()
+			if (next.done) {
+				break
+			}
+			size += next.value.length
+			if (size > SIGNING_ANSWER_LIMIT) {
+				return false
+			}
+			parts.push(next.value)
+		}
+		const bytes = new Uint8Array(size)
+		parts.reduce((at, part) => (bytes.set(part, at), at + part.length), 0)
+		const body: unknown = JSON.parse(new TextDecoder().decode(bytes))
+		const error = body !== null && typeof body === 'object' ? (body as { error?: unknown }).error : undefined
+		return error !== null && typeof error === 'object' && (error as { code?: unknown }).code === 'provenance_off'
+	} catch {
+		return false
+	} finally {
+		reader.cancel().catch(() => undefined)
+	}
 }
 
 /**

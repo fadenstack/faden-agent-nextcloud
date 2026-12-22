@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createApp, markRaw, nextTick } from 'vue'
+import AgentChat from '../../src/components/AgentChat.vue'
 import { FadenstackAgent } from '@fadenstack/agents'
 import type { FetchLike } from '@fadenstack/client'
 import { OpenAiFake } from '@fadenstack/testing'
@@ -15,11 +17,12 @@ vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location
  * A copy or a saved chat that cannot get its AI mark. With the organisation's server, the server signs the mark's record,
  * and that request, as every request, checks the Nextcloud session first: while Nextcloud does not answer, or while the
  * server does not sign, a copy with its HTML and a saved chat are refused, and the chat says "Not copied" or "Not saved".
- * Code goes as it is. With the person's own AI this browser signs; a copy that leaves without its mark gets the panel's
- * note. Nothing leaves without its mark silently.
+ * Code goes as it is. One exception: the server says that marking is switched off there (503, code provenance_off); then
+ * the copy goes without its mark, with the panel's note that names the cause. With the person's own AI this browser signs;
+ * a copy that leaves without its mark gets the panel's note. Nothing leaves without its mark silently.
  */
 type Mode = 'server' | 'own'
-type Fault = 'signs' | 'records503' | 'recordsLost' | 'nextcloudGone' | 'throws'
+type Fault = 'signs' | 'records503' | 'recordsLost' | 'nextcloudGone' | 'throws' | 'off' | 'otherCode' | 'emptyBody' | 'proxyPage'
 type Kind = 'copy' | 'file' | 'code'
 const serverIdentity: Identity = { userId: 'alice', binding: 'binding', enabled: true, serverUrl: 'https://faden.test', agent: 'nc', development: false }
 const sharedAi = { origin: 'http://ai.lan:11434', host: 'ai.lan', model: 'qwen3:4b', kind: 'ollama', check: null }
@@ -42,7 +45,8 @@ function textOf(blob: Blob): Promise<string> {
 }
 
 function fixture(mode: Mode, answer: string, policy?: Record<string, unknown>) {
-	const state = { fault: 'signs' as Fault }
+	// `fault` for the signing of records, `policyFault` for the route of the organisation's policy.
+	const state = { fault: 'signs' as Fault, policyFault: 'signs' as Fault }
 	const who = mode === 'own' ? ownIdentity : serverIdentity
 	const files = {
 		identity: vi.fn(async () => who), select: vi.fn(), read: vi.fn(), pdf: vi.fn(), list: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(),
@@ -58,12 +62,28 @@ function fixture(mode: Mode, answer: string, policy?: Record<string, unknown>) {
 	ai.answers.push(OpenAiFake.text(answer))
 	// The server's signing of a record: unavailable (503) or out of reach.
 	const fetch: FetchLike = (input, init) => {
-		if (new URL(String(input)).pathname.endsWith('/provenance/records')) {
-			if (state.fault === 'records503') {
+		const path = new URL(String(input)).pathname
+		const fault = path.endsWith('/provenance/records') ? state.fault : path.endsWith('/provenance/policy') ? state.policyFault : undefined
+		if (fault !== undefined) {
+			if (fault === 'records503') {
 				return Promise.resolve(Response.json({ error: { message: 'The provenance service is not available.', type: 'server_error' } }, { status: 503 }))
 			}
-			if (state.fault === 'recordsLost') {
+			if (fault === 'recordsLost') {
 				return Promise.reject(new TypeError('Failed to fetch'))
+			}
+			// The server with its marking module off, as its error envelope says it; and 503s that look alike.
+			const off = (code: string) => Response.json({ error: { type: 'provenance_unavailable', message: 'Content provenance is not switched on here.', param: null, code } }, { status: 503 })
+			if (fault === 'off') {
+				return Promise.resolve(off('provenance_off'))
+			}
+			if (fault === 'otherCode') {
+				return Promise.resolve(off('provenance_unavailable'))
+			}
+			if (fault === 'emptyBody') {
+				return Promise.resolve(new Response(null, { status: 503, headers: { 'content-type': 'application/json' } }))
+			}
+			if (fault === 'proxyPage') {
+				return Promise.resolve(new Response('<html><body>{"error":{"code":"provenance_off"}}</body></html>', { status: 503, headers: { 'content-type': 'text/html' } }))
 			}
 		}
 		return mode === 'own' ? ai.fetch(input, init) : gateway.fetch(input, init)
@@ -190,5 +210,140 @@ describe('a copy or a saved chat that cannot get its AI mark', () => {
 			expect(words.copyRefused).not.toMatch(/organi[sz]ation|Organisation|organización|组织/)
 			expect(words.exportRefused).not.toMatch(/organi[sz]ation|Organisation|organización|组织/)
 		}
+	})
+})
+
+const OFF_LINE = (what: string) => `Fadenstack Agent: ${what} left without its AI mark, because marking is switched off on the server.`
+
+describe('marking switched off on the organisation\'s server', () => {
+	it.each([['copy', SHORT], ['copy', LONG], ['file', SHORT], ['file', LONG], ['code', SHORT]] as [Kind, string][])('lets a %s go without its mark, with the note that names the cause', async (kind, answer) => {
+		const run = fixture('server', answer)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = 'off'
+			const done = await run.act(kind)
+			if (kind === 'code') {
+				expect(done).toMatchObject({ result: 'copied', out: CODE, marked: false })
+				expect(run.host.copyNotes.unmarked).toBe(0)
+				return
+			}
+			expect(done).toMatchObject({ result: kind === 'file' ? 'saved' : 'copied', marked: false })
+			expect(run.host.copyNotes).toEqual({ unmarked: 1, cause: 'off' })
+			expect(run.warn.mock.calls.map((call) => String(call[0]))).toEqual([OFF_LINE(kind === 'file' ? 'a saved chat' : 'a copied answer')])
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it.each(['otherCode', 'emptyBody', 'proxyPage', 'records503', 'recordsLost'] as Fault[])('refuses as before for any other answer to the signing: %s', async (fault) => {
+		const run = fixture('server', SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = fault
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			expect(await run.act('file')).toEqual({ result: strings.exportRefused })
+			expect(run.host.copyNotes.unmarked).toBe(0)
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it('asks the server anew for each copy: switched off, on again, off again', async () => {
+		const run = fixture('server', SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = 'off'
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: false })
+			run.state.fault = 'signs'
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: true })
+			expect(await run.act('file')).toMatchObject({ result: 'saved', marked: true })
+			expect(run.host.copyNotes.unmarked).toBe(1)
+			run.state.fault = 'records503'
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			run.state.fault = 'off'
+			expect(await run.act('file')).toMatchObject({ result: 'saved', marked: false })
+			expect(run.host.copyNotes).toEqual({ unmarked: 2, cause: 'off' })
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it('keeps the organisation\'s refusal when its policy was "refuse" before marking was switched off', async () => {
+		const run = fixture('server', SHORT, { on_missing: 'refuse' })
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: true })
+			run.state.fault = 'off'
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			expect(run.host.copyNotes.unmarked).toBe(0)
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it('leaves the own AI as it is: this browser signs', async () => {
+		const run = fixture('own', SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = 'off'
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: true })
+			expect(await run.act('file')).toMatchObject({ result: 'saved', marked: true })
+			expect(run.host.copyNotes.unmarked).toBe(0)
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it('shows the note with its cause in the panel, and the own AI\'s note with its own', async () => {
+		const run = fixture('server', SHORT)
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(AgentChat, { host: markRaw(run.host) })
+		app.mount(root)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			await nextTick()
+			expect(root.querySelector('.fadenstack-copy-note')).toBeNull()
+			run.state.fault = 'off'
+			await run.act('copy')
+			await nextTick()
+			const note = root.querySelector<HTMLElement>('.fadenstack-copy-note')!
+			expect(note.getAttribute('role')).toBe('alert')
+			expect(note.textContent).toContain('marking is switched off on your organisation\'s server')
+			expect(note.textContent).not.toContain('this browser could not sign it')
+			run.host.copyNotes.cause = 'browser'
+			run.host.copyNotes.unmarked++
+			await nextTick()
+			expect(root.querySelector('.fadenstack-copy-note')!.textContent).toContain('this browser could not sign it')
+		} finally { app.unmount(); root.remove(); run.host.stop(); await run.host.dispose() }
+	})
+})
+
+describe('the organisation\'s policy "refuse", never read because its route fails from the start', () => {
+	it.each([
+		['503', 'records503'], ['no connection', 'recordsLost'],
+	].flatMap(([name, fault]) => [['short', SHORT], ['long', LONG]].map(([length, answer]) => [name, length, fault as Fault, answer!] as const)))('refuses the copy and the saved chat with %s, %s answer, and the clipboard stays empty', async (_name, _length, fault, answer) => {
+		const run = fixture('server', answer, { on_missing: 'refuse' })
+		run.state.policyFault = fault
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = fault
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			expect(await run.act('file')).toEqual({ result: strings.exportRefused })
+			expect(run.clipboard.write).not.toHaveBeenCalled()
+			expect(run.clipboard.writeText).not.toHaveBeenCalled()
+			expect(run.saved).toHaveLength(0)
+			expect(run.host.copyNotes.unmarked).toBe(0)
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
+	it.each([['short', SHORT], ['long', LONG]])('lets the copy and the saved chat go with the note when both routes say marking is switched off, %s answer', async (_length, answer) => {
+		const run = fixture('server', answer, { on_missing: 'refuse' })
+		run.state.policyFault = 'off'
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = 'off'
+			expect(await run.act('copy')).toMatchObject({ result: 'copied', marked: false })
+			expect(await run.act('file')).toMatchObject({ result: 'saved', marked: false })
+			expect(run.host.copyNotes).toEqual({ unmarked: 2, cause: 'off' })
+		} finally { run.host.stop(); await run.host.dispose() }
 	})
 })

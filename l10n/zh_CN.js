@@ -551,6 +551,7 @@ OC.L10N.register("fadenstack_agent", {
   "Reload page": "重新加载页面",
   "Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.": "独立模式：位于 {host} 的自有 AI 服务，由您的管理员选择。Nextcloud 会将您发送的内容转交给它，不经过 Fadenstack 服务器。",
   "This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.": "此副本没有 AI 标记，因为此浏览器无法对其签名。请在使用该文本的地方注明它是由 AI 生成的。",
+  "This copy has no AI mark, because marking is switched off on your organisation's server. Say that the text was made with AI where you use it.": "此副本没有 AI 标记，因为您所在组织的服务器已关闭标记功能。请在使用该文本的地方注明它是由 AI 生成的。",
   "A source used earlier in this chat is no longer available to the agent. Start a new chat to go on.": "此聊天中先前使用的某个来源已无法供智能体使用。请开始新的聊天以继续。",
   "Who can see a source used earlier in this chat has changed. Start a new chat to go on.": "可以查看此聊天中先前使用的某个来源的人员已发生变化。请开始新的聊天以继续。",
   "The rules for the agent changed after this chat began. Start a new chat to go on.": "此聊天开始后，智能体的规则已更改。请开始新的聊天以继续。",

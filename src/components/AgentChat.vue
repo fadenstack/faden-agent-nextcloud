@@ -232,7 +232,7 @@ const shared = props.host.sharedAi
 const sharedSign = shared
 	? t('fadenstack_agent', 'Standalone: own AI service at {host}, chosen by your administrator. Nextcloud passes what you send on to it, without a Fadenstack server.', { host: shared.host })
 	: ''
-// A copy that left without its AI mark (this browser could not sign it): the panel says so until the person closes the note.
+// A copy that left without its AI mark: the panel says so, with the cause, until the person closes the note.
 const copyNoteSeen = ref(0)
 const copyNoteOpen = computed(() => props.host.copyNotes.unmarked > copyNoteSeen.value)
 // The app's source for everyone who uses it (AGPL-3.0 § 13): the public repository, in a new tab through the panel's
@@ -350,7 +350,8 @@ function openSourceCode() {
 					{{ refusal }}
 				</p>
 				<div v-if="copyNoteOpen" class="fdn-banner fadenstack-copy-note" role="alert">
-					<span>{{ t('fadenstack_agent', 'This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.') }}</span>
+					<span v-if="host.copyNotes.cause === 'off'">{{ t('fadenstack_agent', 'This copy has no AI mark, because marking is switched off on your organisation\'s server. Say that the text was made with AI where you use it.') }}</span>
+					<span v-else>{{ t('fadenstack_agent', 'This copy has no AI mark, because this browser could not sign it. Say that the text was made with AI where you use it.') }}</span>
 					<button type="button" class="fdn-link" @click="copyNoteSeen = host.copyNotes.unmarked">
 						{{ t('fadenstack_agent', 'Close') }}
 					</button>
