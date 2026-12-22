@@ -9,7 +9,7 @@ use OCA\FadenstackAgent\Service\Problem;
 /**
  * Reading Collectives. The person's collectives are the ones Collectives lists for them now ("personal"); an
  * administrator can narrow them to listed collective IDs. A collective gives its page titles, up to the 100 changed
- * last; a page gives its text in parts, through the file with the same ID (ContentAuthority::noteText), with the class
+ * last, and `query` searches them; a page gives its text in parts, through the file with the same ID (ContentAuthority::noteText), with the class
  * and the download check of Files. A page in a place the agent may not read is left out of the list and counted, as a
  * note is. Only named fields leave the server: never user IDs, paths, file names, circles or share tokens.
  *
@@ -38,6 +38,10 @@ final class CollectivesRead {
 		if (isset($args['part']) && (!is_int($args['part']) || $args['part'] < 1 || $args['part'] > 100)) {
 			throw new Problem('Use a part from 1 to 100.', 400);
 		}
+		if (array_key_exists('query', $args) && (!isset($args['collectiveId']) || isset($args['pageId']))) {
+			throw new Problem('Search the page titles with query together with collectiveId, and without pageId.', 400);
+		}
+		$query = array_key_exists('query', $args) ? trim(ContentPlan::text($args['query'], 200, true)) : '';
 		$wanted = isset($args['collectiveId']) ? ContentAuthority::id($args['collectiveId']) : null;
 		$page = isset($args['pageId']) ? ContentAuthority::id($args['pageId']) : null;
 		$personal = in_array('personal', $policy['collections'], true);
@@ -67,6 +71,8 @@ final class CollectivesRead {
 		$pages = array_map(static fn (array $p): array => [...$p, 'parent' => $p['parent'] === 0 ? null : $p['parent']], NativeFields::list($pages, self::PAGE));
 		$authority = $this->authority($policy, (string)$wanted, [$collective]);
 		if ($page === null) {
+			// The search goes first, so the class check and the limit see only the pages that match.
+			$pages = array_values(array_filter($pages, static fn (array $p): bool => $query === '' || mb_stripos($p['title'], $query) !== false));
 			return [$this->pages($policy, $collective, $pages), (string)$wanted, $authority, null, null];
 		}
 		$entry = array_values(array_filter($pages, static fn (array $p): bool => $p['id'] === $page))[0] ?? null;
@@ -104,8 +110,8 @@ final class CollectivesRead {
 		}
 		$complete = $part['complete'] && $checked === count($pages) && count($fitted) === count($part['entries']);
 		$more = count($fitted) === self::PAGES
-			? 'The collective has more pages than the 100 shown, which are the ones changed last. Ask for a page by its pageId.'
-			: 'The collective has more pages than the ' . count($fitted) . ' shown, as more do not fit in one answer. Ask for a page by its pageId.';
+			? 'The collective has more pages than the 100 shown, which are the ones changed last. Search the titles with query.'
+			: 'The collective has more pages than the ' . count($fitted) . ' shown, as more do not fit in one answer. Search the titles with query.';
 		return ['collective' => $collective, ...NativeList::answer('pages', ['entries' => $fitted, 'complete' => $complete], $checked - count($readable), $more,
 			atLeast: $checked < count($pages))];
 	}

@@ -65,7 +65,7 @@ final class ContentPlan {
 			throw new Problem('Unsupported native content provider.', 400);
 		}
 		$allowed = match ($provider) {
-			'collectives' => ['collectiveId', 'pageId', 'part'], 'forms' => ['formId'], 'notes' => ['query', 'category', 'noteId', 'part'], 'bookmarks' => ['query', 'page']
+			'collectives' => ['collectiveId', 'query', 'pageId', 'part'], 'forms' => ['formId'], 'notes' => ['query', 'category', 'noteId', 'part'], 'bookmarks' => ['query', 'page']
 		};
 		if (array_diff(array_keys($args), $allowed)) {
 			throw new Problem('Unexpected native content read fields.', 400);

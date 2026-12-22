@@ -251,8 +251,46 @@ final class CollectivesReadTest extends TestCase {
 		$answer = $this->plan('4.9.0', pages: self::pages('4.9.0', 300))->read('collectives', ['collectiveId' => 1]);
 		self::assertSame(range(1300, 1201), array_column($answer['pages'], 'id'));
 		self::assertFalse($answer['complete']);
-		self::assertSame('The collective has more pages than the 100 shown, which are the ones changed last. Ask for a page by its pageId.', $answer['note']);
+		self::assertSame('The collective has more pages than the 100 shown, which are the ones changed last. Search the titles with query.', $answer['note']);
 		self::assertSame([], $this->lookedUp, 'Without class rules no file is looked up.');
+	}
+
+	/**
+	 * query searches the titles before the class check and the limit, so an old page of a large collective is found. Upper
+	 * and lower case do not matter, umlauts included. Without a match the list is empty and complete.
+	 */
+	public function testQuerySearchesTheTitles(): void {
+		$titles = [1 => 'Travel policy', 2 => 'Über die Reisekasse'];
+		$pages = self::pages('4.9.0', 300, static fn (int $i): string => $titles[$i] ?? 'Page ' . $i);
+		$answer = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'travel POLICY']);
+		self::assertSame([['id' => 1001, 'title' => 'Travel policy', 'parent' => null, 'changed' => self::utc(1797800001)]], $answer['pages']);
+		self::assertTrue($answer['complete']);
+		self::assertNull($answer['note']);
+		self::assertSame([1002], array_column($this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'über'])['pages'], 'id'));
+		self::assertSame([1002], array_column($this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'ÜBER DIE'])['pages'], 'id'));
+		$none = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'Budget']);
+		self::assertSame([[], true, null], [$none['pages'], $none['complete'], $none['note']]);
+		$many = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'page']);
+		self::assertCount(100, $many['pages']);
+		self::assertSame('The collective has more pages than the 100 shown, which are the ones changed last. Search the titles with query.', $many['note']);
+	}
+
+	/** A page that matches query in a place the agent may not read is left out and counted. ASVS 5.0 V8.2.2. */
+	public function testAProtectedPageThatMatchesIsLeftOutAndCounted(): void {
+		$secret = $this->createMock(Folder::class);
+		$secret->method('getPath')->willReturn(self::HOME . '/Collectives/Handbook/Secret');
+		$secret->method('isReadable')->willReturn(true);
+		$this->files[77] = $secret;
+		$this->classRules = [['scope' => ['kind' => 'folder', 'resourceId' => 'nextcloud:files:77'], 'class' => 'protected']];
+		$pages = self::pages('4.9.0', 3, static fn (int $i): string => [1 => 'Budget 2025', 2 => 'Budget 2026', 3 => 'Holidays'][$i]);
+		$this->files[1001] = $this->file(1001, 'Open budget');
+		$this->files[1002] = $this->file(1002, 'Secret budget', 'Handbook/Secret');
+		$this->files[1003] = $this->file(1003, 'Holidays');
+		$answer = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'budget']);
+		self::assertSame([1001], array_column($answer['pages'], 'id'));
+		self::assertSame(1, $answer['withheld']);
+		self::assertSame('1 entry is not shown, because the configured policy does not let the assistant read it.', $answer['note']);
+		self::assertNotContains(1003, $this->lookedUp, 'A page that does not match is not looked up.');
 	}
 
 	/** Long titles: fewer pages are given, so the answer stays below the size of one answer, and the note says so. */
@@ -264,7 +302,7 @@ final class CollectivesReadTest extends TestCase {
 		self::assertLessThan(100, $shown);
 		self::assertLessThanOrEqual(NativeList::BYTES, strlen(json_encode(array_diff_key($answer, ['resource' => true]), JSON_THROW_ON_ERROR)));
 		self::assertFalse($answer['complete']);
-		self::assertSame('The collective has more pages than the ' . $shown . ' shown, as more do not fit in one answer. Ask for a page by its pageId.', $answer['note']);
+		self::assertSame('The collective has more pages than the ' . $shown . ' shown, as more do not fit in one answer. Search the titles with query.', $answer['note']);
 	}
 
 	/** A long page comes in parts of 50,000 characters, as a note does; together they give the whole text. */
@@ -303,6 +341,10 @@ final class CollectivesReadTest extends TestCase {
 			'a page as text' => [['collectiveId' => 1, 'pageId' => '243']],
 			'a part without its page' => [['collectiveId' => 1, 'part' => 2]],
 			'part 0' => [['collectiveId' => 1, 'pageId' => 243, 'part' => 0]],
+			'a query without its collective' => [['query' => 'Travel']],
+			'a query with a page' => [['collectiveId' => 1, 'pageId' => 243, 'query' => 'Travel']],
+			'a query as a number' => [['collectiveId' => 1, 'query' => 7]],
+			'a query of 201 characters' => [['collectiveId' => 1, 'query' => str_repeat('a', 201)]],
 		];
 	}
 

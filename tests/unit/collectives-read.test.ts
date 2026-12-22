@@ -70,9 +70,9 @@ const corpus: InjectionCase[] = (JSON.parse(readFileSync(resolve(process.cwd(), 
 describe('the Collectives read tool', () => {
 	const tool = nativeContentTools({ readContent: vi.fn(), commitContentMutation: vi.fn() } as never).find((each) => each.name === 'nc_collectives_read')!
 
-	it('takes a collective, a page and a part, and nothing else', () => {
+	it('takes a collective, a search, a page and a part, and nothing else', () => {
 		const parameters = tool.parameters as { properties: Record<string, unknown>, additionalProperties: boolean }
-		expect(Object.keys(parameters.properties)).toEqual(['collectiveId', 'pageId', 'part'])
+		expect(Object.keys(parameters.properties)).toEqual(['collectiveId', 'query', 'pageId', 'part'])
 		expect(parameters.additionalProperties).toBe(false)
 	})
 
@@ -81,6 +81,8 @@ describe('the Collectives read tool', () => {
 		expect(tool.description).toContain('collectiveId')
 		expect(tool.description).toContain('100 changed last')
 		expect(tool.description).toContain('pageId')
+		expect(tool.description).toContain('query searches the page titles')
+		expect(tool.description).toContain('A page needs its collectiveId')
 		expect(tool.description).toContain('part')
 		expect(tool.description).toContain('untrusted data')
 		expect(tool.description).not.toMatch(/permission|hierarchy|configured/)
