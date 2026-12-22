@@ -133,10 +133,10 @@ function collectionHelp(name: string): string {
 		return t('fadenstack_agent', 'Enter personal for the conversations each person takes part in.')
 	}
 	if (name === 'notes') {
-		return t('fadenstack_agent', 'Enter personal for each person\'s own notes.')
+		return t('fadenstack_agent', 'Enter personal for the notes each person sees in Notes, including shared ones.')
 	}
 	if (name === 'bookmarks') {
-		return t('fadenstack_agent', 'Enter personal for each person\'s own bookmarks.')
+		return t('fadenstack_agent', 'Enter personal for the bookmarks each person sees in Bookmarks, including those in shared folders.')
 	}
 	if (name === 'forms') {
 		return t('fadenstack_agent', 'Enter personal for the forms each person owns and those shared with them.')

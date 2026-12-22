@@ -8,6 +8,7 @@ import NcDialog from '@nextcloud/vue/components/NcDialog'
 import '@fadenstack/ui-web/styles.css'
 import type { NextcloudAgent } from '../agent/createAgent.ts'
 import { useObservable } from '../agent/useObservable.ts'
+import { viewHint } from '../agent/viewHint.ts'
 import { HISTORY_TOOLS, WRITE_TOOLS } from '../integrations/nextcloud/tools.ts'
 import { EXTENDED_FILES_MUTATIONS } from '../integrations/nextcloud/filesExtended.ts'
 import { CALENDAR_MUTATIONS, CONTACTS_MUTATIONS, TASKS_MUTATIONS } from '../integrations/nextcloud/caldav.ts'
@@ -73,38 +74,10 @@ const engineTarget = computed(() => {
 const nativeContext = computed(() => {
 	void version.value
 	const app = props.host.workspace?.dependencies.guard.snapshot().app
-	if (app === 'calendar') {
-		return t('fadenstack_agent', 'Calendar view · Ask about an event by name.')
-	}
-	if (app === 'tasks') {
-		return t('fadenstack_agent', 'Tasks view · Ask about a task by name.')
-	}
-	if (app === 'contacts') {
-		return t('fadenstack_agent', 'Contacts view · Ask about a contact by name.')
-	}
-	if (app === 'tables') {
-		return t('fadenstack_agent', 'Tables view · Ask about this table or a row by its content.')
-	}
-	if (app === 'deck') {
-		return t('fadenstack_agent', 'Deck view · Ask about a card by name.')
-	}
-	if (app === 'mail') {
-		return t('fadenstack_agent', 'Mail view · Read messages or prepare a draft. Sending needs your approval.')
-	}
-	if (app === 'spreed') {
-		return t('fadenstack_agent', 'Talk view · Ask about this conversation or prepare a message.')
-	}
-	if (app === 'collectives') {
-		return t('fadenstack_agent', 'Collectives view · Read the page hierarchy or prepare a page change. Body editing stays in the native app.')
-	}
-	if (app === 'forms') {
-		return t('fadenstack_agent', 'Forms view · Prepare a private form or review a response before submitting it.')
-	}
-	if (app === 'notes') {
-		return t('fadenstack_agent', 'Notes view · Read notes or create a new one. Switch native editors to Preview before an automatic refresh.')
-	}
-	if (app === 'bookmarks') {
-		return t('fadenstack_agent', 'Bookmarks view · Read saved links or prepare a bookmark. Native URL fetching needs your approval.')
+	// The apps the chat reads: a hint only when it offers the app's read tool, a change only with a write tool (viewHint.ts).
+	const hint = viewHint(app, props.host.offeredTools)
+	if (hint !== undefined) {
+		return hint
 	}
 	if (app === 'flow') {
 		return t('fadenstack_agent', 'Personal Flow · Review blocked drafts or approve a rule change.')

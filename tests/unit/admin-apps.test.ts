@@ -42,7 +42,7 @@ describe('the card of an app the agent only reads', () => {
 			expect(notes!.textContent).toContain('The agent may read in Notes')
 			expect(notes!.textContent).not.toContain('propose changes')
 			expect(notes!.querySelector('.fadenstack-app__state')?.textContent?.trim()).toBe('Read only')
-			expect(notes!.textContent).toContain('Enter personal for each person\'s own notes.')
+			expect(notes!.textContent).toContain('Enter personal for the notes each person sees in Notes, including shared ones.')
 			expect(notes!.querySelector('svg path')?.getAttribute('d')).toBeTruthy()
 			// An app that may write keeps its switch.
 			expect(card(root, 'Talk')!.textContent).toContain('The agent may propose changes in Talk')
@@ -134,7 +134,7 @@ describe('the card of an app the agent only reads', () => {
 			const bookmarks = card(root, 'Bookmarks')!
 			expect(bookmarks.textContent).toContain('The agent may read in Bookmarks')
 			expect(bookmarks.textContent).not.toContain('propose changes')
-			expect(bookmarks.textContent).toContain('Enter personal for each person\'s own bookmarks.')
+			expect(bookmarks.textContent).toContain('Enter personal for the bookmarks each person sees in Bookmarks, including those in shared folders.')
 			expect(bookmarks.querySelector('svg path')?.getAttribute('d')).toBeTruthy()
 			expect(bookmarks.querySelector('.fadenstack-app__version')?.textContent).toContain('Bookmarks 15.4.0 is installed')
 		} finally { unmount() }

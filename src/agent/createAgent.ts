@@ -195,6 +195,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	#refusalTurn: unknown
 	#closed = false
 	#writeBlocked = false
+	/** The tools the last request offered (offeredTools). */
+	#lastOffered: string[] | undefined
 	#include: boolean | undefined
 	#prepareError: unknown
 	#providerCompletion: string | undefined
@@ -713,7 +715,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						this.#stopForRefusal(error)
 						throw error
 					}
-					const available = this.#scope ? [...this.#scope.offeredTools.filter((name) => !this.#providerReads || !['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(name)?.subsystem ?? '')), ...(this.#providerReads?.offeredTools ?? [])] : undefined
+					const available = this.#scope ? this.#offeredNow(this.#scope) : undefined
+					if (available) {
+						this.#lastOffered = available
+					}
 					// The person's time zone and local time, once per turn, in the turn's last user message (timeNote.ts): the
 					// rounds of a turn and the turns before keep the prompt's start, so vLLM reuses what it computed.
 					const turn = this.chat.turns.at(-1)?.id
@@ -1165,6 +1170,25 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	}
 
 	/** Metadata for presentation only: tools still resolve and authorize their frozen turn context. */
+	/** The tools a request offers now: those of the scope, and for each app those its capabilities offer. */
+	#offeredNow(scope: TurnScope): string[] {
+		return [...scope.offeredTools.filter((name) => !this.#providerReads || !['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(name)?.subsystem ?? '')), ...(this.#providerReads?.offeredTools ?? [])]
+	}
+
+	/**
+	 * The tools the chat offers, for the hint above the text field: during a turn those of its requests, then those of the
+	 * last turn. Before the first turn: the read tools of the apps turned on, as a change is named only once offered.
+	 */
+	get offeredTools(): readonly string[] {
+		if (this.#scope) {
+			return this.#offeredNow(this.#scope)
+		}
+		return this.#lastOffered ?? (this.config.providerReadsEnabled
+			? (this.config.scopePolicy?.tools ?? []).filter((name) => fileCapability(name)?.risk === 'read'
+				&& (this.config.providerSections ?? []).includes(fileCapability(name)?.subsystem ?? ''))
+			: [])
+	}
+
 	get turnContext(): FileContext | undefined { return this.#active }
 	get selectionIncluded(): boolean { return this.#attachment?.sends ?? false }
 	get contextAttachment(): AttachmentViewModel | undefined { return this.#attachment }
