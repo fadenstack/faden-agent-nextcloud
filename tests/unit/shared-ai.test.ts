@@ -78,6 +78,11 @@ describe('shared AI instructions name an app only when its tool is offered', () 
 		expect(sharedAiInstructions(['nc_read_file'])).not.toMatch(/notes/i)
 	})
 
+	it('names forms with the Forms read tool, and not without it', () => {
+		expect(sharedAiInstructions(['nc_read_file', 'nc_forms_read'])).toContain('In this chat you can read files and forms.')
+		expect(sharedAiInstructions(['nc_read_file'])).not.toMatch(/form/i)
+	})
+
 	it('names bookmarks with the Bookmarks read tool, and not without it', () => {
 		expect(sharedAiInstructions(['nc_read_file', 'nc_bookmarks_read'])).toContain('In this chat you can read files and bookmarks.')
 		expect(sharedAiInstructions(['nc_read_file'])).not.toMatch(/bookmark/i)
