@@ -27,17 +27,29 @@ if (first === '--check') {
 	console.log(version)
 } else if (first && SEMVER.test(first)) {
 	const before = (await read())['package.json']
+	// The first `count` matches change; a later one stays, such as a package in the lock with the app's own version.
 	const swap = (text, pattern, count = 1) => {
 		let left = count
-		const changed = text.replace(pattern, (...m) => left-- > 0 ? m[1] + first + m[2] : m[0])
+		const changed = text.replace(pattern, (...m) => {
+			if (left === 0) return m[0]
+			left--
+			return m[1] + first + m[2]
+		})
 		if (left !== 0) throw new Error('Version not found in the expected place.')
 		return changed
 	}
 	const escaped = before.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-	await writeFile('package.json', swap(await readFile('package.json', 'utf8'), /("version":\s*")[^"]+(")/g))
-	await writeFile('package-lock.json', swap(await readFile('package-lock.json', 'utf8'), new RegExp(`("version":\\s*")${escaped}(")`, 'g'), 2))
-	await writeFile('appinfo/info.xml', swap(await readFile('appinfo/info.xml', 'utf8'), /(<version>)[^<]+(<\/version>)/g))
-	await writeFile('src/version.ts', swap(await readFile('src/version.ts', 'utf8'), /(export const APP_VERSION = ')[^']+(')/g))
+	// The lock's root comes first: its own version, then the root package's.
+	const changes = {
+		'package.json': [/("version":\s*")[^"]+(")/g],
+		'package-lock.json': [new RegExp(`("version":\\s*")${escaped}(")`, 'g'), 2],
+		'appinfo/info.xml': [/(<version>)[^<]+(<\/version>)/g],
+		'src/version.ts': [/(export const APP_VERSION = ')[^']+(')/g],
+	}
+	// Every file's new text first: nothing is written unless all four places are found.
+	const texts = {}
+	for (const [file, [pattern, count]] of Object.entries(changes)) texts[file] = swap(await readFile(file, 'utf8'), pattern, count)
+	for (const [file, text] of Object.entries(texts)) await writeFile(file, text)
 	const after = await read()
 	if (new Set(Object.values(after)).size !== 1) throw new Error('Not all places changed: ' + JSON.stringify(after))
 	console.log(`${before} -> ${first}`)
