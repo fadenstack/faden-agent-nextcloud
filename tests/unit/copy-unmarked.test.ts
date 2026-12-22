@@ -411,3 +411,57 @@ describe('the organisation\'s policy "refuse", never read because its route fail
 		} finally { run.host.stop(); await run.host.dispose() }
 	})
 })
+
+/** A browser's IndexedDB that names each database opened and opens none: what the panel would keep, it cannot. */
+function recordingIndexedDb(opened: string[]) {
+	const request = (fail: boolean) => {
+		const r: { error: DOMException | null, result: unknown, onsuccess: ((event: unknown) => void) | null, onerror: ((event: unknown) => void) | null, onblocked: ((event: unknown) => void) | null, onupgradeneeded: ((event: unknown) => void) | null } =
+			{ error: null, result: undefined, onsuccess: null, onerror: null, onblocked: null, onupgradeneeded: null }
+		setTimeout(() => {
+			if (fail) {
+				r.error = new DOMException('The browser did not open the database.', 'UnknownError')
+				r.onerror?.({})
+			} else {
+				r.onsuccess?.({ oldVersion: 0 })
+			}
+		}, 0)
+		return r
+	}
+	return {
+		open: (name: string) => {
+			opened.push(name)
+			return request(true)
+		},
+		deleteDatabase: () => request(false),
+		databases: async () => [],
+	}
+}
+
+describe('the organisation\'s marking rule, kept for this panel only', () => {
+	it.each(['server', 'own'] as Mode[])('%s mode: no database for the marking rule is made or written, after a copy, a saved chat and a sign-out', async (mode) => {
+		const opened: string[] = []
+		vi.stubGlobal('indexedDB', recordingIndexedDb(opened))
+		const run = fixture(mode, SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			await run.act('copy')
+			await run.act('file')
+		} finally { run.host.stop(); await run.host.dispose() }
+		expect(opened.filter((name) => name.startsWith('fadenstack-provenance-policy'))).toEqual([])
+	})
+
+	it.each(['records503', 'recordsLost'] as Fault[])('refuses a copy and a saved chat without their signed record, when no rule was ever read (%s)', async (fault) => {
+		const run = fixture('server', SHORT)
+		try {
+			// The organisation's rule never comes: its route fails from the start, and nothing was kept before.
+			run.state.policyFault = fault
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = fault
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			expect(await run.act('file')).toEqual({ result: strings.exportRefused })
+			expect(run.host.copyNotes.unmarked).toBe(0)
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+})

@@ -9,7 +9,7 @@ import { browserChatServices, browserSaveFile } from '@fadenstack/ui-web'
 import { SelectedContext } from '../integrations/nextcloud/context.ts'
 import { nativeProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import type { ProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
-import { markStringsFor, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
+import { markStringsFor, MemoryKeptPolicies, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
 import { relayEndpoint, relayFetch, relayReport } from '../integrations/nextcloud/relay.ts'
 import { checkedAnswer } from './answerEnd.ts'
 import type { SharedAiPanelView } from '../integrations/nextcloud/relay.ts'
@@ -889,8 +889,11 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			// organisation's server, in the panel's language. Native writes keep their own marking below. With shared AI the
 			// record is signed in this browser (SharedAiMarks), and a copy that leaves without its mark gets the panel's note.
 			// With the organisation's server such a copy is refused (#markCopy).
+			// The last marking rule each server gave stays in this panel's memory only: nothing of it is written in the browser,
+			// and no rule passes from one person to the next. Without a rule read, a copy needs its signed record.
 			.use(provenanceModule({
 				strings: () => markStringsFor(this.chat.language === 'auto' ? language : this.chat.language),
+				keptPolicies: new MemoryKeptPolicies(),
 				...(this.marks ? { backend: this.marks, observers: [unmarkedCopies(() => this.#copyUnmarked())] } : {}),
 			}))
 			.useApprovals({
