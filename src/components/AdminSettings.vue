@@ -88,6 +88,7 @@ const ICONS: Record<string, string> = {
 	notes: 'M19 5v9h-5v5H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zm-7 11H7v-2h5v2zm5-4H7V8h10v2z',
 	deck: 'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM8 18H4V6h4v12zm6 0h-4V6h4v12zm6 0h-4V6h4v12z',
 	bookmarks: 'M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2zm0 15-5-2.18L7 18V5h10v13z',
+	forms: 'M19 3h-4.18C14.4 1.84 13.3 1 12 1s-2.4.84-2.82 2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 16H5V5h2v3h10V5h2v14zM7 10h10v2H7zm0 4h7v2H7z',
 }
 
 function appName(name: string): string {
@@ -100,6 +101,7 @@ function appName(name: string): string {
 		notes: t('fadenstack_agent', 'Notes'),
 		deck: t('fadenstack_agent', 'Deck'),
 		bookmarks: t('fadenstack_agent', 'Bookmarks'),
+		forms: t('fadenstack_agent', 'Forms'),
 	} as Record<string, string>)[name] ?? name
 }
 
@@ -113,6 +115,7 @@ function collectionLabel(name: string): string {
 		notes: t('fadenstack_agent', 'Notes'),
 		deck: t('fadenstack_agent', 'Boards'),
 		bookmarks: t('fadenstack_agent', 'Bookmarks'),
+		forms: t('fadenstack_agent', 'Forms'),
 	} as Record<string, string>)[name] ?? ''
 }
 
@@ -128,6 +131,9 @@ function collectionHelp(name: string): string {
 	}
 	if (name === 'bookmarks') {
 		return t('fadenstack_agent', 'Enter personal for each person\'s own bookmarks.')
+	}
+	if (name === 'forms') {
+		return t('fadenstack_agent', 'Enter personal for the forms each person owns and those shared with them.')
 	}
 	if (name === 'deck') {
 		return t('fadenstack_agent', 'Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.')

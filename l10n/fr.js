@@ -565,5 +565,7 @@ OC.L10N.register("fadenstack_agent", {
   "Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.": "Saisissez personal pour les tableaux que chaque personne peut ouvrir. Pour restreindre, saisissez des ID de tableaux, séparés par des virgules.",
   "Bookmarks": "Signets",
   "Enter personal for each person's own bookmarks.": "Saisissez personal pour les signets de chaque personne.",
+  "Forms": "Formulaires",
+  "Enter personal for the forms each person owns and those shared with them.": "Saisissez personal pour les formulaires de chaque personne et ceux partagés avec elle.",
   "A source used earlier in this chat changed. Start a new chat to go on.": "Une source utilisée plus tôt dans cette conversation a changé. Commencez une nouvelle conversation pour continuer."
 }, "nplurals=2; plural=(n > 1);");
