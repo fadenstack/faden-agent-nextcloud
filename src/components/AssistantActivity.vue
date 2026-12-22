@@ -19,7 +19,8 @@ function dismiss() { props.runtime?.workspace.dismissReceipt() }
 </script>
 
 <template>
-	<aside v-if="busy || latest"
+	<!-- Off the screen with the chat (runtime.ts, hidden): the bar names the file of the last change. -->
+	<aside v-if="(busy || latest) && !runtime?.state.hidden"
 		class="fadenstack-activity"
 		:class="{ 'fadenstack-activity--chat-open': open }"
 		:aria-label="t('fadenstack_agent', 'Assistant activity')">

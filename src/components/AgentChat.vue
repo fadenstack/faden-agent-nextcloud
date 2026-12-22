@@ -32,8 +32,10 @@ import { currentEngineSurface } from '../workspace/engineSurface.ts'
 import '../styles/nextcloud.css'
 
 // `context` stays declared so the panel's binding does not fall through as an attribute; drop both after 8 Dec.
+// hidden: the chat is off the screen (five minutes without an answer from Nextcloud, runtime.ts). Its dialogs are
+// teleported out of the panel, so they leave the screen here too, and come back with the chat.
 // eslint-disable-next-line vue/no-unused-properties
-const props = defineProps<{ host: NextcloudAgent, context?: FileContext, loadingContext?: boolean, documentContext?: boolean, contextError?: string }>()
+const props = defineProps<{ host: NextcloudAgent, context?: FileContext, loadingContext?: boolean, documentContext?: boolean, contextError?: string, hidden?: boolean }>()
 const emit = defineEmits<{ 'signed-out': [] }>()
 const chat = props.host.chat
 const version = useObservable(chat)
@@ -397,8 +399,8 @@ function openSourceCode() {
 				</button>
 			</template>
 		</ChatPanel>
-		<ActionHistory v-if="actionsOpen" :host="host" @close="actionsOpen = false" />
-		<NcDialog v-if="myDataOpen"
+		<ActionHistory v-if="actionsOpen && !hidden" :host="host" @close="actionsOpen = false" />
+		<NcDialog v-if="myDataOpen && !hidden"
 			:open="true"
 			:name="chat.strings.myDataTitle"
 			@update:open="myDataOpen = $event; chat.requestComposerFocus()">
@@ -406,14 +408,14 @@ function openSourceCode() {
 				<MyDataSettings :settings="host.myData" :theme="theme" />
 			</div>
 		</NcDialog>
-		<SendForMeSettings v-if="sendForMeOpen && host.files.sendForMe"
+		<SendForMeSettings v-if="sendForMeOpen && host.files.sendForMe && !hidden"
 			:api="host.files.sendForMe"
 			:initial="host.config.sendForMe"
 			@close="sendForMeOpen = false; chat.requestComposerFocus()" />
-		<EngineConnections v-if="!shared && engineConnectionsOpen && host.files.nativeProviders"
+		<EngineConnections v-if="!shared && engineConnectionsOpen && host.files.nativeProviders && !hidden"
 			:api="host.files.nativeProviders"
 			@close="engineConnectionsOpen = false; chat.requestComposerFocus()" />
-		<AssistantDetails v-if="detailsOpen"
+		<AssistantDetails v-if="detailsOpen && !hidden"
 			:title="chat.title"
 			:server-url="host.config.serverUrl"
 			:agent="host.config.agent"

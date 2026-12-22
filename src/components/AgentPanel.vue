@@ -233,6 +233,7 @@ onUnmounted(() => {
 				<AgentChat v-show="!runtime.state.hidden"
 					:key="runtime.state.host.config.binding + (runtime.state.host.tokens?.deviceId ?? '')"
 					:host="runtime.state.host"
+					:hidden="runtime.state.hidden"
 					:context="selected"
 					:loading-context="loadingContext"
 					:document-context="!!documentName"

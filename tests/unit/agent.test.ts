@@ -5,7 +5,7 @@ import { FakeGateway } from '../helpers/gateway071.ts'
 import { FakeGateway as LegacyGateway } from '@fadenstack/testing'
 import { MemoryAuditLog } from '@fadenstack/agents'
 import { ApprovalPart } from '@fadenstack/ui'
-import { createApp, markRaw, nextTick } from 'vue'
+import { createApp, h, markRaw, nextTick, ref } from 'vue'
 import AgentChat from '../../src/components/AgentChat.vue'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
 import { APP_VERSION } from '../../src/version.ts'
@@ -1140,6 +1140,31 @@ describe('The SDK panel in Nextcloud', () => {
 			await until(() => expect(trigger.getAttribute('aria-expanded')).toBe('false'))
 			await until(() => expect(document.activeElement).toBe(trigger))
 			expect(gateway.modelCalls).toHaveLength(0)
+		} finally { app.unmount(); root.remove(); await host.dispose(); vi.unstubAllGlobals() }
+	})
+
+	it('takes an open dialog off the screen while the chat is hidden, and brings it back with the chat', async () => {
+		vi.stubGlobal('ResizeObserver', class {
+
+			observe() {} disconnect() {}
+
+		})
+		const { host } = fixture()
+		await host.signIn('alice', 'test')
+		host.offerSelection(await host.selection.select(2))
+		const hidden = ref(false)
+		const root = document.createElement('div')
+		document.body.append(root)
+		// The dialogs are teleported out of the panel, so hiding the chat does not reach them on its own.
+		const app = createApp({ render: () => h(AgentChat, { host: markRaw(host), context: selected, hidden: hidden.value }) })
+		app.mount(root)
+		try {
+			root.querySelector<HTMLButtonElement>('[aria-label="Assistant details"]')!.click()
+			await until(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('source.md'))
+			hidden.value = true
+			await until(() => expect(document.querySelector('[role="dialog"]')).toBeNull())
+			hidden.value = false
+			await until(() => expect(document.querySelector('[role="dialog"]')?.textContent).toContain('source.md'))
 		} finally { app.unmount(); root.remove(); await host.dispose(); vi.unstubAllGlobals() }
 	})
 
