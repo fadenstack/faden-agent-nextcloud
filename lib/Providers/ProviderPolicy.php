@@ -97,8 +97,8 @@ final class ProviderPolicy {
 		}
 		$policy = $this->parsePolicy($provider, $audit);
 		foreach ($policy['collections'] as $id) {
-			// Personal (Deck): the boards Deck lists for the signed-in person now (DeckRead).
-			if (!($provider === 'deck' && $id === 'personal') && !preg_match('/^[1-9][0-9]{0,14}$/D', $id)) {
+			// Personal: the boards Deck and the tables Tables list for the signed-in person now (DeckRead, TablesRead).
+			if ($id !== 'personal' && !preg_match('/^[1-9][0-9]{0,14}$/D', $id)) {
 				throw new Problem('Use numeric native collection identifiers.', 503);
 			}
 		}

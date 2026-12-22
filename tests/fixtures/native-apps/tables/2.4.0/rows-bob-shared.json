@@ -1,0 +1,63 @@
+{
+	"version": "2.4.0",
+	"path": "/index.php/apps/tables/api/1/tables/1/rows?limit=2&offset=0",
+	"status": 200,
+	"body": [
+		{
+			"id": 1,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:32:55",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:32:55",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 000"
+				},
+				{
+					"columnId": 2,
+					"value": 0
+				}
+			],
+			"dataByAlias": {
+				"column_1": {
+					"columnId": 1,
+					"value": "Supplier 000"
+				},
+				"column_2": {
+					"columnId": 2,
+					"value": 0
+				}
+			}
+		},
+		{
+			"id": 2,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:32:55",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:32:55",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 001"
+				},
+				{
+					"columnId": 2,
+					"value": 1
+				}
+			],
+			"dataByAlias": {
+				"column_1": {
+					"columnId": 1,
+					"value": "Supplier 001"
+				},
+				"column_2": {
+					"columnId": 2,
+					"value": 1
+				}
+			}
+		}
+	]
+}

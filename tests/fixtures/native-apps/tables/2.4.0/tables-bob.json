@@ -1,0 +1,130 @@
+{
+	"version": "2.4.0",
+	"path": "/index.php/apps/tables/api/1/tables",
+	"status": 200,
+	"body": [
+		{
+			"id": 3,
+			"uuid": "01a29b2a-bceb-760f-a6e3-6f9230080e25",
+			"title": "Welcome to Nextcloud Tables!",
+			"emoji": "🚀",
+			"ownership": "bob",
+			"ownerDisplayName": "Bob",
+			"createdBy": "bob",
+			"createdAt": "2026-12-22 00:33:19",
+			"lastEditBy": "bob",
+			"lastEditAt": "2026-12-22 00:33:19",
+			"archived": false,
+			"isShared": false,
+			"favorite": false,
+			"onSharePermissions": {
+				"read": true,
+				"create": false,
+				"update": false,
+				"delete": false,
+				"manage": false
+			},
+			"hasShares": false,
+			"rowsCount": 7,
+			"columnsCount": 4,
+			"description": "",
+			"views": [
+				{
+					"id": 1,
+					"uuid": "01a29b2a-bdee-7322-8c2a-7fe8294197bf",
+					"tableId": 3,
+					"title": "Check yourself!",
+					"technicalName": "view_1",
+					"description": "",
+					"emoji": "🏁",
+					"ownership": "bob",
+					"createdBy": "bob",
+					"createdAt": "2026-12-22 00:33:19",
+					"lastEditBy": "bob",
+					"lastEditAt": "2026-12-22 00:33:19",
+					"columns": [
+						3,
+						4,
+						5
+					],
+					"columnSettings": [
+						{
+							"columnId": 3,
+							"order": 0,
+							"readonly": false,
+							"mandatory": false
+						},
+						{
+							"columnId": 4,
+							"order": 1,
+							"readonly": false,
+							"mandatory": false
+						},
+						{
+							"columnId": 5,
+							"order": 2,
+							"readonly": false,
+							"mandatory": false
+						}
+					],
+					"sort": [],
+					"isShared": false,
+					"favorite": false,
+					"onSharePermissions": null,
+					"hasShares": false,
+					"rowsCount": 6,
+					"ownerDisplayName": "Bob",
+					"isFederated": false,
+					"sidebarOrder": null,
+					"layout": "table",
+					"viewSettings": {
+						"cardBackgroundSource": null,
+						"cardTitleSource": null
+					},
+					"filter": [
+						[
+							{
+								"columnId": 6,
+								"operator": "is-equal",
+								"value": "@unchecked"
+							}
+						]
+					]
+				}
+			],
+			"columnOrder": [],
+			"sort": [],
+			"isFederated": false
+		},
+		{
+			"id": 1,
+			"uuid": "01a29b2a-5c8f-7b38-9e10-5dbd7008cf4e",
+			"title": "Suppliers",
+			"emoji": "📋",
+			"ownership": "alice",
+			"ownerDisplayName": "Alice",
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:32:54",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:32:54",
+			"archived": false,
+			"isShared": true,
+			"favorite": false,
+			"onSharePermissions": {
+				"read": true,
+				"create": false,
+				"update": false,
+				"delete": false,
+				"manage": false
+			},
+			"hasShares": false,
+			"rowsCount": 120,
+			"columnsCount": 2,
+			"description": "",
+			"views": [],
+			"columnOrder": [],
+			"sort": [],
+			"isFederated": false
+		}
+	]
+}

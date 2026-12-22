@@ -11,7 +11,7 @@ final class NativeRequest {
 	/** What the server takes from an app's list. Only the part of it the answer names goes to the AI (NativeList). */
 	public const LIST_BYTES = 4194304;
 	/** The read operations that answer with a list; they may use LIST_BYTES. */
-	private const LISTS = ['content' => ['list', 'list_shared', 'pages', 'trash', 'questions'], 'structured' => ['columns', 'rows', 'stacks', 'boards']];
+	private const LISTS = ['content' => ['list', 'list_shared', 'pages', 'trash', 'questions'], 'structured' => ['columns', 'rows', 'stacks', 'boards', 'tables']];
 	private function __construct(
 		public readonly string $actor,
 		public readonly string $method,
@@ -273,17 +273,21 @@ final class NativeRequest {
 	}
 
 	/** Public native app APIs only. The caller cannot choose a URL, method or header. */
-	public static function structured(string $actor, string $provider, string $operation, int $collection, int $item = 0, int $stack = 0, array $payload = []): self {
-		// Deck's list of the person's boards is the one request without a collection.
-		$boards = $provider === 'deck' && $operation === 'boards';
+	public static function structured(string $actor, string $provider, string $operation, int $collection, int $item = 0, int $stack = 0, array $payload = [], int $offset = 0): self {
+		// The person's Deck boards and their tables are the requests without a collection.
+		$boards = ($provider === 'deck' && $operation === 'boards') || ($provider === 'tables' && $operation === 'tables');
 		if (($boards ? $collection !== 0 : $collection < 1) || $collection > 999999999999999 || $item < 0 || $stack < 0) {
 			throw new Problem('Invalid native identifier.', 400);
+		}
+		if ($offset < 0 || $offset > 1000000 || ($offset > 0 && !($provider === 'tables' && $operation === 'rows'))) {
+			throw new Problem('Invalid native offset.', 400);
 		}
 		if ($provider === 'tables') {
 			$base = '/apps/tables/api/1';
 			[$method, $path] = match ($operation) {
-				'metadata' => ['GET', "/tables/{$collection}"], 'columns' => ['GET', "/tables/{$collection}/columns"],
-				'rows' => ['GET', "/tables/{$collection}/rows?limit=101&offset=0"],
+				'tables' => ['GET', '/tables'], 'metadata' => ['GET', "/tables/{$collection}"], 'columns' => ['GET', "/tables/{$collection}/columns"],
+				// 101 rows from the offset: one more than an answer gives, to tell whether there are more.
+				'rows' => ['GET', "/tables/{$collection}/rows?limit=101&offset={$offset}"],
 				'row' => ['GET', "/rows/{$item}"], 'add_column' => ['POST', "/tables/{$collection}/columns"],
 				'add_row' => ['POST', "/tables/{$collection}/rows"], 'update_row' => ['PUT', "/rows/{$item}"],
 				'delete_row' => ['DELETE', "/rows/{$item}"], default => throw new Problem('Unsupported Tables operation.', 400),

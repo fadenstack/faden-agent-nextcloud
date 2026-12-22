@@ -1,0 +1,61 @@
+{
+	"version": "1.0.10",
+	"path": "/index.php/apps/tables/api/1/tables/1/rows?limit=101&offset=100",
+	"status": 200,
+	"body": [
+		{
+			"id": 101,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:28:59",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:28:59",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 100"
+				},
+				{
+					"columnId": 2,
+					"value": 100
+				}
+			]
+		},
+		{
+			"id": 102,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:28:59",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:28:59",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 101"
+				},
+				{
+					"columnId": 2,
+					"value": 101
+				}
+			]
+		},
+		{
+			"id": 103,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:28:59",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:28:59",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 102"
+				},
+				{
+					"columnId": 2,
+					"value": 102
+				}
+			]
+		}
+	]
+}

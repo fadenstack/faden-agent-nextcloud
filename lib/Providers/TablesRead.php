@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\FadenstackAgent\Providers;
+
+use OCA\FadenstackAgent\Service\Problem;
+
+/**
+ * Reading Tables. The person's tables are the ones Tables lists for them now ("personal"); an administrator can narrow
+ * them to listed table IDs. A table gives its columns and up to 100 rows from `offset` on, fewer when they do not fit in
+ * one answer (NativeList::BYTES). Only named fields leave the server: never user IDs, owners or share rights, and not the
+ * cells of a people column, which hold user IDs.
+ *
+ * ASVS 5.0 V8.2.1: access is checked against Tables' own list on each read. ASVS 5.0 V15.3.1: only the fields the tool needs.
+ */
+final class TablesRead {
+	private const ARGS = ['tableId', 'offset'];
+	private const TABLE = ['id' => 'id', 'title' => 'string'];
+	/** The most rows one answer gives. */
+	public const ROWS = 100;
+
+	public function __construct(
+		private StructuredAuthority $native,
+	) {
+	}
+
+	/** @return array{snapshot: array<string, mixed>, resource: array<string, mixed>} */
+	public function read(array $args): array {
+		if (array_diff(array_keys($args), self::ARGS) !== []) {
+			throw new Problem('Use only tableId and offset.', 400);
+		}
+		$selection = [];
+		if (array_key_exists('tableId', $args)) {
+			$selection['tableId'] = self::id($args['tableId']);
+		}
+		if (array_key_exists('offset', $args)) {
+			if (!isset($selection['tableId'])) {
+				throw new Problem('Ask for rows together with their tableId.', 400);
+			}
+			if (!is_int($args['offset']) || $args['offset'] < 0 || $args['offset'] > 1000000) {
+				throw new Problem('Use an offset from 0 to 1000000.', 400);
+			}
+			$selection['offset'] = $args['offset'];
+		}
+		$policy = $this->native->policy('tables');
+		$personal = in_array('personal', $policy['collections'], true);
+		$inScope = static fn (array $table): bool => $personal || in_array((string)$table['id'], $policy['collections'], true);
+		$tables = NativeList::entries($this->native->request($policy, 'tables', 'tables', 0));
+		if (!isset($selection['tableId'])) {
+			$shown = array_values(array_filter($tables, $inScope));
+			$snapshot = NativeList::answer('tables', NativeList::part(NativeFields::list($shown, self::TABLE)), count($tables) - count($shown),
+				'There are more tables than the 50 shown. Ask for a table by its tableId.');
+			return $this->answer($policy, 'personal', $selection, $snapshot);
+		}
+		$id = $selection['tableId'];
+		$table = array_values(array_filter($tables, static fn (array $table): bool => $table['id'] === $id))[0] ?? null;
+		if ($table === null) {
+			throw new Problem('This table is not among your tables.', 404);
+		}
+		if (!$inScope($table)) {
+			throw new Problem('This table is outside the configured scope.', 403);
+		}
+		$columns = NativeList::entries($this->native->request($policy, 'tables', 'columns', $id));
+		$named = [];
+		$types = [];
+		$labels = [];
+		foreach ($columns as $column) {
+			if (($column['tableId'] ?? null) !== $id) {
+				throw new Problem('Malformed native column membership.', 503);
+			}
+			$value = NativeFields::pick($column, ['id' => 'id', 'title' => 'string', 'type' => 'string', 'subtype' => '?string']);
+			$type = $value['type'] . ($value['subtype'] === null || $value['subtype'] === '' ? '' : '-' . $value['subtype']);
+			$named[] = ['id' => $value['id'], 'title' => $value['title'], 'type' => $type];
+			$types[$value['id']] = $value['type'];
+			if ($value['type'] === 'selection') {
+				$labels[$value['id']] = array_column(NativeFields::list($column['selectionOptions'] ?? [], ['id' => 'id', 'label' => 'string']), 'label', 'id');
+			}
+		}
+		$offset = $selection['offset'] ?? 0;
+		$rows = NativeList::entries($this->native->request($policy, 'tables', 'rows', $id, offset: $offset));
+		$people = false;
+		$values = [];
+		foreach (array_slice($rows, 0, self::ROWS) as $row) {
+			if (($row['tableId'] ?? null) !== $id) {
+				throw new Problem('Malformed native row membership.', 503);
+			}
+			$cells = [];
+			foreach (NativeList::entries($row['data'] ?? null, 'columnId') as $cell) {
+				$column = ContentAuthority::id($cell['columnId']);
+				if (!isset($types[$column]) || !array_key_exists('value', $cell)) {
+					throw new Problem('Malformed native cell membership.', 503);
+				}
+				if ($types[$column] === 'usergroup') {
+					$people = true;
+					continue;
+				}
+				$cells[] = ['column' => $column, 'value' => self::cell($cell['value'], $labels[$column] ?? null)];
+			}
+			$values[] = ['id' => ContentAuthority::id($row['id'] ?? null), 'cells' => $cells];
+		}
+		$head = ['table' => NativeFields::pick($table, self::TABLE), 'columns' => $named];
+		[$shown, $cut] = self::fit($head, $values);
+		$notes = [];
+		if (count($rows) > count($shown)) {
+			$notes[] = count($shown) === self::ROWS
+				? 'The table has more rows than the 100 shown. Ask again with offset ' . ($offset + self::ROWS) . ' to go on.'
+				: 'The table has more rows than the ' . count($shown) . ' shown, as more do not fit in one answer. Ask again with offset ' . ($offset + count($shown)) . ' to go on.';
+		}
+		if ($cut !== null) {
+			$notes[] = 'Long cells in row ' . $cut . ' are cut, and end with "…".';
+		}
+		if ($people) {
+			$notes[] = 'The cells of people columns are not shown.';
+		}
+		$snapshot = $head + ['rows' => $shown, 'complete' => count($rows) <= count($shown), 'withheld' => 0, 'note' => $notes ? implode(' ', $notes) : null];
+		return $this->answer($policy, (string)$id, $selection, $snapshot);
+	}
+
+	/** A cell's value: text, a number, a truth value or empty; a selection by its labels. */
+	private static function cell(mixed $value, ?array $labels): mixed {
+		if ($labels !== null && (is_int($value) || (is_array($value) && array_is_list($value)))) {
+			$named = array_map(static fn (mixed $option): string => is_int($option) && isset($labels[$option]) ? $labels[$option] : throw NativeFields::unexpected(),
+				is_int($value) ? [$value] : $value);
+			return is_int($value) ? $named[0] : $named;
+		}
+		if ($value === null || is_scalar($value)) {
+			return $value;
+		}
+		throw NativeFields::unexpected();
+	}
+
+	/**
+	 * The rows that fit in one answer, in order. A first row that does not fit alone has its longest texts cut until it
+	 * does. Returns the rows and the ID of a row that was cut.
+	 *
+	 * @return array{0: list<array<string, mixed>>, 1: ?int}
+	 */
+	private static function fit(array $head, array $rows): array {
+		$size = strlen(json_encode($head, JSON_THROW_ON_ERROR)) + 400;
+		$shown = [];
+		foreach ($rows as $row) {
+			$bytes = strlen(json_encode($row, JSON_THROW_ON_ERROR)) + 1;
+			if ($size + $bytes <= NativeList::BYTES) {
+				$shown[] = $row;
+				$size += $bytes;
+				continue;
+			}
+			if ($shown === []) {
+				return [[self::cut($row, NativeList::BYTES - $size)], $row['id']];
+			}
+			break;
+		}
+		return [$shown, null];
+	}
+
+	/** The row with its longest texts halved until it fits in `$room` bytes; each cut text ends with "…". */
+	private static function cut(array $row, int $room): array {
+		$cut = [];
+		while (strlen(json_encode($row, JSON_THROW_ON_ERROR)) + 6 * count($row['cells']) > $room) {
+			$longest = null;
+			$length = 1;
+			foreach ($row['cells'] as $i => $cell) {
+				if (is_string($cell['value']) && mb_strlen($cell['value']) > $length) {
+					$longest = $i;
+					$length = mb_strlen($cell['value']);
+				}
+			}
+			if ($longest === null) {
+				break;
+			}
+			$row['cells'][$longest]['value'] = mb_substr($row['cells'][$longest]['value'], 0, intdiv($length, 2));
+			$cut[$longest] = true;
+		}
+		foreach (array_keys($cut) as $i) {
+			$row['cells'][$i]['value'] .= '…';
+		}
+		return $row;
+	}
+
+	/** The answer with its source: the table (or "personal") and what was asked, so it can be read again the same way. */
+	private function answer(array $policy, string $collection, array $selection, array $snapshot): array {
+		if ($this->native->policy('tables')['policyVersion'] !== $policy['policyVersion']) {
+			throw new Problem('The native policy changed.', 409);
+		}
+		$filename = json_encode($selection ?: new \stdClass(), JSON_THROW_ON_ERROR);
+		return ['snapshot' => $snapshot, 'resource' => ['provider' => 'tables', 'collectionId' => $collection,
+			'resourceId' => 'nextcloud:tables:' . rtrim(strtr(base64_encode($collection . "\0" . $filename), '+/', '-_'), '='),
+			'revision' => StructuredProvider::digest([$policy['policyVersion'], $snapshot]), 'policyVersion' => $policy['policyVersion'],
+			'sourceClass' => $policy['sourceClass'], 'audience' => 'unknown', 'filename' => $filename]];
+	}
+
+	private static function id(mixed $value): int {
+		if (!is_int($value) || $value < 1 || $value > 999999999999999) {
+			throw new Problem('Use a positive native identifier.', 400);
+		}
+		return $value;
+	}
+}

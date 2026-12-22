@@ -197,10 +197,13 @@ final class StructuredProvider {
 			'audience' => $authority['audience'], 'policyVersion' => $policy['policyVersion']];
 		return ['snapshot' => $snapshot, 'resource' => $resource, 'authority' => $authority];
 	}
-	/** Deck answers by DeckRead, with the tool's arguments; a Tables read and a Deck board for a change keep the snapshot. */
+	/** Deck and Tables answer by DeckRead and TablesRead, with the tool's arguments; a change keeps the snapshot. */
 	public function read(string $provider, int $collectionId, array $args = []): array {
 		if ($provider === 'deck' && ($args !== [] || $collectionId === 0)) {
 			return (new DeckRead($this->native))->read($args);
+		}
+		if ($provider === 'tables' && ($args !== [] || $collectionId === 0)) {
+			return (new TablesRead($this->native))->read($args);
 		}
 		$value = $this->snapshot($provider, $collectionId);
 		return ['snapshot' => $value['snapshot'], 'resource' => $value['resource']];

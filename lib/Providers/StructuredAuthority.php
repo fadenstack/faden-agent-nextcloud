@@ -30,8 +30,8 @@ final class StructuredAuthority {
 		}
 		return $policy;
 	}
-	public function request(array $policy, string $provider, string $operation, int $id, int $item = 0, int $stack = 0, array $payload = []): array {
-		$response = $this->bridge->send(NativeRequest::structured($policy['actor'], $provider, $operation, $id, $item, $stack, $payload));
+	public function request(array $policy, string $provider, string $operation, int $id, int $item = 0, int $stack = 0, array $payload = [], int $offset = 0): array {
+		$response = $this->bridge->send(NativeRequest::structured($policy['actor'], $provider, $operation, $id, $item, $stack, $payload, $offset));
 		try {
 			$data = json_decode($response['body'], true, 64, JSON_THROW_ON_ERROR);
 		} catch (\Throwable) {

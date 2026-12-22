@@ -1,0 +1,103 @@
+{
+	"version": "1.0.10",
+	"path": "/index.php/apps/tables/api/1/tables",
+	"status": 200,
+	"body": [
+		{
+			"id": 3,
+			"title": "Welcome to Nextcloud Tables!",
+			"emoji": "🚀",
+			"ownership": "bob",
+			"ownerDisplayName": "Bob",
+			"createdBy": "bob",
+			"createdAt": "2026-12-22 00:29:04",
+			"lastEditBy": "bob",
+			"lastEditAt": "2026-12-22 00:29:04",
+			"archived": false,
+			"isShared": false,
+			"favorite": false,
+			"onSharePermissions": null,
+			"hasShares": false,
+			"rowsCount": 7,
+			"columnsCount": 4,
+			"views": [
+				{
+					"id": 1,
+					"tableId": 3,
+					"title": "Check yourself!",
+					"description": "",
+					"emoji": "🏁",
+					"ownership": "bob",
+					"createdBy": "bob",
+					"createdAt": "2026-12-22 00:29:04",
+					"lastEditBy": "bob",
+					"lastEditAt": "2026-12-22 00:29:04",
+					"columns": [],
+					"columnSettings": [
+						{
+							"columnId": 3,
+							"order": 0,
+							"readonly": false,
+							"mandatory": false
+						},
+						{
+							"columnId": 4,
+							"order": 1,
+							"readonly": false,
+							"mandatory": false
+						},
+						{
+							"columnId": 5,
+							"order": 2,
+							"readonly": false,
+							"mandatory": false
+						}
+					],
+					"sort": [],
+					"isShared": false,
+					"favorite": false,
+					"onSharePermissions": null,
+					"hasShares": false,
+					"rowsCount": 6,
+					"ownerDisplayName": "Bob",
+					"filter": [
+						[
+							{
+								"columnId": 6,
+								"operator": "is-equal",
+								"value": "@unchecked"
+							}
+						]
+					]
+				}
+			],
+			"description": ""
+		},
+		{
+			"id": 1,
+			"title": "Suppliers",
+			"emoji": "📋",
+			"ownership": "alice",
+			"ownerDisplayName": "Alice",
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:28:32",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:28:32",
+			"archived": false,
+			"isShared": true,
+			"favorite": false,
+			"onSharePermissions": {
+				"read": true,
+				"create": false,
+				"update": false,
+				"delete": false,
+				"manage": false
+			},
+			"hasShares": false,
+			"rowsCount": 120,
+			"columnsCount": 2,
+			"views": [],
+			"description": ""
+		}
+	]
+}

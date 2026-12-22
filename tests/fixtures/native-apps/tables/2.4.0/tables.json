@@ -1,0 +1,67 @@
+{
+	"version": "2.4.0",
+	"path": "/index.php/apps/tables/api/1/tables",
+	"status": 200,
+	"body": [
+		{
+			"id": 1,
+			"uuid": "01a29b2a-5c8f-7b38-9e10-5dbd7008cf4e",
+			"title": "Suppliers",
+			"emoji": "📋",
+			"ownership": "alice",
+			"ownerDisplayName": "Alice",
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:32:54",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:32:54",
+			"archived": false,
+			"isShared": false,
+			"favorite": false,
+			"onSharePermissions": {
+				"read": true,
+				"create": false,
+				"update": false,
+				"delete": false,
+				"manage": false
+			},
+			"hasShares": true,
+			"rowsCount": 120,
+			"columnsCount": 2,
+			"description": "",
+			"views": [],
+			"columnOrder": [],
+			"sort": [],
+			"isFederated": false
+		},
+		{
+			"id": 2,
+			"uuid": "01a29b2a-5d6e-7148-9218-63e76c14b0d3",
+			"title": "Private numbers",
+			"emoji": "📋",
+			"ownership": "alice",
+			"ownerDisplayName": "Alice",
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:32:54",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:32:54",
+			"archived": false,
+			"isShared": false,
+			"favorite": false,
+			"onSharePermissions": {
+				"read": true,
+				"create": false,
+				"update": false,
+				"delete": false,
+				"manage": false
+			},
+			"hasShares": false,
+			"rowsCount": 0,
+			"columnsCount": 0,
+			"description": "",
+			"views": [],
+			"columnOrder": [],
+			"sort": [],
+			"isFederated": false
+		}
+	]
+}

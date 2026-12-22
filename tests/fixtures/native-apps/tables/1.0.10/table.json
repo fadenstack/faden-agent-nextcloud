@@ -1,0 +1,25 @@
+{
+	"version": "1.0.10",
+	"path": "/index.php/apps/tables/api/1/tables/1",
+	"status": 200,
+	"body": {
+		"id": 1,
+		"title": "Suppliers",
+		"emoji": "📋",
+		"ownership": "alice",
+		"ownerDisplayName": "Alice",
+		"createdBy": "alice",
+		"createdAt": "2026-12-22 00:28:32",
+		"lastEditBy": "alice",
+		"lastEditAt": "2026-12-22 00:28:32",
+		"archived": false,
+		"isShared": false,
+		"favorite": false,
+		"onSharePermissions": null,
+		"hasShares": true,
+		"rowsCount": 120,
+		"columnsCount": 2,
+		"views": [],
+		"description": ""
+	}
+}

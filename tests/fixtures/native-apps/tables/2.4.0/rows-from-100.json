@@ -1,0 +1,91 @@
+{
+	"version": "2.4.0",
+	"path": "/index.php/apps/tables/api/1/tables/1/rows?limit=101&offset=100",
+	"status": 200,
+	"body": [
+		{
+			"id": 101,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:33:14",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:33:14",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 100"
+				},
+				{
+					"columnId": 2,
+					"value": 100
+				}
+			],
+			"dataByAlias": {
+				"column_1": {
+					"columnId": 1,
+					"value": "Supplier 100"
+				},
+				"column_2": {
+					"columnId": 2,
+					"value": 100
+				}
+			}
+		},
+		{
+			"id": 102,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:33:14",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:33:14",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 101"
+				},
+				{
+					"columnId": 2,
+					"value": 101
+				}
+			],
+			"dataByAlias": {
+				"column_1": {
+					"columnId": 1,
+					"value": "Supplier 101"
+				},
+				"column_2": {
+					"columnId": 2,
+					"value": 101
+				}
+			}
+		},
+		{
+			"id": 103,
+			"tableId": 1,
+			"createdBy": "alice",
+			"createdAt": "2026-12-22 00:33:14",
+			"lastEditBy": "alice",
+			"lastEditAt": "2026-12-22 00:33:14",
+			"data": [
+				{
+					"columnId": 1,
+					"value": "Supplier 102"
+				},
+				{
+					"columnId": 2,
+					"value": 102
+				}
+			],
+			"dataByAlias": {
+				"column_1": {
+					"columnId": 1,
+					"value": "Supplier 102"
+				},
+				"column_2": {
+					"columnId": 2,
+					"value": 102
+				}
+			}
+		}
+	]
+}
