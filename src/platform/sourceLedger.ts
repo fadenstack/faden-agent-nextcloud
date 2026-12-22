@@ -128,6 +128,16 @@ export class SourceLedger {
 		return this.#calls.filter((call) => call.marker && this.#withheld(call)).map((call) => call.marker!)
 	}
 
+	/**
+	 * The withheld fences that hold only excerpts without a version of their own, such as those of the search index: their
+	 * files may be unchanged, so they are not said to have changed.
+	 */
+	excerptMarkers(): string[] {
+		return this.#calls.filter((call) => call.marker && this.#withheld(call)
+			&& call.reads.filter((read) => this.#revisions.get(read.resourceId) !== read.revision).every((read) => read.revision === '' && !this.#gone.has(read.resourceId)))
+			.map((call) => call.marker!)
+	}
+
 	/** Whether a result with this call id is withheld: for `read_result` by id. */
 	isWithheld(id: string): boolean {
 		return this.#calls.some((call) => call.id === id && this.#withheld(call))
@@ -136,11 +146,13 @@ export class SourceLedger {
 	/**
 	 * Whether a withheld result of Files has a changed file that was not read again since, and whether one of its files
 	 * was deleted. A later read of the file whose text the model got counts, also one of the running answer. A deleted
-	 * file cannot be read, so it counts apart.
+	 * file cannot be read, so it counts apart. An excerpt without a version of its own counts apart as well: its file may
+	 * be unchanged.
 	 */
-	changedSince(): { readonly changed: boolean, readonly deleted: boolean } {
+	changedSince(): { readonly changed: boolean, readonly deleted: boolean, readonly excerpts: boolean } {
 		let changed = false
 		let deleted = false
+		let excerpts = false
 		this.#calls.forEach((call, at) => {
 			if (!call.marker || !this.#withheld(call)) {
 				return
@@ -150,11 +162,15 @@ export class SourceLedger {
 					deleted = true
 				} else if (!this.#calls.slice(at + 1).some((later) => later.marker && !this.#withheld(later)
 					&& later.reads.some((again) => again.resourceId === read.resourceId))) {
-					changed = true
+					if (read.revision === '') {
+						excerpts = true
+					} else {
+						changed = true
+					}
 				}
 			}
 		})
-		return { changed, deleted }
+		return { changed, deleted, excerpts }
 	}
 
 	#withheld(call: FileCall): boolean {

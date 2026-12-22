@@ -178,6 +178,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly #proposalViews = new Map<string, MutationBinding>()
 	readonly #proposalResources = new Map<string, unknown>()
 	readonly #proposalParents = new Map<string, number>()
+	/** The file or folder a proposed text change writes to, bound again right before the change goes out. */
+	readonly #proposalDestinations = new Map<string, string>()
 	readonly #toolResults = new Map<string, ToolViewResults>()
 	readonly #placements = new Map<string, ProvenanceSummary>()
 	readonly #sessionSources = new Map<string, SourceLedger>()
@@ -263,11 +265,11 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				// a fixed sentence (changedSources.ts).
 				const withheld = this.#withheldMarkers()
 				if (withheld.length) {
-					init = { ...init, body: withoutChanged(init?.body, withheld) as BodyInit }
+					init = { ...init, body: withoutChanged(init?.body, withheld, this.#sources.excerptMarkers()) as BodyInit }
 					// A note at the front of the question names the apps to read again; a deleted file is only named.
 					const files = this.#sources.changedSince()
 					const changed = [...files.changed ? ['files'] : [], ...this.#providerReads?.changedApps() ?? []]
-					init = { ...init, body: withChangedNote(init.body, changed, files.deleted) as BodyInit }
+					init = { ...init, body: withChangedNote(init.body, changed, files.deleted, files.excerpts) as BodyInit }
 				}
 			}
 			signal.throwIfAborted()
@@ -620,11 +622,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				}
 				const binding = await this.workspace?.prepareProvider('files', signal)
 				const target = await this.writeContext(request.toolName, request.arguments.resource_id, signal)
+				const destinationReference = `nextcloud:files:${request.toolName === 'nc_create_text_file' ? target.parentId : target.file.id}`
 				if (this.#scope) {
-					const destination = await this.#scope.bindDestination(`nextcloud:files:${request.toolName === 'nc_create_text_file' ? target.parentId : target.file.id}`, signal)
-					const sources = await this.#authorizeEarlierFiles(signal)
-					await this.#scope.assertMovement(sources, destination, signal)
-					this.#sources.assertMovement(this.#scope.policy, destination.audience)
+					await this.#assertTextDestination(destinationReference, signal)
 				}
 				const args = writeArguments(request.toolName, request.arguments)
 				const filename = args.filename ?? target.file.name
@@ -632,6 +632,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				const proposal = await files.propose(target.id, { ...args, ...(readerHash ? { readerTextSha256: readerHash } : {}) }, signal)
 				this.#proposals.set(request.callId, proposal)
 				this.#proposalParents.set(request.callId, target.parentId)
+				this.#proposalDestinations.set(request.callId, destinationReference)
 				this.#proposalResources.set(request.callId, request.arguments.resource_id)
 				if (binding) {
 					this.#proposalViews.set(request.callId, binding)
@@ -896,6 +897,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 						this.#proposalViews.delete(request.callId)
 						this.#proposalResources.delete(request.callId)
 						this.#proposalParents.delete(request.callId)
+						this.#proposalDestinations.delete(request.callId)
 						const isMutation = WRITE_TOOLS.has(request.toolName) || HISTORY_TOOLS.has(request.toolName)
 							|| EXTENDED_FILES_MUTATIONS.has(request.toolName) || TABLES_MUTATIONS.has(request.toolName)
 							|| DECK_MUTATIONS.has(request.toolName) || CALENDAR_MUTATIONS.has(request.toolName)
@@ -1334,6 +1336,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.#proposalViews.delete(call.callId)
 			this.#proposalResources.delete(call.callId)
 			this.#proposalParents.delete(call.callId)
+			this.#proposalDestinations.delete(call.callId)
 			await this.files.cancelProposal?.(proposal.id).catch(() => {})
 			throw new Error('The proposed arguments changed after approval. Review a new proposal.')
 		}
@@ -1342,12 +1345,18 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		this.#proposalViews.delete(call.callId)
 		this.#proposalResources.delete(call.callId)
 		this.#proposalParents.delete(call.callId)
+		const destination = this.#proposalDestinations.get(call.callId)
+		this.#proposalDestinations.delete(call.callId)
 		await this.files.assertIdentity(call.signal)
-		// An approved text change may contain share metadata read earlier in this turn.
-		// READ on the underlying file is insufficient after inspection rights are revoked.
-		for (const reference of this.#sources.references) {
-			if (this.#sources.purpose(reference) === 'shares') {
-				await this.#earlierFile(reference, call.signal, () => this.authorizeSource(reference, call.signal, 'shares'))
+		// The checks of the proposal again, right before the change goes out: an earlier file may have been deleted, or
+		// the destination shared, while the card waited. The check of an earlier file whose shares were read checks the
+		// shares: READ on the file is not enough once the person may no longer see who has it.
+		if (this.#scope && destination) {
+			try {
+				await this.#assertTextDestination(destination, call.signal)
+			} catch (error) {
+				await this.files.cancelProposal?.(proposal.id).catch(() => {})
+				throw error
 			}
 		}
 		call.signal.throwIfAborted()
@@ -1492,6 +1501,17 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			return deleted(again)
 		}
 		return false
+	}
+
+	/**
+	 * A text change may go to this file or folder: it is bound again, every earlier file is checked again, and the rules
+	 * of the scope and of the chat's sources allow the move to its audience (ASVS 5.0 V8.2.1).
+	 */
+	async #assertTextDestination(reference: string, signal: AbortSignal): Promise<void> {
+		const destination = await this.#scope!.bindDestination(reference, signal)
+		const sources = await this.#authorizeEarlierFiles(signal)
+		await this.#scope!.assertMovement(sources, destination, signal)
+		this.#sources.assertMovement(this.#scope!.policy, destination.audience)
 	}
 
 	private async authorizeFolderDestination(reference: string, signal: AbortSignal) {
@@ -4128,6 +4148,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		this.#proposalViews.clear()
 		this.#proposalResources.clear()
 		this.#proposalParents.clear()
+		this.#proposalDestinations.clear()
 	}
 
 	stop(): void {
@@ -4212,6 +4233,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		this.#proposalViews.clear()
 		this.#proposalResources.clear()
 		this.#proposalParents.clear()
+		this.#proposalDestinations.clear()
 		await this.tokens?.signOut()
 		await this.agent.dispose()
 	}

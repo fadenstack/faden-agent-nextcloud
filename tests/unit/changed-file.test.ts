@@ -5,7 +5,7 @@ import { createApp, markRaw, nextTick } from 'vue'
 import AgentChat from '../../src/components/AgentChat.vue'
 import { FakeGateway } from '../helpers/gateway071.ts'
 import { NextcloudAgent } from '../../src/agent/createAgent.ts'
-import { CHANGED_RESULT, withoutChanged } from '../../src/agent/changedSources.ts'
+import { CHANGED_RESULT, EXCERPT_NOTE, EXCERPT_RESULT, withoutChanged } from '../../src/agent/changedSources.ts'
 import { REFUSAL_TEXT } from '../../src/agent/refusal.ts'
 import { NextcloudFiles } from '../../src/integrations/nextcloud/files.ts'
 import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
@@ -35,9 +35,10 @@ type Step = { toolCalls: { id: string, name: string, arguments: Record<string, u
 /** What axios rejects with when the server answers with an error status. */
 const failed = (status: number, message: string) => Object.assign(new Error(`Request failed with status code ${status}`), { isAxiosError: true, response: { status, data: { message } } })
 
-/** `shares`: the chat may read the shares of a file as well. */
-function setup({ shares = false } = {}) {
-	const who: Identity = shares ? { ...identity, filesReadsEnabled: true, scopePolicy: { ...policy, tools: [...policy.tools, 'nc_files_shares_read'] } } : identity
+/** `shares`: the chat may read the shares of a file as well. `shared`: the policy lets content go to shared places. */
+function setup({ shares = false, shared = false } = {}) {
+	const rules: ScopePolicy = shared ? { ...policy, destinationAudiences: ['private', 'shared'], movements: [...policy.movements, { source: 'standard', destination: 'shared' }] } : policy
+	const who: Identity = { ...identity, ...shares ? { filesReadsEnabled: true } : {}, scopePolicy: { ...rules, tools: [...rules.tools, ...shares ? ['nc_files_shares_read'] : []] } }
 	const file = { revision: 'etag-1', text: 'BUDGET-OLD' }
 	// A second file, for a change after the first one is gone.
 	const other = { revision: 'etag-1', text: 'OTHER-TEXT' }
@@ -45,6 +46,8 @@ function setup({ shares = false } = {}) {
 	// The server's answer to the check of an earlier file: its current revision, or a refusal (by file).
 	const refusals = new Map<string, { status: number, message: string, purpose?: string }>()
 	let sourceClass = 'standard'
+	// The audience of each file that is shared; any other file is private.
+	const audiences = new Map<string, string>()
 	const checks: string[] = []
 	vi.mocked(axios.post).mockReset()
 	vi.mocked(axios.post).mockImplementation((async (url: string, body: { resourceId: string, purpose: string }) => {
@@ -57,7 +60,7 @@ function setup({ shares = false } = {}) {
 			// As the server answers: the check of a deleted file's shares finds no file (404), its other checks say 410.
 			throw failed(refusal.status === 410 && body.purpose === 'shares' ? 404 : refusal.status, refusal.message)
 		}
-		return { data: { resourceId: body.resourceId, revision: of(Number(body.resourceId.split(':')[2])).revision, sourceClass, audience: 'private', scope: { kind: 'user-files' } } }
+		return { data: { resourceId: body.resourceId, revision: of(Number(body.resourceId.split(':')[2])).revision, sourceClass, audience: audiences.get(body.resourceId) ?? 'private', scope: { kind: 'user-files' } } }
 	}) as never)
 	const client = new NextcloudFiles(who)
 	const check = new IdentityCheck()
@@ -99,6 +102,7 @@ function setup({ shares = false } = {}) {
 			return { id: 'update-1', contextId, ...args, target: '/' + name(proposed), before: of(proposed).text }
 		}),
 		approve: vi.fn(async () => {}),
+		cancelProposal: vi.fn(async () => {}),
 		// The agent's own change: the file has a new version afterwards.
 		commit: vi.fn(async () => {
 			Object.assign(of(proposed), { revision: 'etag-2', text: proposed === 3 ? 'OTHER-WRITTEN' : 'BUDGET-WRITTEN' })
@@ -130,6 +134,8 @@ function setup({ shares = false } = {}) {
 		refuse: (status: number, message: string, reference = 'nextcloud:files:2', purpose?: string) => { refusals.set(reference, { status, message, purpose }) },
 		/** The file is back: the server answers its check again, with this class. */
 		restore: (as = 'standard', reference = 'nextcloud:files:2') => { refusals.delete(reference); sourceClass = as },
+		/** The person shares the file with someone. */
+		share: (reference = 'nextcloud:files:3') => { audiences.set(reference, 'shared') },
 		// The person includes the file, and the model reads it with the tool as well: the text is in the chat twice.
 		read: async () => {
 			host.offerSelection(await host.selection.select(2))
@@ -346,6 +352,49 @@ describe('a deleted file does not lock the chat', () => {
 		expect(s.calls()).toBe(before)
 	}, { shares: true }))
 
+	/** Asks the model for a change of the other file, and waits for its card. */
+	const cardForTheOther = async (s: ReturnType<typeof setup>) => {
+		s.host.offerSelection(await s.host.selection.select(3))
+		const work = s.say('Shorten the other file', [{ toolCalls: [{ id: 'write-2', name: 'nc_update_text_file', arguments: { content: 'OTHER-WRITTEN', expectedEtag: 'etag-1' } }] }], true)
+		let part: ApprovalPart | undefined
+		await until(() => {
+			part = s.host.chat.turns.flatMap((turn) => [...turn.parts]).find((p) => p instanceof ApprovalPart) as ApprovalPart | undefined
+			expect(part?.isPending).toBe(true)
+		}, { chat: s.host.chat })
+		return { part: part!, work }
+	}
+
+	it.each([['its text', false], ['its shares', true]])('deleted while the card for a shared place waits (%s read): nothing is written', (_name, shares) => run(async (s) => {
+		s.host.offerSelection(await s.host.selection.select(2))
+		const read = shares ? { id: 'shares-1', name: 'nc_files_shares_read', arguments: { resource_id: 'nextcloud:files:2' } } : { id: 'read-1', name: 'nc_read_file', arguments: {} }
+		await s.say('Read the plan', [{ toolCalls: [read] }], true)
+		s.share()
+		const { part, work } = await cardForTheOther(s)
+		s.refuse(410, 'The file was deleted.')
+		await s.host.approve(part)
+		await work.catch(() => {})
+		expect(s.files.commit).not.toHaveBeenCalled()
+		expect(s.files.cancelProposal).toHaveBeenCalledWith('update-1')
+	}, { shares, shared: true }))
+
+	it('the place is shared while its card waits: nothing is written', () => run(async (s) => {
+		await s.read()
+		const { part, work } = await cardForTheOther(s)
+		s.share()
+		await s.host.approve(part)
+		await work.catch(() => {})
+		expect(s.files.commit).not.toHaveBeenCalled()
+	}))
+
+	it('unchanged while the card for a shared place waits: the change is written', () => run(async (s) => {
+		await s.read()
+		s.share()
+		const { part, work } = await cardForTheOther(s)
+		await s.host.approve(part)
+		await work
+		expect(s.files.commit).toHaveBeenCalled()
+	}, { shared: true }))
+
 	it('lost access: the chat is refused as before, as the server cannot tell it from a deleted file', () => run(async (s) => {
 		await s.read()
 		s.refuse(404, 'The source is unavailable in the configured agent scope.')
@@ -537,7 +586,14 @@ describe('a chat opened again', () => {
 describe('a search or a listing counts with the version it came with', () => {
 	const call = (name: string, args: Record<string, unknown> = {}) => [{ toolCalls: [{ id: 'found-1', name, arguments: args }] }]
 
-	it('content search: the file changes right after the answer', () => run(async (s) => {
+	/** The next content search runs in the text of the files, not in the search index. */
+	const inTheText = (s: ReturnType<typeof setup>) => {
+		const content = s.files.searchTransport.content
+		content.mockImplementationOnce(async () => ({ ...await content.getMockImplementation()!(), provider: 'nextcloud-bounded-text' }))
+	}
+
+	it('content search in the text of the files: the file changes right after the answer', () => run(async (s) => {
+		inTheText(s)
 		s.changeAfterAnswer('content')
 		await s.say('Search', call('nc_search_content', { query: 'budget' }))
 		expect(s.sent()).toContain('EXCERPT BUDGET-OLD')
@@ -547,20 +603,30 @@ describe('a search or a listing counts with the version it came with', () => {
 	}))
 
 	it('content search in the text of the files: unchanged, the excerpt stays', () => run(async (s) => {
-		const content = s.files.searchTransport.content
-		content.mockImplementationOnce(async () => ({ ...await content.getMockImplementation()!(), provider: 'nextcloud-bounded-text' }))
+		inTheText(s)
 		await s.say('Search', call('nc_search_content', { query: 'budget' }))
 		await s.say('Next question')
 		expect(s.sent()).toContain('EXCERPT BUDGET-OLD')
 	}))
 
-	// The search index may hold an older text of the file than its current version, so its excerpt counts as changed.
-	it('content search in the index: the excerpt is left out from the next question on, though the file is unchanged', () => run(async (s) => {
+	// The search index may hold an older text of the file than its current version, so its excerpt is left out. The file
+	// may be unchanged, so neither the result nor the note says it changed.
+	it('content search in the index: the excerpt is left out from the next question on, and the note says why', () => run(async (s) => {
 		await s.say('Search', call('nc_search_content', { query: 'budget' }))
 		expect(s.sent()).toContain('EXCERPT BUDGET-OLD')
 		await s.say('Next question')
 		expect(s.sent()).not.toContain('EXCERPT BUDGET-OLD')
-		expect(s.sent()).toContain(CHANGED_RESULT)
+		expect(s.toolResults()).toContain(JSON.stringify(EXCERPT_RESULT).slice(1, -1))
+		expect(s.question()).toContain(EXCERPT_NOTE)
+		expect(s.sent()).not.toMatch(/changed since/)
+	}))
+
+	it('content search in the index, and the file changed: the note says it changed, once', () => run(async (s) => {
+		await s.read()
+		await s.say('Search', call('nc_search_content', { query: 'budget' }))
+		s.file.revision = 'etag-2'
+		await s.say('Next question')
+		expect(s.question().filter((text) => text?.startsWith('[Note from the app'))).toEqual(['[Note from the app: something you read in Nextcloud Files has changed since. What you said about it earlier may be out of date. Call nc_read_file again before you answer about it.]'])
 	}))
 
 	it('file name search: the file changes right after the answer', () => run(async (s) => {
