@@ -32,7 +32,8 @@ const docker = (args, options = {}) => execFileSync('docker', args, { encoding: 
 const occ = (...args) => docker(['exec', '-u', 'www-data', name, 'php', 'occ', ...args])
 
 if (command === 'down') {
-	try { docker(['rm', '-f', name]) } catch { /* already gone */ }
+	// With -v: the image's volume for /var/www/html goes with the container, so test runs leave no volumes behind.
+	try { docker(['rm', '-f', '-v', name]) } catch { /* already gone */ }
 	console.log(`Removed ${name}.`)
 	process.exit(0)
 }
