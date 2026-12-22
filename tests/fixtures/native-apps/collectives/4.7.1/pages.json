@@ -1,0 +1,64 @@
+{
+ "version": "4.7.1",
+ "path": "/ocs/v2.php/apps/collectives/api/v1.0/collectives/1/pages",
+ "status": 200,
+ "body": {
+  "ocs": {
+   "meta": {
+    "status": "ok",
+    "statuscode": 200,
+    "message": "OK"
+   },
+   "data": {
+    "pages": [
+     {
+      "id": 239,
+      "slug": "",
+      "lastUserId": "alice",
+      "lastUserDisplayName": "Alice",
+      "emoji": null,
+      "subpageOrder": [
+       243
+      ],
+      "isFullWidth": false,
+      "tags": [],
+      "trashTimestamp": null,
+      "title": "Landing page",
+      "timestamp": 1797899345,
+      "size": 451,
+      "fileName": "Readme.md",
+      "filePath": "",
+      "filePathString": "",
+      "collectivePath": ".Collectives/Handbook",
+      "collectiveNameWithEmoji": null,
+      "parentId": 0,
+      "shareToken": null,
+      "linkedPageIds": []
+     },
+     {
+      "id": 243,
+      "slug": "Travel-rules",
+      "lastUserId": "alice",
+      "lastUserDisplayName": "Alice",
+      "emoji": null,
+      "subpageOrder": [],
+      "isFullWidth": false,
+      "tags": [],
+      "trashTimestamp": null,
+      "title": "Travel rules",
+      "timestamp": 1797899346,
+      "size": 53,
+      "fileName": "Travel rules.md",
+      "filePath": "",
+      "filePathString": "",
+      "collectivePath": ".Collectives/Handbook",
+      "collectiveNameWithEmoji": null,
+      "parentId": 239,
+      "shareToken": null,
+      "linkedPageIds": []
+     }
+    ]
+   }
+  }
+ }
+}

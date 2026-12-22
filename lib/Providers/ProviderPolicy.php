@@ -128,7 +128,7 @@ final class ProviderPolicy {
 		foreach ($policy['collections'] as $id) {
 			// Personal denotes only the signed-in user's native collection. It is
 			// never a principal supplied by an agent file or tool argument.
-			$personal = $id === 'personal' && in_array($provider, ['forms', 'notes', 'bookmarks'], true);
+			$personal = $id === 'personal' && in_array($provider, ['collectives', 'forms', 'notes', 'bookmarks'], true);
 			$numeric = in_array($provider, ['collectives', 'forms'], true) && preg_match('/^[1-9][0-9]{0,14}$/D', $id);
 			if (!$personal && !$numeric) {
 				throw new Problem('Use a supported native content collection.', 503);

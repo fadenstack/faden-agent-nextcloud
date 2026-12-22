@@ -65,24 +65,19 @@ final class ContentPlan {
 			throw new Problem('Unsupported native content provider.', 400);
 		}
 		$allowed = match ($provider) {
-			'collectives' => ['collectiveId'], 'forms' => ['formId'], 'notes' => ['query', 'category', 'noteId', 'part'], 'bookmarks' => ['query', 'page']
+			'collectives' => ['collectiveId', 'pageId', 'part'], 'forms' => ['formId'], 'notes' => ['query', 'category', 'noteId', 'part'], 'bookmarks' => ['query', 'page']
 		};
 		if (array_diff(array_keys($args), $allowed)) {
 			throw new Problem('Unexpected native content read fields.', 400);
 		}
 		$policy = $this->native->policy($provider, $audit);
-		$id = match ($provider) {
-			'collectives' => isset($args['collectiveId']) ? (string)ContentAuthority::id($args['collectiveId']) : $policy['collections'][0], default => 'personal'
-		};
-		$value = $this->native->collection($provider, $id, $audit);
+		$id = 'personal';
+		$value = $provider === 'collectives' ? [] : $this->native->collection($provider, $id, $audit);
 		$class = null;
 		$audience = null;
 		if ($provider === 'collectives') {
-			// Up to 100 page titles; a larger collective is answered in part.
-			$pages = NativeList::part(NativeList::entries($this->native->request($policy, $provider, 'pages', (int)$id)['pages'] ?? null), 100);
-			$pages['entries'] = array_map(static fn ($p) => array_intersect_key($p, array_flip(['id', 'parentId', 'title', 'timestamp', 'size', 'fileName', 'filePath'])), $pages['entries']);
-			$snapshot = ['collective' => array_intersect_key($value['data'], array_flip(['id', 'name', 'canEdit', 'level'])),
-				...NativeList::answer('pages', $pages, 0, 'The collective has more pages than the 100 shown. Ask for a page by its ID, or name the page you are looking for.')];
+			// The person's collectives, a collective's page titles, a page's text in parts (CollectivesRead).
+			[$snapshot, $id, $value, $class, $audience] = (new CollectivesRead($this->native))->read($policy, $args);
 		} elseif ($provider === 'forms') {
 			// The person's own forms and those shared with them; a form by its ID only from these two lists (FormsRead).
 			[$snapshot, $audience] = (new FormsRead($this->native))->read($policy, $args);
@@ -163,13 +158,23 @@ final class ContentPlan {
 		if ($read['text'] === null) {
 			return [[...$entry, 'text' => null, 'part' => null, 'parts' => null, 'complete' => false, 'withheld' => 0, 'note' => $read['reason']], $read['class'], $read['audience']];
 		}
-		$parts = max(1, (int)ceil(mb_strlen($read['text']) / self::NOTE_PART_CHARS));
+		$text = self::textPart($read['text'], $part, 'note');
+		return [[...$entry, 'text' => $text['text'], 'part' => $text['part'], 'parts' => $text['parts'], 'complete' => $text['parts'] === 1, 'withheld' => 0,
+			'note' => $text['note']], $read['class'], $read['audience']];
+	}
+
+	/**
+	 * One part of a text, NOTE_PART_CHARS characters long, so a long note or page comes whole in several answers.
+	 *
+	 * @return array{text: string, part: int, parts: int, note: ?string}
+	 */
+	public static function textPart(string $text, mixed $part, string $what): array {
+		$parts = max(1, (int)ceil(mb_strlen($text) / self::NOTE_PART_CHARS));
 		if (!is_int($part) || $part < 1 || $part > $parts) {
 			throw new Problem('Ask for a part from 1 to ' . $parts . '.', 400);
 		}
-		$note = $parts === 1 ? null : 'This is part ' . $part . ' of ' . $parts . ' of the note\'s text.' . ($part < $parts ? ' Ask with part ' . ($part + 1) . ' for the next.' : '');
-		return [[...$entry, 'text' => mb_substr($read['text'], ($part - 1) * self::NOTE_PART_CHARS, self::NOTE_PART_CHARS), 'part' => $part, 'parts' => $parts,
-			'complete' => $parts === 1, 'withheld' => 0, 'note' => $note], $read['class'], $read['audience']];
+		return ['text' => mb_substr($text, ($part - 1) * self::NOTE_PART_CHARS, self::NOTE_PART_CHARS), 'part' => $part, 'parts' => $parts,
+			'note' => $parts === 1 ? null : 'This is part ' . $part . ' of ' . $parts . ' of the ' . $what . '\'s text.' . ($part < $parts ? ' Ask with part ' . ($part + 1) . ' for the next.' : '')];
 	}
 	public function prepare(string $tool, array $args): array {
 		$provider = explode('_', $tool)[1] ?? '';

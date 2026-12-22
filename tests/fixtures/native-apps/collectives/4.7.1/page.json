@@ -1,0 +1,38 @@
+{
+ "version": "4.7.1",
+ "path": "/ocs/v2.php/apps/collectives/api/v1.0/collectives/1/pages/243",
+ "status": 200,
+ "body": {
+  "ocs": {
+   "meta": {
+    "status": "ok",
+    "statuscode": 200,
+    "message": "OK"
+   },
+   "data": {
+    "page": {
+     "id": 243,
+     "slug": "Travel-rules",
+     "lastUserId": "alice",
+     "lastUserDisplayName": "Alice",
+     "emoji": null,
+     "subpageOrder": [],
+     "isFullWidth": false,
+     "tags": [],
+     "trashTimestamp": null,
+     "title": "Travel rules",
+     "timestamp": 1797899346,
+     "size": 53,
+     "fileName": "Travel rules.md",
+     "filePath": "",
+     "filePathString": "",
+     "collectivePath": ".Collectives/Handbook",
+     "collectiveNameWithEmoji": null,
+     "parentId": 239,
+     "shareToken": null,
+     "linkedPageIds": []
+    }
+   }
+  }
+ }
+}

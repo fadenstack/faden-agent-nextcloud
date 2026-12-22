@@ -219,12 +219,18 @@ final class ContentAuthority {
 	public function collection(string $provider, string $id, bool $audit = false): array {
 		$policy = $this->policy($provider, $audit);
 		$personal = in_array('personal', $policy['collections'], true);
-		if (!in_array($id, $policy['collections'], true) && !($provider === 'forms' && $personal && preg_match('/^[1-9][0-9]{0,14}$/D', $id))) {
+		// With personal, a form or a collective by its ID; the app's own lists decide below whether it is the person's.
+		if (!in_array($id, $policy['collections'], true) && !(in_array($provider, ['forms', 'collectives'], true) && $personal && preg_match('/^[1-9][0-9]{0,14}$/D', $id))) {
 			throw new Problem('This native content collection is outside the configured scope.', 403);
 		}
 		$canWrite = false;
 		$audience = 'unknown';
-		if ($provider === 'collectives') {
+		if ($provider === 'collectives' && $id === 'personal') {
+			// The collectives the app lists for the person now; a page is changed only in a collective given by its ID.
+			$data = array_values(array_filter(NativeList::entries($this->request($policy, $provider, 'list')['collectives'] ?? null),
+				static fn (array $c): bool => ($c['trashTimestamp'] ?? null) === null && ($c['isPageShare'] ?? true) === false));
+			$authority = [$policy['actor'], array_column($data, 'id')];
+		} elseif ($provider === 'collectives') {
 			$all = $this->request($policy, $provider, 'list');
 			$items = NativeList::entries($all['collectives'] ?? null);
 			$data = array_values(array_filter($items, static fn ($c) => (string)$c['id'] === $id))[0] ?? null;

@@ -90,7 +90,7 @@ final class ContentPlanTest extends TestCase {
 		self::assertCount($shown, $answer['pages']);
 		self::assertSame($complete, $answer['complete']);
 		self::assertSame(0, $answer['withheld']);
-		self::assertSame($complete ? null : 'The collective has more pages than the 100 shown. Ask for a page by its ID, or name the page you are looking for.', $answer['note']);
+		self::assertSame($complete ? null : 'The collective has more pages than the 100 shown, which are the ones changed last. Ask for a page by its pageId.', $answer['note']);
 	}
 
 	public function testCanonicalRootUrlIsBoundBeforeApproval(): void {

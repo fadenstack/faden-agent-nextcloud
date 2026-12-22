@@ -1,0 +1,42 @@
+{
+ "version": "4.9.0",
+ "path": "/ocs/v2.php/apps/collectives/api/v1.0/collectives",
+ "status": 200,
+ "body": {
+  "ocs": {
+   "meta": {
+    "status": "ok",
+    "statuscode": 200,
+    "message": "OK"
+   },
+   "data": {
+    "collectives": [
+     {
+      "id": 1,
+      "slug": "Handbook",
+      "circleId": "fixture-circle-3",
+      "emoji": "📘",
+      "trashTimestamp": null,
+      "pageMode": 0,
+      "name": "Handbook",
+      "level": 1,
+      "editPermissionLevel": 1,
+      "sharePermissionLevel": 1,
+      "canEdit": true,
+      "canShare": true,
+      "shareToken": null,
+      "isPageShare": false,
+      "sharePageId": 0,
+      "shareEditable": false,
+      "userPageOrder": 0,
+      "userShowMembers": true,
+      "userShowRecentPages": true,
+      "userFavoritePages": [],
+      "userNotify": 1,
+      "canLeave": true
+     }
+    ]
+   }
+  }
+ }
+}
