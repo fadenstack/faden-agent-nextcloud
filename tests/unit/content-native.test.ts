@@ -29,11 +29,11 @@ const identity: Identity = { userId: 'alice', binding: 'native-session', enabled
 async function flow(name: string, args: Readonly<Record<string, unknown>>, option = '') {
 	const config: Identity = option === 'protected-source' ? { ...identity, scopePolicy: { ...identity.scopePolicy!, sourceClasses: ['standard', 'protected'], downstreamPolicy: 'configured' } } : identity
 	const provider = name.split('_')[1] as Exclude<ContentProviderId, 'windmill' | 'n8n'>
-	const version = { collectives: '4.7.1', forms: '5.4.1', notes: '6.1.0', bookmarks: '17.0.0', whiteboard: '2.1.2', flow: '3.0.0' }[provider]
+	const apiVersion = { collectives: 'collectives-v1.0', forms: 'forms-v3', notes: 'notes-v1', bookmarks: 'bookmarks-api', whiteboard: 'whiteboard-2.1.2-session', flow: 'flow-3.0.0-session' }[provider]
 	const resource: ProviderResource = { provider, resourceId: `nextcloud:${provider}:MQ`, collectionId: provider === 'collectives' ? '1' : 'personal', revision: 'a'.repeat(64), policyVersion: 'native-policy', sourceClass: 'standard', audience: 'unknown', filename: '{}' }
 	let agent: NextcloudAgent, step = 0
 	const native: NativeProvidersApi = {
-		capabilities: vi.fn(async () => option === 'unavailable' ? [] : [{ provider, apiVersion: `${provider}-${version}-session`, policyVersion: 'native-policy', enabled: true, tools: tools.filter(t => t.startsWith(`nc_${provider}_`)), conflict: 'native', history: 'audit-only', refresh: 'child-reload', canRead: true, canWrite: true }]),
+		capabilities: vi.fn(async () => option === 'unavailable' ? [] : [{ provider, apiVersion, policyVersion: 'native-policy', enabled: true, tools: tools.filter(t => t.startsWith(`nc_${provider}_`)), conflict: 'native', history: 'audit-only', refresh: 'child-reload', canRead: true, canWrite: true }]),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), calendarPropose: vi.fn(), calendarApprove: vi.fn(), calendarCommit: vi.fn(),
 		contentRead: vi.fn(async () => ({ resource })),
 		contentPropose: vi.fn(async (toolName, input): Promise<ContentProposal> => ({ id: 'b'.repeat(48), digest: 'c'.repeat(64), provider, toolName, target: 'Native synthetic content', before: null, payload: { ...input }, resource, expires: Date.now() / 1000 + 600, history: 'audit-only', limitation: 'Native last-write-wins; no Undo.', display: [{ label: 'Final payload', before: null, after: input }] })),

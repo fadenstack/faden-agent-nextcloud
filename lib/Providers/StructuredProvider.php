@@ -105,12 +105,12 @@ final class StructuredProvider {
 				if (!$tools) {
 					continue;
 				}
-				$result[] = ['provider' => $provider, 'apiVersion' => $provider === 'tables' ? 'tables-2.4-api1' : 'deck-1.19-api1', 'policyVersion' => $policy['policyVersion'],
+				$result[] = ['provider' => $provider, 'apiVersion' => NativeAppVersions::API[$provider], 'policyVersion' => $policy['policyVersion'],
 					'enabled' => true, 'tools' => $tools, 'conflict' => count($tools) > 1 ? 'native' : 'read-only', 'history' => 'audit-only',
 					'refresh' => 'child-reload', 'canRead' => true, 'canWrite' => count($tools) > 1];
 			} catch (Problem $error) {
 				if (WithheldApp::applies($error)) {
-					$result[] = WithheldApp::entry($provider, $provider === 'tables' ? 'tables-2.4-api1' : 'deck-1.19-api1', $error);
+					$result[] = WithheldApp::entry($provider, NativeAppVersions::API[$provider], $error);
 				} elseif (!in_array($error->status, [403, 404], true)) {
 					throw $error;
 				}

@@ -183,10 +183,17 @@ final class StructuredProviderTest extends TestCase {
 		$authority->collection('tables', 5);
 	}
 	public function testUncertifiedNativeVersionStopsBeforeTransport(): void {
-		[$authority, $client] = $this->fixture('{}', true, '2.5.0');
+		[$authority, $client] = $this->fixture('{}', true, '2.3.0');
 		$client->expects(self::never())->method('request');
 		$this->expectException(Problem::class);
 		$authority->collection('tables', 5);
+	}
+	/** A later minor version of Tables 2 is read; a write keeps the tested line. */
+	public function testALaterMinorVersionIsReadAndNeverWritten(): void {
+		[$authority] = $this->fixture('{"id":5,"title":"Table","ownership":"alice"}', true, '2.5.0');
+		$value = $authority->collection('tables', 5);
+		self::assertSame(5, $value['data']['id']);
+		self::assertFalse($value['policy']['writesEnabled']);
 	}
 	public function testARefinedCreationAuthorityKeepsItsImmutableOperationReference(): void {
 		[$authority] = $this->fixture('{"id":5,"title":"Table","ownership":"alice"}');

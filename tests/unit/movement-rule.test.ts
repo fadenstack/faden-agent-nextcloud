@@ -122,7 +122,7 @@ async function crossApp(scopePolicy: ScopePolicy) {
 		talk: { provider: 'talk', resourceId: 'nextcloud:talk:1', collectionId: 'abcd1234', revision: rev, policyVersion: 'native-policy', sourceClass: 'standard', audience: 'shared', filename: '{}' },
 	}
 	const native: NativeProvidersApi = {
-		capabilities: vi.fn(async () => (['mail', 'talk'] as const).map(provider => ({ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-5.13-api' : 'talk-25-v4-v1', policyVersion: 'native-policy',
+		capabilities: vi.fn(async () => (['mail', 'talk'] as const).map(provider => ({ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-api' : 'talk-v4', policyVersion: 'native-policy',
 			tools: tools.filter(t => t.startsWith(`nc_${provider}_`)), conflict: 'native' as const, history: 'audit-only' as const, refresh: 'child-reload' as const, canRead: true, canWrite: true }))),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), calendarPropose: vi.fn(), calendarApprove: vi.fn(), calendarCommit: vi.fn(),
 		communicationRead: vi.fn(async (provider: 'mail' | 'talk') => ({ resource: resources[provider], content: { revision: rev } })),
@@ -183,7 +183,7 @@ async function protectedChat(sourceClass: 'standard' | 'protected' = 'protected'
 		providerReadsEnabled: true, providerSections: ['talk'], sendForMe: { available: true, on: true, mail: false, talk: true }, scopePolicy: { ...policy, developmentLoopback: true } }
 	const talk: ProviderResource = { provider: 'talk', resourceId: 'nextcloud:talk:1', collectionId: 'abcd1234', revision: rev, policyVersion: 'native-policy', sourceClass: 'standard', audience: 'shared', filename: '{}' }
 	const native: NativeProvidersApi = {
-		capabilities: vi.fn(async () => [{ provider: 'talk' as const, enabled: true, apiVersion: 'talk-25-v4-v1', policyVersion: 'native-policy', tools: ['nc_talk_send_message'], conflict: 'native' as const,
+		capabilities: vi.fn(async () => [{ provider: 'talk' as const, enabled: true, apiVersion: 'talk-v4', policyVersion: 'native-policy', tools: ['nc_talk_send_message'], conflict: 'native' as const,
 			history: 'audit-only' as const, refresh: 'child-reload' as const, canRead: true, canWrite: true }]),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), calendarPropose: vi.fn(), calendarApprove: vi.fn(), calendarCommit: vi.fn(),
 		communicationRead: vi.fn(),

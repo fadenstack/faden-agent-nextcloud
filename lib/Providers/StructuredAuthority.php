@@ -21,9 +21,12 @@ final class StructuredAuthority {
 	public function policy(string $provider, bool $audit = false): array {
 		$policy = $this->policies->structured($provider, $audit);
 		$this->policies->assertDisclosure($policy);
-		if (!$this->apps->isEnabledForUser($provider, $this->users->getUser())
-			|| $this->apps->getAppVersion($provider) !== ($provider === 'tables' ? '2.4.0' : '1.19.1')) {
+		// The versions table decides (NativeAppVersions); a later minor version is read, never written.
+		if (!NativeAppVersions::usable($this->apps, $provider, $this->users->getUser())) {
 			throw new Problem('This native app version has not been enabled and tested.', 403);
+		}
+		if ($policy['writesEnabled'] && !NativeAppVersions::usable($this->apps, $provider, $this->users->getUser(), true)) {
+			$policy['writesEnabled'] = false;
 		}
 		return $policy;
 	}

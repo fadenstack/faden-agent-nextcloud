@@ -18,20 +18,35 @@ import type { CalendarRange, DavListAnswer, NativeProvidersApi } from './client.
 import { strongEtagHeader } from '../integrations/nextcloud/adapterGuards.ts'
 import { fenceMarker } from '../agent/changedSources.ts'
 
+/**
+ * One name per native API, the same as NativeAppVersions::API in PHP: the route contract the panel knows, never the
+ * installed app version, so a later version needs no new name.
+ */
+export const NATIVE_APIS = {
+	mail: 'mail-api',
+	talk: 'talk-v4',
+	deck: 'deck-v1.0',
+	notes: 'notes-v1',
+	tables: 'tables-v1',
+	forms: 'forms-v3',
+	bookmarks: 'bookmarks-api',
+	collectives: 'collectives-v1.0',
+} as const
+
 const IMPLEMENTATIONS = new ProviderRegistry([
 	{ provider: 'agentfile', apiVersions: ['declarative-v1.9-files-35-subset-v1'], tools: ['nc_agentfile_read'] },
 	{ provider: 'windmill', apiVersions: ['windmill-1.841.0-token'], tools: ['nc_windmill_read', 'nc_windmill_draft', 'nc_windmill_run'] },
 	{ provider: 'n8n', apiVersions: ['n8n-2.43.8-token'], tools: ['nc_n8n_read', 'nc_n8n_draft', 'nc_n8n_execute'] },
 	{ provider: 'whiteboard', apiVersions: ['whiteboard-2.1.2-session'], tools: ['nc_whiteboard_read', 'nc_whiteboard_create'] },
 	{ provider: 'flow', apiVersions: ['flow-3.0.0-session'], tools: ['nc_flow_read', 'nc_flow_create_draft', 'nc_flow_update_rule'] },
-	{ provider: 'collectives', apiVersions: ['collectives-4.7.1-session'], tools: ['nc_collectives_read', 'nc_collectives_create_page', 'nc_collectives_delete_page'] },
-	{ provider: 'forms', apiVersions: ['forms-5.4.1-session'], tools: ['nc_forms_read', 'nc_forms_create_form', 'nc_forms_submit_response'] },
-	{ provider: 'notes', apiVersions: ['notes-6.1.0-session'], tools: ['nc_notes_read', 'nc_notes_create'] },
-	{ provider: 'bookmarks', apiVersions: ['bookmarks-17.0.0-session'], tools: ['nc_bookmarks_read', 'nc_bookmarks_create'] },
-	{ provider: 'mail', apiVersions: ['mail-5.13-api'], tools: ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft'] },
-	{ provider: 'talk', apiVersions: ['talk-25-v4-v1'], tools: ['nc_talk_read', 'nc_talk_send_message'] },
-	{ provider: 'tables', apiVersions: ['tables-2.4-api1'], tools: ['nc_tables_read', 'nc_tables_add_column', 'nc_tables_add_row', 'nc_tables_update_row', 'nc_tables_delete_row'] },
-	{ provider: 'deck', apiVersions: ['deck-1.19-api1'], tools: ['nc_deck_read', 'nc_deck_patch', 'nc_deck_create', 'nc_deck_move', 'nc_deck_assign', 'nc_deck_label'] },
+	{ provider: 'collectives', apiVersions: [NATIVE_APIS.collectives], tools: ['nc_collectives_read', 'nc_collectives_create_page', 'nc_collectives_delete_page'] },
+	{ provider: 'forms', apiVersions: [NATIVE_APIS.forms], tools: ['nc_forms_read', 'nc_forms_create_form', 'nc_forms_submit_response'] },
+	{ provider: 'notes', apiVersions: [NATIVE_APIS.notes], tools: ['nc_notes_read', 'nc_notes_create'] },
+	{ provider: 'bookmarks', apiVersions: [NATIVE_APIS.bookmarks], tools: ['nc_bookmarks_read', 'nc_bookmarks_create'] },
+	{ provider: 'mail', apiVersions: [NATIVE_APIS.mail], tools: ['nc_mail_read', 'nc_mail_save_draft', 'nc_mail_send_draft'] },
+	{ provider: 'talk', apiVersions: [NATIVE_APIS.talk], tools: ['nc_talk_read', 'nc_talk_send_message'] },
+	{ provider: 'tables', apiVersions: [NATIVE_APIS.tables], tools: ['nc_tables_read', 'nc_tables_add_column', 'nc_tables_add_row', 'nc_tables_update_row', 'nc_tables_delete_row'] },
+	{ provider: 'deck', apiVersions: [NATIVE_APIS.deck], tools: ['nc_deck_read', 'nc_deck_patch', 'nc_deck_create', 'nc_deck_move', 'nc_deck_assign', 'nc_deck_label'] },
 	{
 		provider: 'calendar',
 		apiVersions: ['caldav-v1'],

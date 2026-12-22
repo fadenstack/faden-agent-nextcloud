@@ -10,7 +10,11 @@ use OCP\IUser;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** The agent works only with the Mail and Talk release lines that were tested, from the lowest version tested. */
+/**
+ * One table decides for all apps. The agent works with the release lines that were tested,
+ * from the lowest version tested. For reading only, Tables 2, Forms 5, Notes 6 and Collectives 4 also accept a later
+ * minor version of their major line; a write keeps the tested lines.
+ */
 final class NativeAppVersionsTest extends TestCase {
 	public static function versions(): array {
 		return [
@@ -40,8 +44,76 @@ final class NativeAppVersionsTest extends TestCase {
 			'two parts' => ['mail', '5.13', false],
 			'four parts' => ['mail', '5.13.6.1', false],
 			'a line break at the end' => ['mail', "5.13.6\n", false],
-			'another app' => ['deck', '5.13.6', false],
+			'an app that is not in the table' => ['spreadsheet', '1.0.0', false],
+			// The versions recorded on Nextcloud 32 to 35 on 22 December 2026.
+			'Deck on Nextcloud 32' => ['deck', '1.16.9', true],
+			'Deck on Nextcloud 33' => ['deck', '1.17.8', true],
+			'Deck on Nextcloud 34' => ['deck', '1.18.7', true],
+			'Deck on Nextcloud 35' => ['deck', '1.19.0', true],
+			'Deck on Nextcloud 35, later patch' => ['deck', '1.19.3', true],
+			'Deck, below the lowest tested' => ['deck', '1.17.7', false],
+			'Deck, the next line' => ['deck', '1.20.0', false],
+			'Deck, an earlier line' => ['deck', '1.15.12', false],
+			'Notes 5 on Nextcloud 32' => ['notes', '5.0.2', true],
+			'Notes 5, the next line is not read' => ['notes', '5.1.0', false],
+			'Notes 6' => ['notes', '6.1.2', true],
+			'Notes 6, a later minor version is read' => ['notes', '6.2.0', true],
+			'Notes 6, an earlier minor version' => ['notes', '6.0.9', false],
+			'Notes 7' => ['notes', '7.0.0', false],
+			'Tables 1 on Nextcloud 32' => ['tables', '1.0.10', true],
+			'Tables 1, below' => ['tables', '1.0.9', false],
+			'Tables 1, the next line is not read' => ['tables', '1.1.0', false],
+			'Tables 2' => ['tables', '2.4.0', true],
+			'Tables 2, a later minor version is read' => ['tables', '2.5.0', true],
+			'Tables 2, an earlier minor version' => ['tables', '2.3.4', false],
+			'Forms 5' => ['forms', '5.3.11', true],
+			'Forms 5, below' => ['forms', '5.3.10', false],
+			'Forms 5, a later minor version is read' => ['forms', '5.5.1', true],
+			'Forms 5, an earlier minor version' => ['forms', '5.2.14', false],
+			'Forms 6' => ['forms', '6.0.0', false],
+			'Bookmarks 16' => ['bookmarks', '16.2.8', true],
+			'Bookmarks 17' => ['bookmarks', '17.0.3', true],
+			'Bookmarks, the next line' => ['bookmarks', '17.1.0', false],
+			'Bookmarks, an earlier line' => ['bookmarks', '15.2.1', false],
+			'Collectives 4' => ['collectives', '4.7.1', true],
+			'Collectives 4, a later minor version is read' => ['collectives', '4.9.0', true],
+			'Collectives 4, below' => ['collectives', '4.7.0', false],
+			'Collectives 3' => ['collectives', '3.6.2', false],
+			'Collectives, a pre-release' => ['collectives', '4.10.0-beta.1', false],
 		];
+	}
+
+	public static function writes(): array {
+		return [
+			'Tables 2, a later minor version' => ['tables', '2.5.0', false],
+			'Tables 2, the tested line' => ['tables', '2.4.0', true],
+			'Forms 5, a later minor version' => ['forms', '5.5.1', false],
+			'Notes 6, a later minor version' => ['notes', '6.2.0', false],
+			'Collectives 4, a later minor version' => ['collectives', '4.9.0', false],
+			'Collectives 4, the tested line' => ['collectives', '4.7.3', true],
+			'Talk, the tested line' => ['talk', '25.0.9', true],
+		];
+	}
+
+	/** A tool that writes or marks never uses the wider rule for reading. */
+	#[DataProvider('writes')]
+	public function testAWriteKeepsTheTestedLines(string $provider, string $version, bool $supported): void {
+		self::assertSame($supported, NativeAppVersions::supported($provider, $version, true));
+		self::assertTrue(NativeAppVersions::supported($provider, $version));
+	}
+
+	public function testEveryAppHasOneApiNameWithoutAVersion(): void {
+		self::assertSame(array_keys(NativeAppVersions::APPS), array_keys(NativeAppVersions::API));
+		foreach (NativeAppVersions::API as $provider => $name) {
+			self::assertMatchesRegularExpression('/^' . $provider . '-[a-z0-9.]+$/D', $name);
+			self::assertDoesNotMatchRegularExpression('/[0-9]+\.[0-9]+\.[0-9]+/', $name, 'an installed app version is not part of the name');
+		}
+	}
+
+	public function testTheSettingsNoticeNamesTheLinesAndSaysWhenLaterMinorVersionsAreRead(): void {
+		self::assertSame(['5.3.11'], NativeAppVersions::unsupported($this->apps(['forms' => '5.2.14']))['forms']['supported']);
+		self::assertTrue(NativeAppVersions::unsupported($this->apps(['forms' => '5.2.14']))['forms']['laterMinorRead']);
+		self::assertFalse(NativeAppVersions::unsupported($this->apps(['deck' => '1.20.0']))['deck']['laterMinorRead']);
 	}
 
 	#[DataProvider('versions')]
@@ -73,15 +145,16 @@ final class NativeAppVersionsTest extends TestCase {
 		self::assertFalse(NativeAppVersions::usable($this->apps(['spreed' => '25.0.9'], false), 'talk', $user));
 		self::assertFalse(NativeAppVersions::usable($this->apps(['spreed' => '26.0.0']), 'talk', $user));
 		self::assertFalse(NativeAppVersions::usable($this->apps([]), 'mail', $user));
-		self::assertFalse(NativeAppVersions::usable($this->apps(['deck' => '1.19.1']), 'deck', $user));
+		self::assertTrue(NativeAppVersions::usable($this->apps(['deck' => '1.19.1']), 'deck', $user));
+		self::assertFalse(NativeAppVersions::usable($this->apps(['tables' => '2.5.0']), 'tables', $user, true), 'a write keeps the tested lines');
 	}
 
 	public function testTheSettingsPageNamesOnlyInstalledAppsWithAnUnsupportedVersion(): void {
 		self::assertSame([], NativeAppVersions::unsupported($this->apps(['mail' => '5.13.6', 'spreed' => '24.0.9'])));
 		self::assertSame([], NativeAppVersions::unsupported($this->apps([])));
 		self::assertSame([
-			'mail' => ['version' => '5.14.0', 'supported' => ['5.13.1']],
-			'talk' => ['version' => '22.0.11', 'supported' => ['23.0.15', '24.0.9', '25.0.7']],
+			'mail' => ['version' => '5.14.0', 'supported' => ['5.13.1'], 'laterMinorRead' => false],
+			'talk' => ['version' => '22.0.11', 'supported' => ['23.0.15', '24.0.9', '25.0.7'], 'laterMinorRead' => false],
 		], NativeAppVersions::unsupported($this->apps(['mail' => '5.14.0', 'spreed' => '22.0.11'])));
 	}
 }

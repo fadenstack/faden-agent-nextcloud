@@ -64,7 +64,7 @@ function setup(sameId = false, mode: Mode = 'server') {
 	const who = mode === 'own' ? ownIdentity : identity
 	const client = new NextcloudFiles(who)
 	const check = new IdentityCheck()
-	const native = { capabilities: vi.fn(async () => [{ provider: 'talk', enabled: true, apiVersion: 'talk-25-v4-v1', policyVersion: 'p1', tools, conflict: 'read-only', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }]),
+	const native = { capabilities: vi.fn(async () => [{ provider: 'talk', enabled: true, apiVersion: 'talk-v4', policyVersion: 'p1', tools, conflict: 'read-only', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }]),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), communicationRead: client.nativeProviders.communicationRead, communicationPropose: vi.fn() } as unknown as NativeProvidersApi
 	const files = { identity: async () => who, assertIdentity: check.run, select: vi.fn(), read: vi.fn(), list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native, scopeResource: vi.fn() } as unknown as FileApi
 	let script: Step[] = [], n = 0, between: (() => void) | undefined

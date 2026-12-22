@@ -28,7 +28,7 @@ async function flow(name: string, options: { unavailable?: boolean; unknown?: bo
 		: name === 'nc_mail_send_draft' ? { draftId: 7, expectedRevision: rev } : { roomToken: 'abcd1234', message: 'Exact message' }
 	let step = 0, agent: NextcloudAgent
 	const native: NativeProvidersApi = {
-		capabilities: vi.fn(async () => options.unavailable ? [] : [{ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-5.13-api' : 'talk-25-v4-v1', policyVersion: 'native-policy', tools: tools.filter(t => t.startsWith(`nc_${provider}_`)), conflict: 'native', history: 'audit-only', refresh: 'child-reload', canRead: true, canWrite: true }]),
+		capabilities: vi.fn(async () => options.unavailable ? [] : [{ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-api' : 'talk-v4', policyVersion: 'native-policy', tools: tools.filter(t => t.startsWith(`nc_${provider}_`)), conflict: 'native', history: 'audit-only', refresh: 'child-reload', canRead: true, canWrite: true }]),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), calendarPropose: vi.fn(), calendarApprove: vi.fn(), calendarCommit: vi.fn(),
 		communicationRead: vi.fn(async () => ({ resource, content: { revision: rev } })),
 		communicationPropose: vi.fn(async (toolName, input): Promise<CommunicationProposal> => ({ id: 'b'.repeat(48), digest: 'c'.repeat(64), provider, toolName, target: 'Synthetic communication', payload: { ...input }, before: null, resource, expires: Date.now() / 1000 + 600, history: 'audit-only', limitation: 'Native last-write-wins; audit only, no Undo.', display: options.display ?? [] })),

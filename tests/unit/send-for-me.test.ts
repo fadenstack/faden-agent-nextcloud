@@ -37,7 +37,7 @@ function setup(sendForMe: SendForMe | undefined, script: (round: number, results
 			destinationAudiences: ['unknown', 'shared'], movements: [{ source: 'standard', destination: 'unknown' }, { source: 'standard', destination: 'shared' }], developmentLoopback: true } }
 	const resource = (provider: 'mail' | 'talk'): ProviderResource => ({ provider, resourceId: `nextcloud:${provider}:1`, collectionId: provider === 'mail' ? '1' : 'abcd1234', revision: rev, policyVersion: 'native-policy',
 		sourceClass: 'standard', audience: provider === 'mail' ? 'unknown' : 'shared', filename: provider === 'mail' ? '{"accountId":"1"}' : '{}' })
-	const capability = (provider: 'mail' | 'talk', names: string[]) => ({ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-5.13-api' : 'talk-25-v4-v1', policyVersion: 'native-policy', tools: names,
+	const capability = (provider: 'mail' | 'talk', names: string[]) => ({ provider, enabled: true, apiVersion: provider === 'mail' ? 'mail-api' : 'talk-v4', policyVersion: 'native-policy', tools: names,
 		conflict: names.length > 1 ? 'native' as const : 'read-only' as const, history: 'audit-only' as const, refresh: 'child-reload' as const, canRead: true, canWrite: names.length > 1 })
 	const native: NativeProvidersApi = {
 		// The server's list for this turn: Talk sends only while the person's setting is on; Mail keeps its send tool.

@@ -15,7 +15,6 @@ use OCP\IUserSession;
 
 /** Public sibling APIs under the current native session; no sibling private tables. */
 final class ContentAuthority {
-	public const VERSIONS = ['collectives' => '4.7.1', 'forms' => '5.4.1', 'notes' => '6.1.0', 'bookmarks' => '17.0.0'];
 	public function __construct(
 		private NativeApiBridge $bridge,
 		private ProviderPolicy $policies,
@@ -30,8 +29,12 @@ final class ContentAuthority {
 	public function policy(string $provider, bool $audit = false): array {
 		$policy = $this->policies->content($provider, $audit);
 		$this->policies->assertDisclosure($policy);
-		if (!$this->apps->isEnabledForUser($provider, $this->users->getUser()) || $this->apps->getAppVersion($provider) !== (self::VERSIONS[$provider] ?? null)) {
+		// The versions table decides (NativeAppVersions); a later minor version is read, never written.
+		if (!NativeAppVersions::usable($this->apps, $provider, $this->users->getUser())) {
 			throw new Problem('This native content app version has not been enabled and tested.', 403);
+		}
+		if ($policy['writesEnabled'] && !NativeAppVersions::usable($this->apps, $provider, $this->users->getUser(), true)) {
+			$policy['writesEnabled'] = false;
 		}
 		return $policy;
 	}

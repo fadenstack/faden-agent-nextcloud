@@ -37,7 +37,7 @@ final class AdminSettingsTest extends TestCase {
 	}
 
 	public function testThePageLearnsWhichInstalledVersionIsNotSupported(): void {
-		self::assertSame('{"mail":{"version":"5.14.0","supported":["5.13.1"]}}', $this->states('5.14.0')['admin-unsupported-versions']);
+		self::assertSame('{"mail":{"version":"5.14.0","supported":["5.13.1"],"laterMinorRead":false}}', $this->states('5.14.0')['admin-unsupported-versions']);
 		self::assertSame('[]', $this->states('5.13.6')['admin-unsupported-versions']);
 	}
 }

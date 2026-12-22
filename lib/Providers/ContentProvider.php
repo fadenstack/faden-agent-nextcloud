@@ -89,12 +89,12 @@ final class ContentProvider {
 				}
 				$tools = array_values(array_intersect(array_unique($tools), $policy['processing']['tools']));
 				if ($tools) {
-					$result[] = ['provider' => $provider, 'apiVersion' => $provider . '-' . ContentAuthority::VERSIONS[$provider] . '-session', 'policyVersion' => $policy['policyVersion'],
+					$result[] = ['provider' => $provider, 'apiVersion' => NativeAppVersions::API[$provider], 'policyVersion' => $policy['policyVersion'],
 						'enabled' => true, 'tools' => $tools, 'conflict' => count($tools) > 1 ? 'native' : 'read-only', 'history' => 'audit-only', 'refresh' => 'child-reload', 'canRead' => true, 'canWrite' => count($tools) > 1];
 				}
 			} catch (Problem $e) {
 				if (WithheldApp::applies($e)) {
-					$result[] = WithheldApp::entry($provider, $provider . '-' . ContentAuthority::VERSIONS[$provider] . '-session', $e);
+					$result[] = WithheldApp::entry($provider, NativeAppVersions::API[$provider], $e);
 				} elseif (!in_array($e->status, [403, 404], true)) {
 					throw $e;
 				}

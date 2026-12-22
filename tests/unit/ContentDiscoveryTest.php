@@ -66,7 +66,7 @@ final class ContentDiscoveryTest extends TestCase {
 		});
 		$apps = $this->createMock(IAppManager::class);
 		$apps->method('isEnabledForUser')->willReturn(true);
-		$apps->method('getAppVersion')->willReturnCallback(static fn ($app) => ContentAuthority::VERSIONS[$app]);
+		$apps->method('getAppVersion')->willReturnCallback(static fn ($app) => ['collectives' => '4.7.1', 'forms' => '5.4.1', 'notes' => '6.1.0', 'bookmarks' => '17.0.0'][$app]);
 		$root = $this->createMock(IRootFolder::class);
 		$configuration = new Configuration($config);
 		$policies = new ProviderPolicy($config, $configuration, new ScopePolicy($config, $root, $users, $this->createMock(IManager::class)), $users);
