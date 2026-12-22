@@ -16,7 +16,7 @@ const VIEWS: Readonly<Record<string, View>> = {
 	calendar: { reads: ['nc_calendar_read'], read: () => t('fadenstack_agent', 'Calendar view · Ask about an event by name.') },
 	tasks: { reads: ['nc_tasks_read'], read: () => t('fadenstack_agent', 'Tasks view · Ask about a task by name.') },
 	contacts: { reads: ['nc_contacts_find', 'nc_contacts_read'], read: () => t('fadenstack_agent', 'Contacts view · Ask about a contact by name.') },
-	tables: { reads: ['nc_tables_read'], read: () => t('fadenstack_agent', 'Tables view · Ask about this table or a row by its content.') },
+	tables: { reads: ['nc_tables_read'], read: () => t('fadenstack_agent', 'Tables view · Ask about a table or a row by its name.') },
 	deck: { reads: ['nc_deck_read'], read: () => t('fadenstack_agent', 'Deck view · Ask about a card by name.') },
 	mail: {
 		reads: ['nc_mail_read'],
@@ -26,9 +26,9 @@ const VIEWS: Readonly<Record<string, View>> = {
 	},
 	spreed: {
 		reads: ['nc_talk_read'],
-		read: () => t('fadenstack_agent', 'Talk view · Ask about this conversation.'),
+		read: () => t('fadenstack_agent', 'Talk view · Paste the link of the conversation you ask about.'),
 		writes: TALK_MUTATIONS,
-		write: () => t('fadenstack_agent', 'Talk view · Ask about this conversation or prepare a message.'),
+		write: () => t('fadenstack_agent', 'Talk view · Paste the link of the conversation, to ask about it or to prepare a message.'),
 	},
 	collectives: {
 		reads: ['nc_collectives_read'],

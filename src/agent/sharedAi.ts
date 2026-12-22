@@ -86,7 +86,7 @@ function routeRules(names: ReadonlySet<string>): string[] {
 		ways.push('nc_calendar_list gives the calendars and task lists')
 	}
 	if (names.has('nc_talk_read')) {
-		ways.push('a Talk conversation needs its token, so ask the person to open it in Talk or to give its link')
+		ways.push('a Talk conversation needs its token, so ask the person to give its link')
 	}
 	const search = 'If a search finds nothing, read the list without a search before you say that something does not exist.'
 	return [`Never guess an ID or the name of a list. If you do not have it, get it first: ${ways.join('; ')}.`, search]

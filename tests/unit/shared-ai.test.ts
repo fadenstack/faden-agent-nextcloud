@@ -95,7 +95,7 @@ describe('shared AI instructions name an app only when its tool is offered', () 
 			+ 'nc_calendar_list, then nc_calendar_read; a task or to-do: nc_calendar_list, then nc_tasks_read. ')
 		// How to get an ID names only the tools offered: the calendar list, and Talk's token from the person.
 		const calendarList = 'nc_calendar_list gives the calendars and task lists'
-		const talk = 'a Talk conversation needs its token, so ask the person to open it in Talk or to give its link'
+		const talk = 'a Talk conversation needs its token, so ask the person to give its link'
 		expect(sharedAiInstructions(['nc_read_file', 'nc_deck_read'])).toContain('get it first: call the tool without an ID when that is allowed. If a search')
 		expect(sharedAiInstructions(['nc_calendar_list', 'nc_calendar_read', 'nc_talk_read'])).toContain(`get it first: call the tool without an ID when that is allowed; ${calendarList}; ${talk}. If a search`)
 		expect(sharedAiInstructions(['nc_calendar_read', 'nc_tasks_read'])).not.toContain('nc_calendar_list')

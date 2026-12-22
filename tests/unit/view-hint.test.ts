@@ -20,8 +20,8 @@ const READ = {
 	forms: ['nc_forms_read', 'Forms view · Ask about a form\'s questions. The agent does not read answers.'],
 	collectives: ['nc_collectives_read', 'Collectives view · Ask about a page by its title.'],
 	mail: ['nc_mail_read', 'Mail view · Ask about a message.'],
-	spreed: ['nc_talk_read', 'Talk view · Ask about this conversation.'],
-	tables: ['nc_tables_read', 'Tables view · Ask about this table or a row by its content.'],
+	spreed: ['nc_talk_read', 'Talk view · Paste the link of the conversation you ask about.'],
+	tables: ['nc_tables_read', 'Tables view · Ask about a table or a row by its name.'],
 	deck: ['nc_deck_read', 'Deck view · Ask about a card by name.'],
 } as const
 const WRITE = {
@@ -30,7 +30,7 @@ const WRITE = {
 	forms: ['nc_forms_create_form', 'Forms view · Prepare a private form or review a response before submitting it.'],
 	collectives: ['nc_collectives_create_page', 'Collectives view · Read the page hierarchy or prepare a page change. Body editing stays in the native app.'],
 	mail: ['nc_mail_save_draft', 'Mail view · Read messages or prepare a draft. Sending needs your approval.'],
-	spreed: ['nc_talk_send_message', 'Talk view · Ask about this conversation or prepare a message.'],
+	spreed: ['nc_talk_send_message', 'Talk view · Paste the link of the conversation, to ask about it or to prepare a message.'],
 } as const
 
 describe('the hint in an app\'s view', () => {
