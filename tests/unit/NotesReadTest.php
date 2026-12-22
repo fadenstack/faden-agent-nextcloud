@@ -49,6 +49,8 @@ final class NotesReadTest extends TestCase {
 	private string $classDefault = 'standard';
 	/** The class rules of the policy, such as a protected folder. */
 	private array $classRules = [];
+	/** The classes the configured processing allows. */
+	private array $sourceClasses = ['standard'];
 	/** How often a file was looked up by its ID. */
 	private int $lookups = 0;
 	/** @var list<int> the IDs looked up, in order */
@@ -115,7 +117,8 @@ final class NotesReadTest extends TestCase {
 
 	private function plan(string $version, array $list): ContentPlan {
 		$scope = ['revision' => 'notes-read', 'sources' => [['kind' => 'user-files']], 'destinations' => [],
-			'tools' => ScopePolicy::CONTENT_TOOLS, 'sourceClasses' => ['standard'], 'downstreamPolicy' => 'unverified',
+			'tools' => ScopePolicy::CONTENT_TOOLS, 'sourceClasses' => $this->sourceClasses,
+			'downstreamPolicy' => in_array('protected', $this->sourceClasses, true) ? 'configured' : 'unverified',
 			'destinationAudiences' => [], 'movements' => [], 'classificationDefault' => $this->classDefault, 'classificationRules' => $this->classRules];
 		$policy = ['version' => 1, 'notes' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['personal'], 'sourceClass' => 'standard']];
 		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
@@ -458,6 +461,16 @@ final class NotesReadTest extends TestCase {
 		// The phrase first, even before a newer note; then the most words.
 		self::assertSame([3, 1, 5, 2], array_column($this->plan('6.1.2', $list)->read('notes', ['query' => 'plan 2027'])['notes'], 'id'));
 		self::assertSame([], $this->plan('6.1.2', $list)->read('notes', ['query' => 'travel budget policy'])['notes']);
+	}
+
+	/** With download turned off, a note keeps the class its place gives it; it is not taken as standard. */
+	public function testANoteWithDownloadOffKeepsItsClass(): void {
+		$list = $this->protectedFolder();
+		$this->sourceClasses = ['standard', 'protected'];
+		$this->files[1] = $this->file(1, 'SECRET-TEXT', false, folder: 'Secret');
+		$answer = $this->plan('6.1.2', $list)->read('notes', ['noteId' => 1]);
+		self::assertNull($answer['text']);
+		self::assertSame('protected', $answer['resource']['sourceClass']);
 	}
 
 	/** A search with more hits than one answer shows says that it shows the best fits. */

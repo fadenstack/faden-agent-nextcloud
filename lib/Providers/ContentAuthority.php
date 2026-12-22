@@ -67,18 +67,20 @@ final class ContentAuthority {
 			return $none(self::NOTE_UNREADABLE);
 		}
 		// The class first, over all places of the file: the strictest counts, before the download setting says anything.
+		// A note without its text keeps that class.
 		$class = $this->files->withRuleFoldersOnce(fn (): string => $this->files->readClassOfPlaces($nodes));
+		$withoutText = static fn (string $reason): array => ['text' => null, 'reason' => $reason, 'class' => $class, 'audience' => 'unknown'];
 		try {
 			foreach ($nodes as $node) {
 				if (!ShareDownload::allowed($node, $home->getPath())) {
-					return $none(self::NOTE_DOWNLOAD_OFF);
+					return $withoutText(self::NOTE_DOWNLOAD_OFF);
 				}
 				if (!$node->isReadable()) {
-					return $none(self::NOTE_UNREADABLE);
+					return $withoutText(self::NOTE_UNREADABLE);
 				}
 			}
 		} catch (\Throwable) {
-			return $none(self::NOTE_UNREADABLE);
+			return $withoutText(self::NOTE_UNREADABLE);
 		}
 		$file = $nodes[0];
 		$audience = $this->files->audience($file);
@@ -88,7 +90,7 @@ final class ContentAuthority {
 		try {
 			$text = $file->getContent();
 		} catch (\Throwable) {
-			return $none(self::NOTE_UNREADABLE);
+			return $withoutText(self::NOTE_UNREADABLE);
 		}
 		if (!is_string($text) || strlen($text) > FileService::MAX_TEXT_BYTES || !mb_check_encoding($text, 'UTF-8') || str_contains($text, "\0")) {
 			return ['text' => null, 'reason' => self::NOTE_NOT_TEXT, 'class' => $class, 'audience' => $audience];
