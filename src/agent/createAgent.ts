@@ -9,7 +9,7 @@ import { browserChatServices, browserSaveFile } from '@fadenstack/ui-web'
 import { SelectedContext } from '../integrations/nextcloud/context.ts'
 import { nativeProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import type { ProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
-import { markStringsFor, MemoryKeptPolicies, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
+import { isRecordId, markStringsFor, MemoryKeptPolicies, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
 import { relayEndpoint, relayFetch, relayReport } from '../integrations/nextcloud/relay.ts'
 import { checkedAnswer } from './answerEnd.ts'
 import type { SharedAiPanelView } from '../integrations/nextcloud/relay.ts'
@@ -312,7 +312,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				throw error
 			}
 			if (signing) {
-				this.#signed(await addsNoMarks(response) ? 'noMarks' : response.ok ? 'signed' : 'failed')
+				this.#signed(await addsNoMarks(response) ? 'noMarks' : await carriesRecord(response) ? 'signed' : 'failed')
 			}
 			// A chat answer that stops before its end shows as broken off, in both modes (answerEnd.ts).
 			return chat ? checkedAnswer(response, signal, init?.body) : response
@@ -1158,9 +1158,10 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	}
 
 	/**
-	 * A copy's signing was answered: `noMarks` when the server said that it adds no AI marks (addsNoMarks), `signed` for any
-	 * other good answer, `failed` when no record came (a fault, no answer, a failed session check, or this browser could not
-	 * sign). A request does not say whose copy it is, so every copy being marked now takes it.
+	 * A copy's signing was answered: `noMarks` when the server said that it adds no AI marks (addsNoMarks), `signed` for an
+	 * answer with a signed record (carriesRecord), `failed` when no record came (a fault, no answer, an answer without a valid
+	 * record, a failed session check, or this browser could not sign). A request does not say whose copy it is, so every copy
+	 * being marked now takes it.
 	 */
 	#signed(answer: 'noMarks' | 'signed' | 'failed'): void {
 		for (const signing of this.#signings) {
@@ -4514,8 +4515,11 @@ export type CopyNoteCause = 'browser' | 'server'
 /** The server's signing of a copy's record: POST .../v1/agents/<agent>/provenance/records. */
 const SIGN_RECORD = /\/v1\/agents\/[^/]+\/provenance\/records$/
 
-/** The most of the server's answer to a signing that addsNoMarks reads. */
+/** The most of the server's error answer to a signing that addsNoMarks reads. */
 const SIGNING_ANSWER_LIMIT = 16 * 1024
+
+/** The most of the server's signed record that carriesRecord reads: a record with its signature and time stamp is far smaller. */
+const SIGNED_RECORD_LIMIT = 256 * 1024
 
 /**
  * Whether the server's answer to a copy's signing says that it adds no AI marks: a 503 in JSON whose error has exactly the
@@ -4524,8 +4528,35 @@ const SIGNING_ANSWER_LIMIT = 16 * 1024
  * in HTML, or an answer larger than a few KiB. The answer is read from a copy of it: the SDK reads its own.
  */
 async function addsNoMarks(response: Response): Promise<boolean> {
-	if (response.status !== 503 || response.redirected || !response.body || !/^\s*application\/json\s*(;|$)/i.test(response.headers.get('content-type') ?? '')) {
+	if (response.status !== 503) {
 		return false
+	}
+	const body = await jsonAnswer(response, SIGNING_ANSWER_LIMIT)
+	const error = body !== null && typeof body === 'object' ? (body as { error?: unknown }).error : undefined
+	return error !== null && typeof error === 'object' && (error as { code?: unknown }).code === 'provenance_off'
+}
+
+/**
+ * Whether the server's answer to a copy's signing holds a signed record: a 2xx in JSON with a record whose id is one the SDK
+ * takes (isRecordId). Another 2xx, such as a page of a proxy in HTML or JSON without a record, is no record: the SDK refuses
+ * that copy, and the panel logs it. Read from a copy of the answer, as addsNoMarks reads it.
+ */
+async function carriesRecord(response: Response): Promise<boolean> {
+	if (!response.ok) {
+		return false
+	}
+	const body = await jsonAnswer(response, SIGNED_RECORD_LIMIT)
+	const record = body !== null && typeof body === 'object' ? (body as { record?: unknown }).record : undefined
+	return record !== null && typeof record === 'object' && isRecordId((record as { id?: unknown }).id)
+}
+
+/**
+ * A copy of an answer, parsed as JSON: undefined for a redirect, an empty body, another type than JSON, more than `limit`
+ * bytes, or JSON that does not parse. The SDK reads the answer itself.
+ */
+async function jsonAnswer(response: Response, limit: number): Promise<unknown> {
+	if (response.redirected || !response.body || !/^\s*application\/json\s*(;|$)/i.test(response.headers.get('content-type') ?? '')) {
+		return undefined
 	}
 	const reader = response.clone().body!.getReader()
 	const parts: Uint8Array[] = []
@@ -4537,18 +4568,16 @@ async function addsNoMarks(response: Response): Promise<boolean> {
 				break
 			}
 			size += next.value.length
-			if (size > SIGNING_ANSWER_LIMIT) {
-				return false
+			if (size > limit) {
+				return undefined
 			}
 			parts.push(next.value)
 		}
 		const bytes = new Uint8Array(size)
 		parts.reduce((at, part) => (bytes.set(part, at), at + part.length), 0)
-		const body: unknown = JSON.parse(new TextDecoder().decode(bytes))
-		const error = body !== null && typeof body === 'object' ? (body as { error?: unknown }).error : undefined
-		return error !== null && typeof error === 'object' && (error as { code?: unknown }).code === 'provenance_off'
+		return JSON.parse(new TextDecoder().decode(bytes)) as unknown
 	} catch {
-		return false
+		return undefined
 	} finally {
 		reader.cancel().catch(() => undefined)
 	}

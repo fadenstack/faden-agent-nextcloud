@@ -525,6 +525,29 @@ describe('the organisation\'s marking rule, kept for this panel only', () => {
 	})
 })
 
+describe('the server answers a signing, but without a valid record', () => {
+	it.each([
+		['JSON without a record', () => Response.json({ signed: true })],
+		['a record without a valid id', () => Response.json({ record: { id: 'not-a-record' }, signature: 'x', timestamp: null })],
+		['a page in HTML', () => new Response('<html><body>Please sign in.</body></html>', { status: 200, headers: { 'content-type': 'text/html' } })],
+	])('refuses the copy and the saved chat, with one console line each: %s', async (_name, answer) => {
+		const run = fixture('server', SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.records = async () => answer()
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			expect(await run.act('file')).toEqual({ result: strings.exportRefused })
+			const ours = run.warn.mock.calls.map((call) => String(call[0])).filter((line) => line.startsWith('Fadenstack Agent:'))
+			expect(ours).toEqual([
+				'Fadenstack Agent: a copied answer was refused, because its AI mark could not be signed.',
+				'Fadenstack Agent: a saved chat was refused, because its AI mark could not be signed.',
+			])
+			expect(run.host.copyNotes.unmarked).toBe(0)
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+})
+
 describe('a table saved as CSV, which cannot carry the mark', () => {
 	// Long enough to need its record: a very small table is exempt and would go either way.
 	const TABLE = [
