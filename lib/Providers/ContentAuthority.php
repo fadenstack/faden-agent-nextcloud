@@ -80,6 +80,34 @@ final class ContentAuthority {
 		}
 		return ['text' => $text, 'reason' => null, 'class' => $class, 'audience' => $audience];
 	}
+	/**
+	 * The notes among `$ids` whose file the agent may read by its class (ScopePolicy::readClass), as Files lists a file
+	 * only then. A note in a protected folder is left out, so its title does not reach the AI. Under class rules, a note
+	 * whose file is not found cannot be checked and is left out as well. Without class rules, and with a default class
+	 * the agent may read, no file is looked up. ASVS 5.0 V8.2.2.
+	 *
+	 * @param list<int> $ids
+	 * @return list<int>
+	 */
+	public function readableNotes(array $policy, array $ids): array {
+		if ($ids === [] || $this->files->everyClassAllowed()) {
+			return $ids;
+		}
+		$home = $this->root->getUserFolder($policy['actor']);
+		return array_values(array_filter($ids, function (int $id) use ($home): bool {
+			try {
+				foreach ($home->getById($id) as $node) {
+					if ($node instanceof File) {
+						$this->files->readClass($node);
+						return true;
+					}
+				}
+			} catch (\Throwable) {
+				// A class that is not allowed (403), or a file that cannot be checked: the note is left out.
+			}
+			return false;
+		}));
+	}
 	public function policy(string $provider, bool $audit = false): array {
 		$policy = $this->policies->content($provider, $audit);
 		$this->policies->assertDisclosure($policy);

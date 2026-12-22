@@ -513,11 +513,18 @@ class ScopePolicy {
 	}
 
 	public function indexedContentAllowed(): bool {
+		return in_array(['kind' => 'user-files'], $this->currentPolicy()['sources'], true) && $this->everyClassAllowed();
+	}
+
+	/**
+	 * Whether every file has a class the agent may read: no class rules, and a default class the policy allows. Then
+	 * readClass() refuses no file for its class, so a list of another app's items need not look up each file.
+	 */
+	public function everyClassAllowed(): bool {
 		$policy = $this->currentPolicy();
 		$settings = $this->settings();
 		$class = $settings['classificationDefault'];
-		return in_array(['kind' => 'user-files'], $policy['sources'], true) && !$settings['classificationRules']
-			&& $class !== 'unknown' && in_array($class, $policy['sourceClasses'], true)
+		return !$settings['classificationRules'] && $class !== 'unknown' && in_array($class, $policy['sourceClasses'], true)
 			&& ($class !== 'protected' || $policy['downstreamPolicy'] === 'configured');
 	}
 }

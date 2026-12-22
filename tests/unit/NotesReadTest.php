@@ -47,6 +47,10 @@ final class NotesReadTest extends TestCase {
 	/** @var array<int, File|null> the files by ID; null: no file */
 	private array $files = [];
 	private string $classDefault = 'standard';
+	/** The class rules of the policy, such as a protected folder. */
+	private array $classRules = [];
+	/** How often a file was looked up by its ID. */
+	private int $lookups = 0;
 
 	public static function versions(): array {
 		return ['5.0.2' => ['5.0.2'], '6.1.0' => ['6.1.0'], '6.1.2' => ['6.1.2']];
@@ -84,14 +88,17 @@ final class NotesReadTest extends TestCase {
 		return $storage;
 	}
 
-	/** The file of a note in the person's Notes folder; `$download` false: in a share with download turned off. */
-	private function file(int $id, string $text, ?bool $download = null, ?int $size = null): File {
+	/**
+	 * The file of a note in the person's Notes folder; `$download` false: in a share with download turned off. `$folder`:
+	 * the folder below Notes it is in.
+	 */
+	private function file(int $id, string $text, ?bool $download = null, ?int $size = null, string $folder = ''): File {
 		$home = $this->createMock(Folder::class);
 		$home->method('getPath')->willReturn(self::HOME);
 		$home->method('getStorage')->willReturn($this->storage());
 		$file = $this->createMock(File::class);
 		$file->method('getId')->willReturn($id);
-		$file->method('getPath')->willReturn(self::HOME . '/Notes/Note ' . $id . '.md');
+		$file->method('getPath')->willReturn(self::HOME . '/Notes/' . ($folder === '' ? '' : $folder . '/') . 'Note ' . $id . '.md');
 		$file->method('getStorage')->willReturn($this->storage($download));
 		$file->method('getParent')->willReturn($home);
 		$file->method('isReadable')->willReturn(true);
@@ -107,7 +114,7 @@ final class NotesReadTest extends TestCase {
 	private function plan(string $version, array $list): ContentPlan {
 		$scope = ['revision' => 'notes-read', 'sources' => [['kind' => 'user-files']], 'destinations' => [],
 			'tools' => ScopePolicy::CONTENT_TOOLS, 'sourceClasses' => ['standard'], 'downstreamPolicy' => 'unverified',
-			'destinationAudiences' => [], 'movements' => [], 'classificationDefault' => $this->classDefault];
+			'destinationAudiences' => [], 'movements' => [], 'classificationDefault' => $this->classDefault, 'classificationRules' => $this->classRules];
 		$policy = ['version' => 1, 'notes' => ['enabled' => true, 'writesEnabled' => false, 'collections' => ['personal'], 'sourceClass' => 'standard']];
 		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
 			'provider_policy' => json_encode($policy), 'scope_policy' => json_encode($scope)];
@@ -150,7 +157,10 @@ final class NotesReadTest extends TestCase {
 		$home->method('isReadable')->willReturn(true);
 		$home->method('nodeExists')->willReturn(true);
 		$home->method('get')->willReturn($notesFolder);
-		$home->method('getById')->willReturnCallback(fn (int $id) => isset($this->files[$id]) ? [$this->files[$id]] : []);
+		$home->method('getById')->willReturnCallback(function (int $id) {
+			$this->lookups++;
+			return isset($this->files[$id]) ? [$this->files[$id]] : [];
+		});
 		$root = $this->createMock(IRootFolder::class);
 		$root->method('getUserFolder')->willReturn($home);
 		$shares = $this->createMock(IManager::class);
@@ -298,6 +308,66 @@ final class NotesReadTest extends TestCase {
 		} catch (Problem $problem) {
 			self::assertSame(403, $problem->status);
 		}
+	}
+
+	/**
+	 * A protected folder in the Notes folder: Secret (77). Note 1 is in it, notes 2 and 3 are not. The policy does not
+	 * let the agent read protected files.
+	 */
+	private function protectedFolder(): array {
+		$secret = $this->createMock(Folder::class);
+		$secret->method('getPath')->willReturn(self::HOME . '/Notes/Secret');
+		$secret->method('isReadable')->willReturn(true);
+		$this->files[77] = $secret;
+		$this->classRules = [['scope' => ['kind' => 'folder', 'resourceId' => 'nextcloud:files:77'], 'class' => 'protected']];
+		$this->files[1] = $this->file(1, 'SECRET-TEXT', folder: 'Secret');
+		$this->files[2] = $this->file(2, 'Holiday text');
+		$this->files[3] = $this->file(3, 'Home budget text');
+		return [['id' => 1, 'title' => 'Budget plan', 'category' => 'Work', 'modified' => 1797800001] + self::list('6.1.2')[0],
+			['id' => 2, 'title' => 'Holiday', 'category' => 'Work', 'modified' => 1797800002] + self::list('6.1.2')[0],
+			['id' => 3, 'title' => 'budget at home', 'category' => '', 'modified' => 1797800003] + self::list('6.1.2')[0]];
+	}
+
+	/**
+	 * A note whose file the agent may not read by its class is left out of the list, a search and a category, as Files
+	 * leaves such a file out of a folder list, and counted as withheld. Its title does not reach the AI. ASVS 5.0 V8.2.2.
+	 */
+	public function testANoteInAFolderTheAgentMayNotReadIsLeftOutAndCounted(): void {
+		$list = $this->protectedFolder();
+		$withheld = '1 entry is not shown, because the configured policy does not let the assistant read it.';
+		foreach ([[[], [3, 2]], [['query' => 'budget'], [3]], [['category' => 'Work'], [2]]] as [$args, $ids]) {
+			$answer = $this->plan('6.1.2', $list)->read('notes', $args);
+			self::assertSame($ids, array_column($answer['notes'], 'id'), json_encode($args));
+			self::assertSame(1, $answer['withheld']);
+			self::assertSame($withheld, $answer['note']);
+			self::assertTrue($answer['complete']);
+			self::assertStringNotContainsString('Budget plan', json_encode($answer, JSON_THROW_ON_ERROR));
+		}
+		// A search that finds no such note withholds none.
+		self::assertSame(0, $this->plan('6.1.2', $list)->read('notes', ['query' => 'Holiday'])['withheld']);
+	}
+
+	public function testANoteInAFolderTheAgentMayNotReadIsRefusedByItsId(): void {
+		$list = $this->protectedFolder();
+		self::assertSame(403, $this->refused(fn () => $this->plan('6.1.2', $list)->read('notes', ['noteId' => 1])));
+		self::assertSame('Holiday text', $this->plan('6.1.2', $list)->read('notes', ['noteId' => 2])['text']);
+	}
+
+	/** Under class rules, a note whose file is not found cannot be checked, so it is not shown either. */
+	public function testUnderClassRulesANoteWithoutItsFileIsNotShown(): void {
+		$list = $this->protectedFolder();
+		unset($this->files[3]);
+		$answer = $this->plan('6.1.2', $list)->read('notes', []);
+		self::assertSame([2], array_column($answer['notes'], 'id'));
+		self::assertSame(2, $answer['withheld']);
+	}
+
+	/** Without class rules, and with a default class the agent may read, every note's file has it: none is looked up. */
+	public function testWithoutClassRulesTheListLooksUpNoFile(): void {
+		$answer = $this->plan('6.1.2', self::list('6.1.2', 3000))->read('notes', []);
+		self::assertCount(50, $answer['notes']);
+		self::assertSame(0, $answer['withheld']);
+		self::assertSame(0, $this->lookups);
 	}
 
 	/** A field of an unexpected type is refused, in every version; an unknown field is dropped. */

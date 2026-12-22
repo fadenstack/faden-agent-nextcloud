@@ -103,9 +103,13 @@ final class ContentPlan {
 			} else {
 				$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category)
 					&& ($query === '' || mb_stripos($note['title'], $query) !== false)));
+				// A note whose file the agent may not read by its class is left out, and counted.
+				$readable = array_flip($this->native->readableNotes($policy, array_column($notes, 'id')));
+				$withheld = count($notes) - count($readable);
+				$notes = array_values(array_filter($notes, static fn (array $note): bool => isset($readable[$note['id']])));
 				// The 50 notes changed last; more are answered in part.
 				$part = NativeList::part($notes, NativeList::LIMIT, static fn (array $note): int => -(int)strtotime($note['changed']));
-				$snapshot = NativeList::answer('notes', $part, 0, 'More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category.');
+				$snapshot = NativeList::answer('notes', $part, $withheld, 'More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category.');
 			}
 		} else {
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';
