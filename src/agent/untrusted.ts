@@ -1,4 +1,4 @@
-import { fenceUntrusted } from '@fadenstack/agents'
+import { cleanUntrusted, fenceUntrusted } from '@fadenstack/agents'
 import { fileCapability } from '../platform/catalog.ts'
 import { TRANSCRIPT_TOOLS } from './transcriptTools.ts'
 
@@ -35,6 +35,36 @@ const ORIGIN: Readonly<Record<string, string>> = {
 	agentfile: 'a Nextcloud agent file',
 }
 
+/**
+ * `value` as people see it: every string in it, however deep, without the characters that hide text from people (the
+ * SDK's list) and stray control characters. Line breaks stay. Its shape stays: the same keys, numbers and order. A value
+ * with nothing to remove is given back as it is; one with something to remove is a copy, so the original stays.
+ */
+export function asPeopleSee<T>(value: T): T {
+	if (typeof value === 'string') {
+		return cleanUntrusted(value) as T
+	}
+	if (Array.isArray(value)) {
+		const items = value.map((item: unknown) => asPeopleSee(item))
+		return (items.some((item, i) => item !== value[i]) ? items : value) as T
+	}
+	if (typeof value === 'object' && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+		const entries = Object.entries(value).map(([key, item]) => [key, asPeopleSee(item)] as const)
+		const changed = entries.some(([key, item]) => item !== (value as Record<string, unknown>)[key])
+		return (changed ? Object.fromEntries(entries) : value) as T
+	}
+	return value
+}
+
+/**
+ * A name that reaches the model outside a fence, such as an included file's title, as people see it (`asPeopleSee`), on one
+ * line: a line break or a tab becomes a space. When nothing visible is left, "file". The file keeps its real name.
+ */
+export function nameAsPeopleSee(name: string): string {
+	const line = asPeopleSee(name).replace(/[\r\n\t\u2028\u2029]/gu, ' ')
+	return line.trim() === '' ? 'file' : line
+}
+
 /** Text for the model, fenced as data that `subsystem` holds. */
 export function fenceRead(subsystem: string, value: unknown): string {
 	const known = Object.hasOwn(ORIGIN, subsystem)
@@ -48,7 +78,8 @@ export function fenceRead(subsystem: string, value: unknown): string {
 
 /**
  * A tool's result as the model gets it. Every read is fenced, and so is `read_result`, which repeats earlier reads of this
- * chat. A change's result is the app's own receipt and stays as it is.
+ * chat. A change's result is the app's own receipt, unfenced; the names and paths in it come from other people, so the model
+ * gets it as people see it (`asPeopleSee`). The panel's cards read their own copy.
  */
 export function modelResult(toolName: string, result: unknown): unknown {
 	if (result === undefined || result === null) {
@@ -59,5 +90,5 @@ export function modelResult(toolName: string, result: unknown): unknown {
 	}
 	const capability = fileCapability(toolName)
 	// A tool the catalogue does not know is fenced too: not knowing a source is no reason to trust it.
-	return capability && capability.risk !== 'read' ? result : fenceRead(capability?.subsystem ?? '', result)
+	return capability && capability.risk !== 'read' ? asPeopleSee(result) : fenceRead(capability?.subsystem ?? '', result)
 }

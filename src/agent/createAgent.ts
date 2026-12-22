@@ -17,7 +17,7 @@ import { SHARED_AI_INSTRUCTIONS, sharedAiDefinition, SharedAiMarks, sharedAiOf, 
 import { nextcloudLanguages } from './strings.ts'
 import { APP_DISPLAY_NAMES, APP_UI } from './appUi.ts'
 import { scopedModelTools, TRANSCRIPT_TOOLS } from './transcriptTools.ts'
-import { fenceRead, modelResult } from './untrusted.ts'
+import { fenceRead, modelResult, nameAsPeopleSee } from './untrusted.ts'
 import { CHANGED_RESULT, fenceMarker, holdsWithheld, withChangedNote, withoutChanged } from './changedSources.ts'
 import { asRefusal, ChatRefusal } from './refusal.ts'
 import { HISTORY_TOOLS, historyTools, nextcloudTools, WRITE_TOOLS, writeArguments } from '../integrations/nextcloud/tools.ts'
@@ -3977,7 +3977,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			return
 		}
 		this.#attachment = new AttachmentViewModel({
-			title: context.file.name,
+			title: nameAsPeopleSee(context.file.name),
 			implicit: true,
 			resolve: (signal) => this.resolveAttachment(signal),
 		})
@@ -4012,17 +4012,17 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				}
 				this.#scope?.budget.consumeResult(result, resultRecords(result))
 				signal.throwIfAborted()
-				return { title: selected.file.name, kind: 'document', source: 'Nextcloud', reference: selected.file.url, content }
+				return shownAttachment({ title: selected.file.name, kind: 'document', source: 'Nextcloud', reference: selected.file.url, content })
 			}
 			this.#scope?.budget.consumeResult(result, resultRecords(result))
 			signal.throwIfAborted()
-			return {
+			return shownAttachment({
 				title: selected.file.name,
 				kind: 'document',
 				source: 'Nextcloud',
 				reference: selected.file.url,
 				content: fenceRead('files', { source: selected.file, untrustedDocumentData: result }),
-			}
+			})
 		} catch (error) {
 			this.#active = undefined
 			throw error
@@ -4174,12 +4174,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				this.#scope.budget.consumeResult(result, 1)
 				this.assertEngineTarget(target.provider, {})
 				this.#engineAttachment = new AttachmentViewModel({
-					title: target.name,
+					title: nameAsPeopleSee(target.name),
 					implicit: true,
 					resolve: async (attachmentSignal) => {
 						attachmentSignal.throwIfAborted()
 						this.assertEngineTarget(target.provider, {})
-						return { title: target.name, kind: 'document', source: 'Nextcloud workflow', reference: `nextcloud:${target.provider}:${target.reference}`, content: fenceRead(target.provider, { selectedWorkflow: { connectionId: target.connectionId, ...source }, editorState: 'unobservable; saved native source only', untrustedDocumentData: result }) }
+						return shownAttachment({ title: target.name, kind: 'document', source: 'Nextcloud workflow', reference: `nextcloud:${target.provider}:${target.reference}`, content: fenceRead(target.provider, { selectedWorkflow: { connectionId: target.connectionId, ...source }, editorState: 'unobservable; saved native source only', untrustedDocumentData: result }) })
 					},
 				})
 				this.chat.addAttachment(this.#engineAttachment)
@@ -4191,7 +4191,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				this.discovery.remember(this.#active.file)
 			}
 			if (this.#active && !this.#attachment) {
-				this.chat.addAttachment(new AttachmentViewModel({ title: this.#active.file.name, resolve: (signal) => this.resolveAttachment(signal) }))
+				this.chat.addAttachment(new AttachmentViewModel({ title: nameAsPeopleSee(this.#active.file.name), resolve: (signal) => this.resolveAttachment(signal) }))
 			}
 		} catch (error) {
 			this.#active = undefined
@@ -4556,6 +4556,19 @@ async function addsNoMarks(response: Response): Promise<boolean> {
  */
 /** What the signings of a copy being marked were answered (#signed): `other` is any answer but "adds no AI marks". */
 interface Signing { noMarks: boolean, other: boolean, failed: boolean }
+
+/**
+ * An attachment as the model gets it: its title, source and reference stand outside the fence, so they come as people see
+ * them, each on one line (nameAsPeopleSee). The content is fenced already. The file keeps its real name and ID.
+ */
+function shownAttachment(attachment: MessageAttachment): MessageAttachment {
+	return {
+		...attachment,
+		title: nameAsPeopleSee(attachment.title),
+		...(attachment.source !== undefined ? { source: nameAsPeopleSee(attachment.source) } : {}),
+		...(attachment.reference !== undefined ? { reference: nameAsPeopleSee(attachment.reference) } : {}),
+	}
+}
 
 /** A copy as it was given, without the AI mark: its text, and for a copy with formatting its HTML. */
 function unmarkedCopy(copy: AnswerCopy): MarkedCopy {
