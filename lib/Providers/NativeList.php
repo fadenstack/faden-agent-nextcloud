@@ -50,23 +50,27 @@ final class NativeList {
 	 */
 	public static function part(array $entries, int $limit = self::LIMIT, ?callable $key = null): array {
 		if ($key !== null) {
-			usort($entries, static fn (array $a, array $b): int => $key($a) <=> $key($b));
+			// Each entry's key once, not once per comparison.
+			$keyed = array_map(static fn (array $entry): array => [$key($entry), $entry], $entries);
+			usort($keyed, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+			$entries = array_column($keyed, 1);
 		}
 		return ['entries' => array_slice($entries, 0, $limit), 'complete' => count($entries) <= $limit];
 	}
 
 	/**
 	 * How well a title fits a search: 1000 for the whole phrase (or no search), else the number of its words the title
-	 * has, and 0 when it has fewer than half of them. A person's words are rarely the exact title. Words of one or two
-	 * letters count only when the search has no longer ones. Upper and lower case do not matter. The score depends on
-	 * the entry alone, so it tells nothing about the entries the agent may not read.
+	 * has, and 0 when it has fewer than half of them. A person's words are rarely the exact title. Each word counts once,
+	 * in any case, and only the first ten different words count. Words of one or two letters count only when the search
+	 * has no longer ones. The score depends on the entry alone, so it tells nothing about the entries the agent may not
+	 * read.
 	 */
 	public static function score(string $text, string $query): int {
 		if ($query === '' || mb_stripos($text, $query) !== false) {
 			return 1000;
 		}
-		$all = preg_split('/[^\p{L}\p{N}]+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
-		$words = array_values(array_unique(array_filter($all, static fn (string $word): bool => mb_strlen($word) > 2))) ?: $all;
+		$all = array_values(array_unique(array_map(mb_strtolower(...), preg_split('/[^\p{L}\p{N}]+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [])));
+		$words = array_slice(array_values(array_filter($all, static fn (string $word): bool => mb_strlen($word) > 2)) ?: $all, 0, 10);
 		$found = count(array_filter($words, static fn (string $word): bool => mb_stripos($text, $word) !== false));
 		return $found > 0 && $found * 2 >= count($words) ? $found : 0;
 	}

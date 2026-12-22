@@ -34,12 +34,26 @@ final class NativeListTest extends TestCase {
 			'only short words count all' => ['ab cd', 'ab xy', 1],
 			'no word' => ['Holiday', '!!!', 0],
 			'nothing' => ['Holiday', 'nothing', 0],
+			'the first ten words only' => ['alpha beta gamma delta epsilon', 'alpha beta gamma delta epsilon one two three four five six seven', 5],
+			'repeats count once, in any case' => ['Budget', 'Budget BUDGET budget plan', 1],
+			'repeats of short words count once' => ['ab', 'ab ab ab xy', 1],
 		];
 	}
 
 	#[DataProvider('searches')]
 	public function testASearchFitsTheWholePhraseOrHalfItsWords(string $title, string $query, int $score): void {
 		self::assertSame($score, NativeList::score($title, $query));
+	}
+
+	/** The sort works out each entry's key once, not once per comparison: a search of 5,000 notes stays fast. */
+	public function testThePartWorksOutEachKeyOnce(): void {
+		$calls = 0;
+		$part = NativeList::part(self::notes(5000), 50, static function (array $note) use (&$calls): int {
+			$calls++;
+			return -$note['modified'];
+		});
+		self::assertSame(5000, $calls);
+		self::assertCount(50, $part['entries']);
 	}
 
 	public static function sizes(): array {
