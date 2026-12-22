@@ -1577,7 +1577,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			const updated = await this.selection.select(current.file.id, signal)
 			if (updated) {
 				if (this.#attachment) {
-					this.#attachment.update(updated.file.name)
+					this.#attachment.update(nameAsPeopleSee(updated.file.name))
 				} else {
 					this.offerSelection(updated)
 				}

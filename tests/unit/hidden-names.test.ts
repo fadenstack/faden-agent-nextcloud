@@ -114,6 +114,29 @@ describe('the included file, as the model gets it', () => {
 	})
 })
 
+describe('the included file\'s chip after a change to the file', () => {
+	it.each(HIDDEN)('shows the new name without the %s', async (_kind, hidden) => {
+		const identity: Identity = { userId: 'alice', binding: 'binding', enabled: true, serverUrl: 'https://faden.test', agent: 'nc', development: false }
+		const before = { id: 7, name: 'Plan.md', path: 'Plan.md', mime: 'text/markdown', size: 4, etag: 'e1', folder: false, permissions: 27, url: 'https://cloud.test/f/7' }
+		const after = { ...before, name: `Plan 2${hidden}.md`, path: `Plan 2${hidden}.md`, etag: 'e2' }
+		let file = before
+		const files = {
+			identity: async () => identity, assertIdentity: async () => {},
+			select: async () => ({ id: 'context-1', file, parentId: 1, expires: Date.now() + 60_000 }),
+		} as unknown as FileApi
+		const host = new NextcloudAgent(identity, files, new FakeGateway({ agents: [], users: [] }).fetch)
+		try {
+			host.offerSelection(await host.selection.select(before.id))
+			expect(host.contextAttachment?.title).toBe('Plan.md')
+			file = after
+			// After a change to the included file, the panel selects it again and shows its new name.
+			await (host as unknown as { selectAgainAfterWrite(id: number, signal: AbortSignal): Promise<void> }).selectAgainAfterWrite(7, new AbortController().signal)
+			expect(host.contextAttachment?.title).toBe('Plan 2.md')
+			expect(host.selection.snapshot()?.file.name).toBe(`Plan 2${hidden}.md`)
+		} finally { host.stop(); await host.dispose() }
+	})
+})
+
 function hiddenOrControl(c: string): boolean {
 	return HIDDEN.some(([, hidden]) => hidden.includes(c))
 }
