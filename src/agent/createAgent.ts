@@ -1106,13 +1106,18 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		try {
 			marked = await markCopy(copy, signal)
 		} catch (error) {
-			if (!carriesMark) {
+			// The marking failed on its own; SDK 0.3.4's chat would refuse any such copy. Code and text alone carry no mark
+			// and go as they are. With the own AI the copy goes without its mark, and the panel says so; with the
+			// organisation's server it is refused.
+			if (signal?.aborted) {
 				throw error
 			}
+			if (!carriesMark) {
+				return unmarkedCopy(copy)
+			}
 			if (this.marks) {
-				// The SDK's chat copies or saves it as it is: the panel says so.
-				this.#copyUnmarked()
-				throw error
+				this.#copyUnmarked('browser', copy.file === true)
+				return unmarkedCopy(copy)
 			}
 			return refusedCopy(copy)
 		} finally {
