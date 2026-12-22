@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, markRaw, nextTick } from 'vue'
 import AgentChat from '../../src/components/AgentChat.vue'
 import { FadenstackAgent } from '@fadenstack/agents'
+import { MarkdownPart } from '@fadenstack/ui'
 import type { FetchLike } from '@fadenstack/client'
 import { OpenAiFake } from '@fadenstack/testing'
 import { FakeGateway } from '../helpers/gateway071.ts'
@@ -522,4 +523,87 @@ describe('the organisation\'s marking rule, kept for this panel only', () => {
 			expect(run.host.copyNotes.unmarked).toBe(0)
 		} finally { run.host.stop(); await run.host.dispose() }
 	})
+})
+
+describe('a table saved as CSV, which cannot carry the mark', () => {
+	// Long enough to need its record: a very small table is exempt and would go either way.
+	const TABLE = [
+		'| Month | Travel | Note |', '|---|---|---|',
+		...Array.from({ length: 40 }, (_, i) => `| ${i + 1} | ${100 + i} | The budget for travel went up again in month ${i + 1}. |`),
+	].join('\n')
+
+	/** Clicks the chat's own "Download CSV" button under the table, and waits for its save; the CSV saved, if any. */
+	async function saveCsv(run: ReturnType<typeof fixture>, root: HTMLElement): Promise<string | undefined> {
+		const before = run.saved.length
+		const button = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === run.host.chat.strings.downloadCsv)
+		expect(button).toBeDefined()
+		const saving: Promise<string>[] = []
+		const download = MarkdownPart.prototype.downloadTableCsv
+		const spy = vi.spyOn(MarkdownPart.prototype, 'downloadTableCsv').mockImplementation(function (this: MarkdownPart, ...args: Parameters<typeof download>) {
+			const result = download.apply(this, args)
+			saving.push(result)
+			return result
+		})
+		try {
+			button!.click()
+			expect(saving).toHaveLength(1)
+			const result = await saving[0]!
+			expect(result).toBe(run.saved.length > before ? 'saved' : 'refused')
+		} finally { spy.mockRestore() }
+		return run.saved.length > before ? textOf(run.saved.at(-1)!) : undefined
+	}
+
+	async function withPanel(mode: Mode, body: (run: ReturnType<typeof fixture>, root: HTMLElement) => Promise<void>) {
+		const run = fixture(mode, TABLE)
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(AgentChat, { host: markRaw(run.host) })
+		app.mount(root)
+		try {
+			await run.start()
+			await run.host.send('Show the budget as a table.')
+			await nextTick()
+			await body(run, root)
+		} finally { app.unmount(); root.remove(); run.host.stop(); await run.host.dispose() }
+	}
+	const ours = (run: ReturnType<typeof fixture>) => run.warn.mock.calls.map((call) => String(call[0])).filter((line) => line.startsWith('Fadenstack Agent:'))
+
+	it.each(['server', 'own'] as Mode[])('%s mode: goes as it is with its signed record, without a note or a console line', (mode) => withPanel(mode, async (run, root) => {
+		const csv = await saveCsv(run, root)
+		expect(csv).toContain('Month,Travel,Note')
+		expect(csv).toContain('The budget for travel went up again in month 40.')
+		expect(run.host.copyNotes.unmarked).toBe(0)
+		expect(ours(run)).toEqual([])
+	}))
+
+	it.each(['records503', 'recordsLost', 'nextcloudGone'] as Fault[])('server mode: is refused without its signed record, with one console line (%s)', (fault) => withPanel('server', async (run, root) => {
+		run.state.fault = fault
+		expect(await saveCsv(run, root)).toBeUndefined()
+		expect(run.host.copyNotes.unmarked).toBe(0)
+		expect(ours(run)).toEqual(['Fadenstack Agent: a saved table was refused, because its AI mark could not be signed.'])
+	}))
+
+	it('server mode: is refused when the marking gives no record for it', () => withPanel('server', async (run, root) => {
+		const markCopy = vi.mocked(FadenstackAgent.prototype.markCopy).getMockImplementation()!
+		vi.mocked(FadenstackAgent.prototype.markCopy).mockImplementation(async function (this: FadenstackAgent, ...args: Parameters<typeof markCopy>) {
+			const { recordId: _recordId, ...marked } = await markCopy.apply(this, args)
+			return marked
+		})
+		expect(await saveCsv(run, root)).toBeUndefined()
+		expect(ours(run)).toEqual(['Fadenstack Agent: a saved table was refused, because its AI mark could not be signed.'])
+	}))
+
+	it('server mode: goes with the panel\'s note when the server adds no AI marks', () => withPanel('server', async (run, root) => {
+		run.state.fault = 'noMarks'
+		expect(await saveCsv(run, root)).toContain('Month,Travel,Note')
+		expect(run.host.copyNotes).toMatchObject({ unmarked: 1, cause: 'server' })
+		expect(ours(run)).toEqual(['Fadenstack Agent: a saved table left without its AI mark, because the organisation\'s server adds no AI marks.'])
+	}))
+
+	it('own mode: goes with the panel\'s note when this browser cannot sign it', () => withPanel('own', async (run, root) => {
+		vi.spyOn(crypto.subtle, 'generateKey').mockRejectedValue(new Error('WebCrypto unavailable'))
+		expect(await saveCsv(run, root)).toContain('Month,Travel,Note')
+		expect(run.host.copyNotes).toMatchObject({ unmarked: 1, cause: 'browser' })
+		expect(ours(run)).toEqual(['Fadenstack Agent: a saved table left without its AI mark, because this browser could not sign it.'])
+	}))
 })

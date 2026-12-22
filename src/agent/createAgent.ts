@@ -1125,7 +1125,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				return unmarkedCopy(copy)
 			}
 			if (this.marks) {
-				this.#copyUnmarked('browser', copy.file === true)
+				this.#copyUnmarked('browser', copiedAs(copy))
 				return unmarkedCopy(copy)
 			}
 			return refusedCopy(copy)
@@ -1135,7 +1135,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		if (this.marks && carriesMark && marked.refused === true && signing.failed) {
 			// The SDK refuses a copy whose record could not be signed, as with a server, since it takes only its own device
 			// backend for an own AI. With the own AI this browser signs: the copy goes without its mark, and the panel says so.
-			this.#copyUnmarked('browser', copy.file === true)
+			this.#copyUnmarked('browser', copiedAs(copy))
 			return unmarkedCopy(copy)
 		}
 		if (!this.marks && carriesMark && marked.refused === true && signing.failed) {
@@ -1144,7 +1144,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 		if (!this.marks && carriesMark && !marked.marked && marked.refused !== true && marked.exemptBecause === undefined) {
 			if (signing.noMarks && !signing.other) {
-				this.#copyUnmarked('server', copy.file === true)
+				this.#copyUnmarked('server', copiedAs(copy))
+				return withoutSdkNote(marked)
+			}
+			// A file that cannot carry the mark (a table as CSV) goes as it is, once its signed record is made: the SDK names it.
+			// A copy with HTML and a saved chat stay as strict as before: without their mark, they are refused.
+			if (plainFile(copy) && marked.recordId !== undefined) {
 				return withoutSdkNote(marked)
 			}
 			return refusedCopy(copy)
@@ -1173,10 +1178,9 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	 * adds no AI marks. The panel shows a note that names the cause, and the browser's console gets one line
 	 * without content: no text, record or key (ASVS 5.0 V16.2.5).
 	 */
-	#copyUnmarked(cause: CopyNoteCause = 'browser', file = false): void {
+	#copyUnmarked(cause: CopyNoteCause = 'browser', what: CopiedAs = 'a copied answer'): void {
 		this.copyNotes.cause = cause
 		this.copyNotes.unmarked++
-		const what = file ? 'a saved chat' : 'a copied answer'
 		const why = cause === 'server' ? 'the organisation\'s server adds no AI marks' : 'this browser could not sign it'
 		// eslint-disable-next-line no-console -- Compliance's condition: a failed signing is logged, without content.
 		console.warn(`Fadenstack Agent: ${what} left without its AI mark, because ${why}.`)
@@ -4587,9 +4591,24 @@ function withoutSdkNote(marked: MarkedCopy): MarkedCopy {
 	return result
 }
 
+/** What left the chat, as the console line names it: never its content. */
+type CopiedAs = 'a copied answer' | 'a saved chat' | 'a saved table' | 'a saved file'
+
+function copiedAs(copy: AnswerCopy): CopiedAs {
+	if (copy.file !== true) {
+		return 'a copied answer'
+	}
+	return !plainFile(copy) ? 'a saved chat' : copy.mediaType === 'text/csv' ? 'a saved table' : 'a saved file'
+}
+
+/** A saved file of another type than Markdown, such as a table as CSV: it cannot carry the mark, so the SDK saves it as it is. */
+function plainFile(copy: AnswerCopy): boolean {
+	return copy.file === true && copy.mediaType !== undefined && copy.mediaType !== 'text/markdown'
+}
+
 function refusedCopy(copy: AnswerCopy): MarkedCopy {
 	// eslint-disable-next-line no-console -- Compliance's condition: a failed signing is logged, without content.
-	console.warn(`Fadenstack Agent: a ${copy.file === true ? 'saved chat' : 'copied answer'} was refused, because its AI mark could not be signed.`)
+	console.warn(`Fadenstack Agent: ${copiedAs(copy)} was refused, because its AI mark could not be signed.`)
 	return { text: copy.text, marked: false, refused: true }
 }
 
