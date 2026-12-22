@@ -222,7 +222,8 @@ final class NativeRequest {
 		} elseif ($provider === 'notes') {
 			$base = '/apps/notes/api/v1';
 			[$method, $path, $keys] = match ($operation) {
-				'list' => ['GET', '/notes', []], 'settings' => ['GET', '/settings', []],
+				// Without the text: a list never carries text or an excerpt of a note. Text comes by ID, through the file.
+				'list' => ['GET', '/notes?exclude=content', []], 'settings' => ['GET', '/settings', []],
 				'note' => ['GET', "/notes/{$item}", []], 'create' => ['POST', '/notes', ['title', 'content', 'category']],
 				default => throw new Problem('Unsupported native Notes operation.', 400),
 			};

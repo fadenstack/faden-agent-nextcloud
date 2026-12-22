@@ -66,9 +66,10 @@ final class ContentPlanTest extends TestCase {
 		$apps->method('getAppVersion')->willReturnCallback(static fn ($app) => ['collectives' => '4.7.1', 'bookmarks' => '17.0.0'][$app]);
 		$root = $this->createMock(IRootFolder::class);
 		$configuration = new Configuration($config);
-		$policies = new ProviderPolicy($config, $configuration, new ScopePolicy($config, $root, $users, $this->createMock(IManager::class)), $users);
+		$files = new ScopePolicy($config, $root, $users, $this->createMock(IManager::class));
+		$policies = new ProviderPolicy($config, $configuration, $files, $users);
 		return new ContentPlan(new ContentAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policies, $apps, $users, $config,
-			$this->createMock(IAppConfig::class), $this->createMock(IGroupManager::class), $root), $configuration);
+			$this->createMock(IAppConfig::class), $this->createMock(IGroupManager::class), $root, $files), $configuration);
 	}
 
 	public static function pageCounts(): array {

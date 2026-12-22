@@ -12,6 +12,11 @@ final class ContentPlan {
 	public const TOOLS = ['collectives' => ['nc_collectives_read', 'nc_collectives_create_page', 'nc_collectives_delete_page'],
 		'forms' => ['nc_forms_read', 'nc_forms_create_form', 'nc_forms_submit_response'], 'notes' => ['nc_notes_read', 'nc_notes_create'], 'bookmarks' => ['nc_bookmarks_read', 'nc_bookmarks_create']];
 	public const LIMITATION = 'Native last-write-wins: native editors are not locked by our final check. Individual approval applies to this exact payload and audience. Native notifications may occur. Stop prevents subsequent dispatch, not an in-flight native request. Partial private Forms and known native identifiers are retained; an uncertain request is never repeated automatically. Audit only; no Undo or Redo. Collaborative bodies are never replaced.';
+	/** A note in a list: the named fields only (NativeFields), never its text. */
+	private const NOTE = ['id' => 'id', 'title' => 'string', 'category' => 'string', 'changed' => 'utc@modified', 'favourite' => 'bool@favorite'];
+	/** A note's text comes in parts of this many characters. */
+	public const NOTE_PART_CHARS = 50000;
+
 	public function __construct(
 		private ContentAuthority $native,
 		private Configuration $configuration,
@@ -30,21 +35,32 @@ final class ContentPlan {
 		}
 		return $value;
 	}
-	public function resource(string $provider, string $collection, array $authority, mixed $snapshot, array $selection = []): array {
+	public function resource(string $provider, string $collection, array $authority, mixed $snapshot, array $selection = [], ?string $class = null, ?string $audience = null): array {
 		if ($provider === 'forms' && ($authority['data']['ownerId'] ?? null) === $authority['policy']['actor'] && in_array('personal', $authority['policy']['collections'], true)) {
 			$collection = 'personal';
 		}
 		return ['provider' => $provider, 'collectionId' => $collection,
 			'resourceId' => 'nextcloud:' . $provider . ':' . rtrim(strtr(base64_encode($collection . "\0" . json_encode($selection ?: new \stdClass(), JSON_THROW_ON_ERROR)), '+/', '-_'), '='),
 			'revision' => StructuredProvider::digest([$authority['authorityRevision'], $snapshot]), 'policyVersion' => $authority['policy']['policyVersion'],
-			'sourceClass' => $authority['policy']['sourceClass'], 'audience' => $authority['audience'], 'filename' => json_encode($selection ?: new \stdClass(), JSON_THROW_ON_ERROR)];
+			'sourceClass' => self::stricter($authority['policy']['sourceClass'], $class), 'audience' => $audience ?? $authority['audience'],
+			'filename' => json_encode($selection ?: new \stdClass(), JSON_THROW_ON_ERROR)];
+	}
+
+	/** The stricter of two classes: the app's own and the file's in Files. */
+	private static function stricter(string $class, ?string $other): string {
+		foreach (['unknown', 'protected', 'standard'] as $candidate) {
+			if ($class === $candidate || $other === $candidate) {
+				return $candidate;
+			}
+		}
+		return 'unknown';
 	}
 	public function read(string $provider, array $args, bool $audit = false): array {
 		if (!isset(self::TOOLS[$provider])) {
 			throw new Problem('Unsupported native content provider.', 400);
 		}
 		$allowed = match ($provider) {
-			'collectives' => ['collectiveId'], 'forms' => ['formId'], 'notes' => ['category'], 'bookmarks' => ['query']
+			'collectives' => ['collectiveId'], 'forms' => ['formId'], 'notes' => ['query', 'category', 'noteId', 'part'], 'bookmarks' => ['query']
 		};
 		if (array_diff(array_keys($args), $allowed)) {
 			throw new Problem('Unexpected native content read fields.', 400);
@@ -54,6 +70,8 @@ final class ContentPlan {
 			'collectives' => isset($args['collectiveId']) ? (string)ContentAuthority::id($args['collectiveId']) : $policy['collections'][0], 'forms' => isset($args['formId']) ? (string)ContentAuthority::id($args['formId']) : (in_array('personal', $policy['collections'], true) ? 'personal' : $policy['collections'][0]), default => 'personal'
 		};
 		$value = $this->native->collection($provider, $id, $audit);
+		$class = null;
+		$audience = null;
 		if ($provider === 'collectives') {
 			// Up to 100 page titles; a larger collective is answered in part.
 			$pages = NativeList::part(NativeList::entries($this->native->request($policy, $provider, 'pages', (int)$id)['pages'] ?? null), 100);
@@ -70,22 +88,24 @@ final class ContentPlan {
 			}
 		} elseif ($provider === 'notes') {
 			$category = isset($args['category']) ? self::text($args['category'], 200, true) : null;
-			$notes = NativeList::entries($this->native->request($policy, $provider, 'list'));
+			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';
+			if (isset($args['part']) && !isset($args['noteId'])) {
+				throw new Problem('Ask for a part together with noteId.', 400);
+			}
+			// The person's notes as the app lists them now, without their text: the named fields only.
+			$notes = NativeFields::list(NativeList::entries($this->native->request($policy, $provider, 'list')), self::NOTE);
 			// Native first-use discovery can initialize the configured Notes folder.
 			// Bind the resulting public authority, rather than the pre-initialization path.
 			$value = $this->native->collection($provider, $id, $audit);
-			$notes = array_values(array_filter($notes, static fn ($n) => $category === null || ($n['category'] ?? null) === $category));
-			foreach ($notes as $note) {
-				if (($note['error'] ?? false) !== false) {
-					throw new Problem('The native note body could not be read.', 503);
-				}
-				self::text($note['content'] ?? null, 65536, true);
-				self::text($note['title'] ?? null, 255);
+			if (isset($args['noteId'])) {
+				[$snapshot, $class, $audience] = $this->note($policy, $notes, ContentAuthority::id($args['noteId']), $args['part'] ?? 1);
+			} else {
+				$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category)
+					&& ($query === '' || mb_stripos($note['title'], $query) !== false)));
+				// The 50 notes changed last; more are answered in part.
+				$part = NativeList::part($notes, NativeList::LIMIT, static fn (array $note): int => -(int)strtotime($note['changed']));
+				$snapshot = NativeList::answer('notes', $part, 0, 'More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category.');
 			}
-			// The 50 notes changed last; more are answered in part.
-			$part = NativeList::part($notes, NativeList::LIMIT, static fn (array $note): int => -(is_int($note['modified'] ?? null) ? $note['modified'] : 0));
-			$snapshot = [...NativeList::answer('notes', $part, 0, 'More notes match than the 50 shown, which are the ones changed last. Choose a category to see others.'),
-				'destination' => $value['data']['notesPath'], 'audience' => 'unknown'];
 		} else {
 			$query = isset($args['query']) ? self::text($args['query'], 200, true) : '';
 			$items = NativeList::entries($this->native->request($policy, $provider, 'list')['data'] ?? null);
@@ -96,7 +116,31 @@ final class ContentPlan {
 		if ($this->native->policy($provider, $audit)['policyVersion'] !== $policy['policyVersion']) {
 			throw new Problem('The content policy changed.', 409);
 		}
-		return [...$snapshot, 'resource' => $this->resource($provider, $id, $value, $snapshot, $args)];
+		return [...$snapshot, 'resource' => $this->resource($provider, $id, $value, $snapshot, $args, $class, $audience)];
+	}
+
+	/**
+	 * One note of the person's list, with its text in parts, read through its file (ContentAuthority::noteText). A note
+	 * that is not in the list is refused before any file is looked at.
+	 *
+	 * @return array{0: array<string, mixed>, 1: ?string, 2: ?string} the answer, the file's class and its audience
+	 */
+	private function note(array $policy, array $notes, int $id, mixed $part): array {
+		$entry = array_values(array_filter($notes, static fn (array $note): bool => $note['id'] === $id))[0] ?? null;
+		if ($entry === null) {
+			throw new Problem('This note is not among your notes.', 404);
+		}
+		$read = $this->native->noteText($policy, $id);
+		if ($read['text'] === null) {
+			return [[...$entry, 'text' => null, 'part' => null, 'parts' => null, 'complete' => false, 'withheld' => 0, 'note' => $read['reason']], $read['class'], $read['audience']];
+		}
+		$parts = max(1, (int)ceil(mb_strlen($read['text']) / self::NOTE_PART_CHARS));
+		if (!is_int($part) || $part < 1 || $part > $parts) {
+			throw new Problem('Ask for a part from 1 to ' . $parts . '.', 400);
+		}
+		$note = $parts === 1 ? null : 'This is part ' . $part . ' of ' . $parts . ' of the note\'s text.' . ($part < $parts ? ' Ask with part ' . ($part + 1) . ' for the next.' : '');
+		return [[...$entry, 'text' => mb_substr($read['text'], ($part - 1) * self::NOTE_PART_CHARS, self::NOTE_PART_CHARS), 'part' => $part, 'parts' => $parts,
+			'complete' => $parts === 1, 'withheld' => 0, 'note' => $note], $read['class'], $read['audience']];
 	}
 	public function prepare(string $tool, array $args): array {
 		$provider = explode('_', $tool)[1] ?? '';

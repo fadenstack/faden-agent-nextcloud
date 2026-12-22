@@ -1,0 +1,12 @@
+{
+	"version": "6.1.0",
+	"path": "/index.php/apps/notes/api/v1/settings",
+	"status": 200,
+	"body": {
+		"notesPath": "Notes",
+		"fileSuffix": ".md",
+		"noteMode": "rich",
+		"showHidden": false,
+		"loadRecentOnStartUp": true
+	}
+}

@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace OCA\FadenstackAgent\Providers;
 
+use OCA\FadenstackAgent\Service\FileService;
 use OCA\FadenstackAgent\Service\Problem;
+use OCA\FadenstackAgent\Service\ScopePolicy;
+use OCA\FadenstackAgent\Service\ShareDownload;
 use OCP\App\IAppManager;
+use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
 use OCP\IAppConfig;
@@ -24,7 +28,57 @@ final class ContentAuthority {
 		private IAppConfig $appConfig,
 		private IGroupManager $groups,
 		private IRootFolder $root,
+		private ScopePolicy $files,
 	) {
+	}
+
+	public const NOTE_DOWNLOAD_OFF = 'This note is in a share with download turned off, so the agent sees its name and details, not its text.';
+	public const NOTE_UNREADABLE = 'The text of this note could not be read, so only its name and details are shown.';
+	public const NOTE_TOO_LARGE = 'This note is larger than the agent reads, so only its name and details are shown.';
+	public const NOTE_NOT_TEXT = 'The text of this note is not plain text, so only its name and details are shown.';
+
+	/**
+	 * A note's text, through the file with the note's ID in the person's files. The file brings the checks of Files: the
+	 * download setting of its share and of every folder above it, its class, and the size limit. Without a file, with
+	 * download turned off, or on an error, the text stays out and `reason` says why: it fails closed. A class that Files
+	 * would refuse is refused (403). ASVS 5.0 V8.2.1: access is checked again on each read.
+	 *
+	 * @return array{text: ?string, reason: ?string, class: ?string, audience: string}
+	 */
+	public function noteText(array $policy, int $id): array {
+		$none = static fn (string $reason): array => ['text' => null, 'reason' => $reason, 'class' => null, 'audience' => 'unknown'];
+		try {
+			$home = $this->root->getUserFolder($policy['actor']);
+			$nodes = array_values(array_filter($home->getById($id), static fn ($node) => $node instanceof File));
+			if ($nodes === []) {
+				return $none(self::NOTE_UNREADABLE);
+			}
+			foreach ($nodes as $node) {
+				if (!ShareDownload::allowed($node, $home->getPath())) {
+					return $none(self::NOTE_DOWNLOAD_OFF);
+				}
+				if (!$node->isReadable()) {
+					return $none(self::NOTE_UNREADABLE);
+				}
+			}
+		} catch (\Throwable) {
+			return $none(self::NOTE_UNREADABLE);
+		}
+		$file = $nodes[0];
+		$class = $this->files->readClass($file);
+		$audience = $this->files->audience($file);
+		if ($file->getSize() > FileService::MAX_TEXT_BYTES) {
+			return ['text' => null, 'reason' => self::NOTE_TOO_LARGE, 'class' => $class, 'audience' => $audience];
+		}
+		try {
+			$text = $file->getContent();
+		} catch (\Throwable) {
+			return $none(self::NOTE_UNREADABLE);
+		}
+		if (!is_string($text) || strlen($text) > FileService::MAX_TEXT_BYTES || !mb_check_encoding($text, 'UTF-8') || str_contains($text, "\0")) {
+			return ['text' => null, 'reason' => self::NOTE_NOT_TEXT, 'class' => $class, 'audience' => $audience];
+		}
+		return ['text' => $text, 'reason' => null, 'class' => $class, 'audience' => $audience];
 	}
 	public function policy(string $provider, bool $audit = false): array {
 		$policy = $this->policies->content($provider, $audit);

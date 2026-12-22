@@ -1,0 +1,49 @@
+{
+	"version": "6.1.2",
+	"path": "/index.php/apps/notes/api/v1/notes?exclude=content",
+	"status": 200,
+	"body": [
+		{
+			"id": 245,
+			"title": "Note 00",
+			"modified": 1797899951,
+			"category": "",
+			"favorite": false,
+			"readonly": false,
+			"internalPath": "/Notes/Note 00.md",
+			"shareTypes": [],
+			"isShared": false,
+			"error": false,
+			"errorType": "",
+			"etag": "391466e2e6853404a91278da00ba4117"
+		},
+		{
+			"id": 247,
+			"title": "Note 01",
+			"modified": 1797899951,
+			"category": "Work",
+			"favorite": false,
+			"readonly": false,
+			"internalPath": "/Notes/Work/Note 01.md",
+			"shareTypes": [],
+			"isShared": false,
+			"error": false,
+			"errorType": "",
+			"etag": "a4e3b83bf905add05ad8387b7b417ef5"
+		},
+		{
+			"id": 248,
+			"title": "Note 02",
+			"modified": 1797899951,
+			"category": "",
+			"favorite": false,
+			"readonly": false,
+			"internalPath": "/Notes/Note 02.md",
+			"shareTypes": [],
+			"isShared": false,
+			"error": false,
+			"errorType": "",
+			"etag": "cc47e0f35323a5829996825cebf3bda7"
+		}
+	]
+}

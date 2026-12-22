@@ -421,6 +421,19 @@ class ScopePolicy {
 			'sourceClass' => $class, 'audience' => $this->audience($node), 'scope' => $scope];
 	}
 
+	/**
+	 * The class of a file another app reads through its ID, such as a note. It is refused where a read in Files would be
+	 * refused: an unknown class, a class the policy does not allow, or a protected one without a configured downstream.
+	 */
+	public function readClass(Node $node): string {
+		$policy = $this->currentPolicy();
+		$class = $this->classification($node);
+		if ($class === 'unknown' || !in_array($class, $policy['sourceClasses'], true) || ($class === 'protected' && $policy['downstreamPolicy'] !== 'configured')) {
+			throw new Problem('This source is not allowed for the configured agent processing policy.', 403);
+		}
+		return $class;
+	}
+
 	/** Disable the read probe only while holding an already-authorized native write stream. */
 	public function assertMovement(Node $source, Node $destination, bool $probe = true): void {
 		$policy = $this->currentPolicy();
