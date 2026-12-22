@@ -243,15 +243,16 @@ final class FormsReadTest extends TestCase {
 		self::assertSame([1, 2], array_column($this->plan('5.5.1', 'alice', $owned, [$owned[0]])->read('forms', [])['forms'], 'id'));
 	}
 
+	/** A state number the app adds later is "unknown": the list is still answered. */
 	public function testTheStateAndTheExpiryAreNamed(): void {
 		$shape = self::entries('5.5.1', 'owned')[0];
-		$owned = [['id' => 7, 'state' => 1, 'expires' => 1797900000] + $shape, ['id' => 8, 'state' => 2] + $shape];
+		$owned = [['id' => 7, 'state' => 1, 'expires' => 1797900000] + $shape, ['id' => 8, 'state' => 2] + $shape, ['id' => 9, 'state' => 7] + $shape];
 		$forms = $this->plan('5.5.1', 'alice', $owned, [])->read('forms', [])['forms'];
-		self::assertSame([['closed', '2026-12-22T00:40:00Z'], ['archived', null]], array_map(static fn ($f) => [$f['state'], $f['expires']], $forms));
+		self::assertSame([['closed', '2026-12-22T00:40:00Z'], ['archived', null], ['unknown', null]], array_map(static fn ($f) => [$f['state'], $f['expires']], $forms));
 	}
 
 	public static function unexpected(): array {
-		return ['a state the app does not have' => [['state' => 7]], 'a title that is not text' => [['title' => 5]], 'no ID' => [['id' => null]]];
+		return ['a state that is not a number' => [['state' => 'open']], 'a title that is not text' => [['title' => 5]], 'no ID' => [['id' => null]]];
 	}
 
 	/** An entry of another shape is refused, in every version. */

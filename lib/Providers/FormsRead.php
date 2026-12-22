@@ -110,6 +110,7 @@ final class FormsRead {
 	/** @return array{id: int, title: string, state: string, expires: ?string} */
 	private static function form(array $form): array {
 		$picked = NativeFields::pick($form, self::FORM);
-		return [...$picked, 'state' => self::STATES[$picked['state']] ?? throw NativeFields::unexpected()];
+		// A state the app adds later is named "unknown"; the form is still listed.
+		return [...$picked, 'state' => self::STATES[$picked['state']] ?? 'unknown'];
 	}
 }
