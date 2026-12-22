@@ -86,6 +86,7 @@ const ICONS: Record<string, string> = {
 	mail: 'M22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6zm-2 0-8 5-8-5h16zm0 12H4V8l8 5 8-5v10z',
 	talk: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z',
 	notes: 'M19 5v9h-5v5H5V5h14m0-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h10l6-6V5c0-1.1-.9-2-2-2zm-7 11H7v-2h5v2zm5-4H7V8h10v2z',
+	deck: 'M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM8 18H4V6h4v12zm6 0h-4V6h4v12zm6 0h-4V6h4v12z',
 }
 
 function appName(name: string): string {
@@ -96,6 +97,7 @@ function appName(name: string): string {
 		mail: t('fadenstack_agent', 'Mail'),
 		talk: t('fadenstack_agent', 'Talk'),
 		notes: t('fadenstack_agent', 'Notes'),
+		deck: t('fadenstack_agent', 'Deck'),
 	} as Record<string, string>)[name] ?? name
 }
 
@@ -107,6 +109,7 @@ function collectionLabel(name: string): string {
 		mail: t('fadenstack_agent', 'Mail accounts'),
 		talk: t('fadenstack_agent', 'Conversations'),
 		notes: t('fadenstack_agent', 'Notes'),
+		deck: t('fadenstack_agent', 'Boards'),
 	} as Record<string, string>)[name] ?? ''
 }
 
@@ -119,6 +122,9 @@ function collectionHelp(name: string): string {
 	}
 	if (name === 'notes') {
 		return t('fadenstack_agent', 'Enter personal for each person\'s own notes.')
+	}
+	if (name === 'deck') {
+		return t('fadenstack_agent', 'Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.')
 	}
 	const example = ({ calendar: 'personal', tasks: 'personal, tasks', contacts: 'contacts' } as Record<string, string>)[name] ?? ''
 	return t('fadenstack_agent', 'Their names in each person\'s account, separated by commas, for example: {example}', { example })

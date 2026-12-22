@@ -560,5 +560,8 @@ OC.L10N.register("fadenstack_agent", {
   "A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.": "Eine Datei, die dieser Chat verwendet hat, wurde gelöscht. Solange sie fehlt, können Inhalte aus diesem Chat nicht in eine E-Mail, eine Talk-Nachricht oder einen geteilten Ordner übernommen werden. Starten Sie für diese Nachricht einen neuen Chat.",
   "Notes": "Notizen",
   "Enter personal for each person's own notes.": "Geben Sie personal für die eigenen Notizen jeder Person ein.",
+  "Deck": "Deck",
+  "Boards": "Boards",
+  "Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.": "Geben Sie personal für die Boards ein, die jede Person öffnen kann. Zum Eingrenzen geben Sie Board-IDs ein, durch Kommas getrennt.",
   "A source used earlier in this chat changed. Start a new chat to go on.": "Eine Quelle, die früher in diesem Chat verwendet wurde, hat sich geändert. Beginnen Sie einen neuen Chat, um weiterzumachen."
 }, "nplurals=2; plural=(n != 1);");

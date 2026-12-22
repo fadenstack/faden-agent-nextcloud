@@ -561,6 +561,9 @@
     "A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.": "Un fichier utilisé par ce chat a été supprimé. Tant qu’il manque, le contenu de ce chat ne peut pas aller dans un e-mail, un message Talk ni un dossier partagé. Démarrez un nouveau chat pour ce message.",
     "Notes": "Notes",
     "Enter personal for each person's own notes.": "Saisissez personal pour les notes de chaque personne.",
+    "Deck": "Deck",
+    "Boards": "Tableaux",
+    "Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.": "Saisissez personal pour les tableaux que chaque personne peut ouvrir. Pour restreindre, saisissez des ID de tableaux, séparés par des virgules.",
     "A source used earlier in this chat changed. Start a new chat to go on.": "Une source utilisée plus tôt dans cette conversation a changé. Commencez une nouvelle conversation pour continuer."
   },
   "pluralForm": "nplurals=2; plural=(n > 1);"

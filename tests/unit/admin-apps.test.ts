@@ -73,4 +73,18 @@ describe('the card of an app the agent only reads', () => {
 			expect(notes.querySelector('.fadenstack-app__version')?.textContent).toContain('Supported versions: 5.0.2–5.0.x, 6.1.0–6.1.x.')
 		} finally { unmount() }
 	})
+
+	it('has a card for Deck: boards, read only, and the version notice', async () => {
+		const { root, unmount } = mount({ notes: app(false), deck: app(true, true) }, ['notes', 'deck'], { deck: { version: '1.15.2', supported: ['1.16.9', '1.17.8', '1.18.7', '1.19.0'], laterMinorRead: false } })
+		try {
+			await nextTick()
+			const deck = card(root, 'Deck')!
+			expect(deck.textContent).toContain('The agent may read in Deck')
+			expect(deck.textContent).not.toContain('propose changes')
+			expect(deck.textContent).toContain('Boards')
+			expect(deck.textContent).toContain('Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.')
+			expect(deck.querySelector('svg path')?.getAttribute('d')).toBeTruthy()
+			expect(deck.querySelector('.fadenstack-app__version')?.textContent).toContain('Deck 1.15.2 is installed')
+		} finally { unmount() }
+	})
 })

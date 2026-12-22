@@ -558,5 +558,8 @@ OC.L10N.register("fadenstack_agent", {
   "A file this chat used was deleted. While it is gone, content from this chat cannot go into a mail, a Talk message or a shared folder. Start a new chat for this message.": "此聊天使用的一个文件已被删除。在其恢复之前，此聊天的内容不能放入邮件、Talk 消息或共享文件夹。请为此消息开始新的聊天。",
   "Notes": "笔记",
   "Enter personal for each person's own notes.": "输入 personal 表示每个人自己的笔记。",
+  "Deck": "Deck",
+  "Boards": "看板",
+  "Enter personal for the boards each person can open. To narrow it, enter board IDs, separated by commas.": "输入 personal 表示每个人可以打开的看板。如需缩小范围，请输入看板 ID，以逗号分隔。",
   "A source used earlier in this chat changed. Start a new chat to go on.": "此聊天中先前使用的某个来源已更改。请开始新的聊天以继续。"
 }, "nplurals=1; plural=0;");
