@@ -65,9 +65,15 @@ for (let i = 0; i < 55; i++) {
 await native(alice, 'POST', '/index.php/apps/bookmarks/bookmark', { url: 'https://reader:fixture-secret@example.invalid/private', title: 'Private page', description: '', tags: [] })
 const formsBase = '/ocs/v2.php/apps/forms/api/v3/forms'
 const form = (await native(alice, 'POST', formsBase, {})).id
-await native(alice, 'PATCH', `${formsBase}/${form}`, { keyValuePairs: { title: 'Lunch order' } })
+await native(alice, 'PATCH', `${formsBase}/${form}`, { keyValuePairs: { title: 'Lunch order', description: 'For the workshop' } })
 const question = (await native(alice, 'POST', `${formsBase}/${form}/questions`, { type: 'multiple_unique', text: 'Which menu?' })).id
 await native(alice, 'POST', `${formsBase}/${form}/questions/${question}/options`, { optionTexts: ['Soup', 'Salad'] })
+const allergies = (await native(alice, 'POST', `${formsBase}/${form}/questions`, { type: 'short', text: 'Allergies?' })).id
+// A form Alice keeps to herself; the first one she shares with Bob, who answers it.
+const privateForm = (await native(alice, 'POST', formsBase, {})).id
+await native(alice, 'PATCH', `${formsBase}/${privateForm}`, { keyValuePairs: { title: 'Private survey' } })
+await native(alice, 'POST', `${formsBase}/${form}/shares`, { shareType: 0, shareWith: 'pilot-bob', permissions: ['submit'] })
+await native(bob, 'POST', `${formsBase}/${form}/submissions`, { answers: { [allergies]: ['fixture-answer-nuts'] } })
 const tablesBase = '/index.php/apps/tables/api/1'
 const table = (await native(alice, 'POST', `${tablesBase}/tables`, { title: 'Suppliers', emoji: '', template: 'custom' })).id
 const column = (await native(alice, 'POST', `${tablesBase}/tables/${table}/columns`, { title: 'Name', type: 'text', subtype: 'line', mandatory: false })).id
@@ -171,9 +177,21 @@ check('collectives: the page titles, complete', () => {
 	assert.equal(pages.complete, true)
 })
 const forms = await read(alice, '/providers/content/read', { provider: 'forms', args: {} })
-check('forms: her own form is listed', () => assert.ok(forms.forms.some((f) => f.id === form)))
+check('forms: her own forms, by ID, title, state and expiry only', () => {
+	for (const id of [form, privateForm]) assert.ok(forms.forms.some((f) => f.id === id), String(id))
+	for (const entry of forms.forms) assert.deepEqual(Object.keys(entry), ['id', 'title', 'state', 'expires'])
+	assert.deepEqual(forms.forms.find((f) => f.id === form), { id: form, title: 'Lunch order', state: 'active', expires: null })
+	assert.equal(forms.complete, true)
+})
 const oneForm = await read(alice, '/providers/content/read', { provider: 'forms', args: { formId: form } })
-check('forms: the questions of one form', () => assert.ok(oneForm.form.questions.some((q) => q.text === 'Which menu?')))
+check('forms: one form gives its questions and their options', () => assert.deepEqual(oneForm.form.questions, [
+	{ question: 'Which menu?', type: 'multiple_unique', required: false, options: ['Soup', 'Salad'] },
+	{ question: 'Allergies?', type: 'short', required: false, options: [] },
+]))
+check('forms: no answer, number of answers, person it is shared with, user ID or link', () => {
+	const plain = [forms, oneForm].map(({ resource, ...rest }) => rest)
+	assert.doesNotMatch(JSON.stringify(plain), /fixture-answer|submission|pilot-bob|pilot-alice|ownerId|shareWith|hash|For the workshop/i)
+})
 const deckRead = (args, user = alice, expected = 200) => read(user, '/providers/structured/read', { provider: 'deck', args }, expected)
 const boards = (await deckRead({})).snapshot
 check('deck: her boards by ID and title, and nothing else', () => {
@@ -211,6 +229,18 @@ await deckRead({ boardId: board }, bob)
 check('deck: Bob reads the board Alice shares with him', () => true)
 await deckRead({ boardId: privateBoard }, bob, 404)
 check('deck: Bob cannot read the board Alice does not share', () => true)
+const bobForms = await read(bob, '/providers/content/read', { provider: 'forms', args: {} })
+check('forms: Bob\'s list has the form shared with him and not Alice\'s private one', () => {
+	assert.ok(bobForms.forms.some((f) => f.id === form))
+	assert.ok(!bobForms.forms.some((f) => f.id === privateForm))
+})
+const bobForm = await read(bob, '/providers/content/read', { provider: 'forms', args: { formId: form } })
+check('forms: Bob reads the questions of the shared form, and not his answer', () => {
+	assert.deepEqual(bobForm.form.questions.map((q) => q.question), ['Which menu?', 'Allergies?'])
+	assert.doesNotMatch(JSON.stringify(bobForm.form), /fixture-answer|submission/i)
+})
+await read(bob, '/providers/content/read', { provider: 'forms', args: { formId: privateForm } }, 403)
+check('forms: Bob cannot read Alice\'s private form', () => true)
 const bobBookmarks = await read(bob, '/providers/content/read', { provider: 'bookmarks', args: {} })
 check('bookmarks: Bob sees none of Alice\'s bookmarks', () => {
 	assert.equal(bobBookmarks.bookmarks.length, 0)
