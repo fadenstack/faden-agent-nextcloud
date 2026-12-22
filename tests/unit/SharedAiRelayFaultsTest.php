@@ -197,6 +197,16 @@ final class SharedAiRelayFaultsTest extends TestCase {
 		self::assertStringNotContainsString('[DONE]', $output->body, 'The relay does not make up an end.');
 	}
 
+	public function testATransferWithoutACurlResultCountsAsBrokenAndNotAsAGoodEnd(): void {
+		self::assertSame(CURLE_RECV_ERROR, StreamResponse::result(false));
+		self::assertSame(CURLE_RECV_ERROR, StreamResponse::result([]));
+		self::assertSame(CURLE_RECV_ERROR, StreamResponse::result(['msg' => CURLMSG_DONE, 'result' => '0']));
+		self::assertSame(CURLE_OK, StreamResponse::result(['msg' => CURLMSG_DONE, 'result' => CURLE_OK]));
+		self::assertSame(CURLE_OPERATION_TIMEDOUT, StreamResponse::result(['msg' => CURLMSG_DONE, 'result' => CURLE_OPERATION_TIMEDOUT]));
+		// After the first bytes, that comes as the relay's error event, as a dropped connection does.
+		self::assertSame(RelayProblem::UNREACHABLE, Upstream::transport(StreamResponse::result(false))->reason);
+	}
+
 	public function testAServiceThatDropsAnAnswerWithoutStreamingLeavesTheLeaseReleasedAndNoDetail(): void {
 		// Not a stream: the body is passed as it comes, and the relay has no place to add an event. Nothing leaks and the lease goes.
 		$output = $this->relay('fault-drop', false);

@@ -19,7 +19,6 @@ does not measure how often a real model follows such content.
 
 ### Limits the fault tests showed
 
-- An own AI service that ends its stream cleanly without `[DONE]` counts as a finished answer.
 - If erasing a deleted person's lease rows fails, it is not retried. The rows expire within 30 seconds.
 
 ## The 0.2.0 betas (December 2026)

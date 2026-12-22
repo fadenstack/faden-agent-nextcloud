@@ -1,0 +1,271 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { FetchLike } from '@fadenstack/client'
+import { OpenAiFake } from '@fadenstack/testing'
+import { FakeGateway } from '../helpers/gateway071.ts'
+import { NextcloudAgent } from '../../src/agent/createAgent.ts'
+import { checkedAnswer } from '../../src/agent/answerEnd.ts'
+import type { NativeProvidersApi } from '../../src/providers/client.ts'
+import type { ProviderResource } from '../../src/providers/scope.ts'
+import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
+
+vi.mock('@nextcloud/router', () => ({ generateUrl: (path: string) => `${location.origin}${path}` }))
+vi.mock('@nextcloud/l10n', () => ({ t: (_app: string, text: string) => text }))
+
+/**
+ * How a streamed answer ends. Without a finish reason and without [DONE], or with the finish reason "length", the answer
+ * is shown as broken off and keeps the text that came; Stop stays Stop; an error event stays as it is.
+ */
+const encoder = new TextEncoder()
+const BROKE_OFF = 'The answer broke off. Try again.'
+const event = (body: unknown) => `data: ${JSON.stringify(body)}\n\n`
+const text = (content: string) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: { content }, finish_reason: null }] })
+const finish = (reason: string) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: {}, finish_reason: reason }] })
+const DONE = 'data: [DONE]\n\n'
+
+/** A stream of the pieces as they are, each its own chunk; an Error ends it as a cut connection does. */
+function stream(pieces: (string | Uint8Array | Error)[], options: { open?: boolean } = {}): ReadableStream<Uint8Array> {
+	let at = 0
+	return new ReadableStream<Uint8Array>({
+		pull(controller) {
+			if (at >= pieces.length) {
+				if (!options.open) {
+					controller.close()
+				}
+				return new Promise(() => {}) // an answer that does not go on
+			}
+			const piece = pieces[at++]
+			if (piece instanceof Error) {
+				controller.error(piece)
+			} else {
+				controller.enqueue(typeof piece === 'string' ? encoder.encode(piece) : piece)
+			}
+		},
+	}, { highWaterMark: 0 })
+}
+const answer = (body: ReadableStream<Uint8Array>) => new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8' } })
+
+async function readAll(response: Response): Promise<{ text: string, error?: unknown }> {
+	const reader = response.body!.getReader()
+	const decoder = new TextDecoder()
+	let out = ''
+	try {
+		for (;;) {
+			const { done, value } = await reader.read()
+			if (done) {
+				return { text: out + decoder.decode() }
+			}
+			out += decoder.decode(value, { stream: true })
+		}
+	} catch (error) {
+		return { text: out, error }
+	}
+}
+
+describe('the end of a streamed answer, on the wire', () => {
+	const signal = new AbortController().signal
+	it('passes a whole answer on byte for byte, chunk for chunk', async () => {
+		const pieces = [text('Hel'), text('lo'), finish('stop'), ': keep-alive\n\n', DONE]
+		const checked = checkedAnswer(answer(stream(pieces)), signal)
+		const reader = checked.body!.getReader()
+		for (const piece of pieces) {
+			const { value } = await reader.read()
+			expect(new TextDecoder().decode(value)).toBe(piece)
+		}
+		expect((await reader.read()).done).toBe(true)
+		expect(checked.status).toBe(200)
+		expect(checked.headers.get('content-type')).toBe('text/event-stream; charset=utf-8')
+	})
+
+	it.each([
+		['finish reason and [DONE]', [text('Hi'), finish('stop'), DONE]],
+		['a finish reason without [DONE]', [text('Hi'), finish('stop')]],
+		['[DONE] without a finish reason', [text('Hi'), DONE]],
+		['a last event without its blank line', [text('Hi'), finish('stop').trimEnd()]],
+	])('takes an answer with %s as whole', async (_name, pieces) => {
+		const result = await readAll(checkedAnswer(answer(stream(pieces)), signal))
+		expect(result.error).toBeUndefined()
+		expect(result.text).toBe(pieces.join(''))
+	})
+
+	it('ends an answer without a finish reason and without [DONE] with the SDK\'s broken-off error, after all its bytes', async () => {
+		const result = await readAll(checkedAnswer(answer(stream([text('Half an ans'), text('wer')])), signal))
+		expect(result.text).toBe(text('Half an ans') + text('wer'))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it('holds back the event that says "length", and only its blank line, then ends with the error', async () => {
+		const result = await readAll(checkedAnswer(answer(stream([text('Cut'), finish('length') + DONE])), signal))
+		expect(result.text).toBe(text('Cut') + finish('length').slice(0, -1))
+		expect(result.error).toMatchObject({ name: 'FadenstackStreamError', fromEndpoint: true })
+	})
+
+	it('reads an event split over two chunks, with any line ending, and a character split over two chunks', async () => {
+		const ending = finish('stop').replace(/\n/g, '\r\n')
+		const umlaut = encoder.encode(text('Grüße'))
+		const split = umlaut.indexOf(0xc3) + 1
+		const pieces = [umlaut.slice(0, split), umlaut.slice(split), ending.slice(0, 30), ending.slice(30, -1), ending.slice(-1), 'data: [DO', 'NE]\r', '\n\r\n']
+		const result = await readAll(checkedAnswer(answer(stream(pieces)), signal))
+		expect(result.error).toBeUndefined()
+		expect(result.text).toBe(text('Grüße') + ending + 'data: [DONE]\r\n\r\n')
+		const cut = finish('length')
+		const parts = [text('A'), cut.slice(0, 20), cut.slice(20, -2), '\n', '\n', DONE]
+		const length = await readAll(checkedAnswer(answer(stream(parts)), signal))
+		expect(length.text).toBe(text('A') + cut.slice(0, -1))
+		expect(length.error).toMatchObject({ name: 'FadenstackStreamError' })
+	})
+
+	it('leaves an error event of the service or the relay as it is, and a cut connection as it came', async () => {
+		const failed = event({ error: { message: 'The AI service could not be reached.', code: 'unreachable' } })
+		const result = await readAll(checkedAnswer(answer(stream([text('Hi'), failed])), signal))
+		expect(result).toEqual({ text: text('Hi') + failed })
+		const lost = new TypeError('network error')
+		expect(await readAll(checkedAnswer(answer(stream([text('Hi'), lost])), signal))).toEqual({ text: text('Hi'), error: lost })
+	})
+
+	it('adds no error after Stop', async () => {
+		const stop = new AbortController()
+		const checked = checkedAnswer(answer(stream([text('Hi')])), stop.signal)
+		stop.abort()
+		expect(await readAll(checked)).toEqual({ text: text('Hi') })
+	})
+
+	it('leaves other answers alone: an error status, JSON, no body', () => {
+		const refused = new Response('{"error":"no"}', { status: 429, headers: { 'content-type': 'text/event-stream' } })
+		const whole = new Response('{"choices":[]}', { status: 200, headers: { 'content-type': 'application/json' } })
+		const empty = new Response(null, { status: 204, headers: { 'content-type': 'text/event-stream' } })
+		for (const response of [refused, whole, empty]) {
+			expect(checkedAnswer(response, signal)).toBe(response)
+		}
+	})
+})
+
+// Whole turns in both modes: with the organisation's server (the gateway) and with the person's own AI (the relay).
+type Mode = 'server' | 'own'
+const tools = ['nc_notes_read']
+const identity: Identity = { userId: 'alice', binding: 'b', enabled: true, agent: 'nc', serverUrl: 'https://faden.test', development: false, providerReadsEnabled: true, providerSections: ['notes'],
+	scopePolicy: { version: 't', gatewayOrigin: 'https://faden.test', sources: [{ kind: 'user-files' }], destinations: [], tools, sourceClasses: ['standard'], downstreamPolicy: 'unverified', destinationAudiences: [], movements: [], developmentLoopback: true } } as Identity
+const sharedAi = { origin: 'http://ai.lan:11434', host: 'ai.lan', model: 'qwen3:4b', kind: 'ollama', check: null }
+const ownIdentity = { ...identity, serverUrl: '', agent: '', aiMode: 'shared', sharedAi,
+	scopePolicy: { ...identity.scopePolicy!, gatewayOrigin: sharedAi.origin, aiMode: 'shared' } } as Identity
+const resource: ProviderResource = { provider: 'notes', resourceId: 'nextcloud:notes:cGVyc29uYWw', collectionId: 'personal', revision: 'a'.repeat(64), policyVersion: 'p1', sourceClass: 'standard', audience: 'private', filename: 'Notes' } as ProviderResource
+
+/** One turn whose chat answer is the given stream; every other request goes to the fake server or AI. */
+function turn(mode: Mode, body: () => ReadableStream<Uint8Array>) {
+	const native = {
+		capabilities: vi.fn(async () => [{ provider: 'notes', apiVersion: 'notes-v1', policyVersion: 'p1', enabled: true, tools, conflict: 'read-only', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }]),
+		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(),
+		contentRead: vi.fn(async () => ({ id: 7, title: 'Kick-off', text: 'Plan', resource })), contentPropose: vi.fn(),
+	} as unknown as NativeProvidersApi
+	const who = mode === 'own' ? ownIdentity : identity
+	const files = { identity: async () => who, assertIdentity: vi.fn(async () => {}), select: vi.fn(), read: vi.fn(), list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(),
+		nativeProviders: native, scopeResource: vi.fn() } as unknown as FileApi
+	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contextLength: 32768, contract: tools.map((name) => ({ name, risk: 'read' })) as never }], users: [{ email: 'alice', password: 'test', agents: ['nc'] }] })
+	const ai = new OpenAiFake()
+	let chats = 0
+	const fetch: FetchLike = (input, init) => {
+		if (String(input).endsWith('/chat/completions')) {
+			chats++
+			return Promise.resolve(answer(body()))
+		}
+		return mode === 'own' ? ai.fetch(input, init) : gateway.fetch(input, init)
+	}
+	const host = new NextcloudAgent(who, files, fetch)
+	return {
+		host, native,
+		chats: () => chats,
+		start: () => (mode === 'own' ? host.connectShared() : host.signIn('alice', 'test')),
+		ask: async () => {
+			host.chat.setInput('What is in my notes?')
+			await host.chat.send()
+			return host.chat.turns.at(-1)!
+		},
+	}
+}
+
+describe.each(['server', 'own'] as Mode[])('a streamed answer that ends early, %s mode', (mode) => {
+	it.each([
+		['finish reason and [DONE]', [text('Whole '), text('answer.'), finish('stop'), DONE]],
+		['a finish reason without [DONE]', [text('Whole '), text('answer.'), finish('stop')]],
+	])('shows an answer with %s as whole', async (_name, pieces) => {
+		const run = turn(mode, () => stream(pieces))
+		try {
+			await run.start()
+			const done = await run.ask()
+			expect(done.state).toBe('completed')
+			expect(done.answerText).toBe('Whole answer.')
+			expect(done.errorMessage).toBeUndefined()
+		} finally { await run.host.dispose() }
+	})
+
+	it.each([
+		['without a finish reason and without [DONE]', [text('Half an '), text('answer')]],
+		['with the finish reason "length"', [text('Half an '), text('answer'), finish('length'), DONE]],
+		['with "length" in an event split over two chunks', [text('Half an '), text('answer'), finish('length').slice(0, 25), finish('length').slice(25), DONE]],
+	])('shows an answer %s as broken off and keeps its text', async (_name, pieces) => {
+		const run = turn(mode, () => stream(pieces))
+		try {
+			await run.start()
+			const failed = await run.ask()
+			expect(failed.state).toBe('failed')
+			expect(failed.errorMessage).toBe(BROKE_OFF)
+			expect(failed.answerText).toBe('Half an answer')
+			expect(run.chats()).toBe(1)
+		} finally { await run.host.dispose() }
+	})
+
+	it('runs no tool call that the length limit cut', async () => {
+		const call = (args: string, reason: string | null) => event({ id: 'a', object: 'chat.completion.chunk', model: 'm',
+			choices: [{ index: 0, delta: { tool_calls: [{ index: 0, ...(args === '' ? { id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: '' } } : { function: { arguments: args } }) }] }, finish_reason: reason }] })
+		const run = turn(mode, () => stream([call('', null), call('{"noteId":', null), call(' 7', 'length'), DONE]))
+		try {
+			await run.start()
+			const failed = await run.ask()
+			expect(failed.state).toBe('failed')
+			expect(failed.errorMessage).toBe(BROKE_OFF)
+			expect(run.native.contentRead).not.toHaveBeenCalled()
+			expect(run.chats()).toBe(1)
+		} finally { await run.host.dispose() }
+	})
+
+	it('runs no tool call of an answer without a finish reason and without [DONE]', async () => {
+		const call = event({ id: 'a', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta: { tool_calls: [{ index: 0, id: 'read', type: 'function', function: { name: 'nc_notes_read', arguments: '{"noteId":7}' } }] }, finish_reason: null }] })
+		const run = turn(mode, () => stream([call]))
+		try {
+			await run.start()
+			const failed = await run.ask()
+			expect(failed.errorMessage).toBe(BROKE_OFF)
+			expect(run.native.contentRead).not.toHaveBeenCalled()
+		} finally { await run.host.dispose() }
+	})
+
+	it('leaves the error event of the server or the relay as it is', async () => {
+		const failed = event({ error: { message: 'The answer broke off.', code: 'upstream_stream_failed' } })
+		const run = turn(mode, () => stream([text('Half an '), failed]))
+		try {
+			await run.start()
+			const done = await run.ask()
+			expect(done.state).toBe('failed')
+			// The server's own words with the organisation's server; the panel's broken-off text with the person's own AI.
+			expect(done.errorMessage).toBe(mode === 'server' ? 'The answer broke off.' : BROKE_OFF)
+			expect(done.answerText).toBe('Half an ')
+		} finally { await run.host.dispose() }
+	})
+
+	it('keeps Stop a Stop in the middle of an answer, with no error', async () => {
+		const run = turn(mode, () => stream([text('Half an '), text('answer')], { open: true }))
+		try {
+			await run.start()
+			run.host.chat.setInput('What is in my notes?')
+			const sending = run.host.chat.send()
+			await until(() => expect(run.host.chat.turns.at(-1)?.answerText).toBe('Half an answer'))
+			run.host.chat.stop()
+			await sending
+			const stopped = run.host.chat.turns.at(-1)!
+			expect(stopped.state).toBe('stopped')
+			expect(stopped.errorMessage).toBeUndefined()
+			expect(stopped.answerText).toBe('Half an answer')
+		} finally { await run.host.dispose() }
+	})
+})

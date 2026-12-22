@@ -149,12 +149,20 @@ final class StreamResponse extends Response implements ICallbackResponse {
 					curl_multi_select($multi, 0.25);
 				}
 			} while ($running && $code === CURLM_OK);
-			$info = curl_multi_info_read($multi);
-			return is_array($info) ? (int)$info['result'] : CURLE_OK;
+			return self::result(curl_multi_info_read($multi));
 		} finally {
 			curl_multi_remove_handle($multi, $handle);
 			curl_multi_close($multi);
 		}
+	}
+
+	/**
+	 * The curl result of the one transfer. Without one, as when curl_multi stopped before the transfer ended, the answer
+	 * counts as broken (CURLE_RECV_ERROR), never as a good end: the browser gets the relay's error event (ASVS 5.0 V16.5.3).
+	 */
+	public static function result(array|false $info): int {
+		$result = is_array($info) ? ($info['result'] ?? null) : null;
+		return is_int($result) ? $result : CURLE_RECV_ERROR;
 	}
 
 	private function header(IOutput $output, string $line): int {

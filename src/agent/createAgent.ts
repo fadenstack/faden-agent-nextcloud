@@ -11,6 +11,7 @@ import { nativeProvenanceSummary } from '../integrations/nextcloud/provenance.ts
 import type { ProvenanceSummary } from '../integrations/nextcloud/provenance.ts'
 import { markStringsFor, provenanceModule, readerTextSha256 } from '@fadenstack/provenance'
 import { relayEndpoint, relayFetch, relayReport } from '../integrations/nextcloud/relay.ts'
+import { checkedAnswer } from './answerEnd.ts'
 import type { SharedAiPanelView } from '../integrations/nextcloud/relay.ts'
 import { SHARED_AI_INSTRUCTIONS, sharedAiDefinition, SharedAiMarks, sharedAiOf, sharedAiRequestInstructions, unmarkedCopies } from './sharedAi.ts'
 import { nextcloudLanguages } from './strings.ts'
@@ -240,7 +241,8 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.#scope?.assertCurrent()
 			// Only data-bearing model requests replay native content. Sign-out and minimal reports
 			// must remain possible after a source is revoked. Reauthorize before every replay.
-			if (new URL(String(input)).pathname.endsWith('/chat/completions') && config.scopePolicy) {
+			const chat = new URL(String(input)).pathname.endsWith('/chat/completions')
+			if (chat && config.scopePolicy) {
 				if (!files.scopeResource) {
 					throw new Error('The native scope service is unavailable.')
 				}
@@ -275,16 +277,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				}
 			}
 			signal.throwIfAborted()
-			if (relay) {
-				// The relay's own check: its routes only, with the Nextcloud session (cookie, request token, binding).
-				return relay(input, { ...init, signal })
-			}
-			return fetchImpl(input, {
-				...init,
-				credentials: 'omit',
-				redirect: 'error',
-				signal,
-			})
+			// The relay's own check: its routes only, with the Nextcloud session (cookie, request token, binding).
+			const response = relay
+				? await relay(input, { ...init, signal })
+				: await fetchImpl(input, { ...init, credentials: 'omit', redirect: 'error', signal })
+			// A chat answer that stops before its end shows as broken off, in both modes (answerEnd.ts).
+			return chat ? checkedAnswer(response, signal) : response
 		}
 		let client: FadenstackClient | undefined
 		if (shared) {
