@@ -472,6 +472,30 @@ describe('shared AI: the instructions name only the tools of each request', () =
 		}
 	})
 
+	it('names tables and no other app when only Tables is on', async () => {
+		const tablesPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-tables-1', tools: [...fileTools, 'nc_tables_read'] }
+		const hostIdentity: Identity = { ...identity, providerSections: ['tables'], scopePolicy: tablesPolicy }
+		const tables = (): NativeProvidersApi => ({
+			capabilities: vi.fn(async () => [{ ...calendarCapability, provider: 'tables', apiVersion: 'tables-v1', tools: ['nc_tables_read'] }]),
+			structuredRead: vi.fn(), structuredPropose: vi.fn(),
+		}) as unknown as NativeProvidersApi
+		const { host, sent } = fixture([OpenAiFake.text('You have no table on that.')], hostIdentity, { scopeResource: scopeResource(tablesPolicy), nativeProviders: tables(), tables: { readTable: vi.fn() } as never })
+		try {
+			await host.connectShared()
+			await host.send('Which tables do I have?')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining(['nc_tables_read', 'nc_read_file']))
+			for (const write of ['nc_tables_add_column', 'nc_tables_add_row', 'nc_tables_update_row', 'nc_tables_delete_row']) expect(request!.tools).not.toContain(write)
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('In this chat you can read files and tables.')
+			expect(request!.system).not.toMatch(/calendar|tasks|contacts|mail|talk|notes|deck|bookmark|forms/i)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
+
 	it('names Deck boards and no other app when only Deck is on', async () => {
 		const deckPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-deck-1', tools: [...fileTools, 'nc_deck_read'] }
 		const hostIdentity: Identity = { ...identity, providerSections: ['deck'], scopePolicy: deckPolicy }

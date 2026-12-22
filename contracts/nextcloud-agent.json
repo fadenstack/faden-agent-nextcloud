@@ -224,6 +224,10 @@
       {
         "name": "nc_forms_read",
         "risk": "read"
+      },
+      {
+        "name": "nc_tables_read",
+        "risk": "read"
       }
     ],
     "approvals": {

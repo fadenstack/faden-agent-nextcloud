@@ -85,7 +85,7 @@ describe('the Tables read tool', () => {
 	})
 })
 
-describe.each(['server'] as const)('a cell\'s text reaches the model fenced, in a whole turn (%s)', (mode) => {
+describe.each(['server', 'own'] as const)('a cell\'s text reaches the model fenced, in a whole turn (%s)', (mode) => {
 	it('the arguments go to the app as given', async () => {
 		const run = turn(mode, 'Plain text')
 		try {
