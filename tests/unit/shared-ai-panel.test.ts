@@ -424,6 +424,30 @@ describe('shared AI: the instructions name only the tools of each request', () =
 		}
 	})
 
+	it('names bookmarks and no other app when only Bookmarks is on', async () => {
+		const bookmarksPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-bookmarks-1', tools: [...fileTools, 'nc_bookmarks_read'] }
+		const hostIdentity: Identity = { ...identity, providerSections: ['bookmarks'], scopePolicy: bookmarksPolicy }
+		const bookmarks = (): NativeProvidersApi => ({
+			capabilities: vi.fn(async () => [{ ...calendarCapability, provider: 'bookmarks', apiVersion: 'bookmarks-api', tools: ['nc_bookmarks_read'] }]),
+			contentRead: vi.fn(), contentPropose: vi.fn(),
+		}) as unknown as NativeProvidersApi
+		const { host, sent } = fixture([OpenAiFake.text('You have no bookmark on that.')], hostIdentity, { scopeResource: scopeResource(bookmarksPolicy), nativeProviders: bookmarks() })
+		try {
+			await host.connectShared()
+			await host.send('Which bookmarks do I have about the trip?')
+			expect(host.chat.error).toBeFalsy()
+			const [request] = chatRequests(sent)
+			expect(request!.tools).toEqual(expect.arrayContaining(['nc_bookmarks_read', 'nc_read_file']))
+			expect(request!.tools).not.toContain('nc_bookmarks_create')
+			expectOnlyOffered(request!)
+			expect(request!.system).toContain('In this chat you can read files and bookmarks.')
+			expect(request!.system).not.toMatch(/calendar|tasks|contacts|mail|talk|notes|deck/i)
+		} finally {
+			host.stop()
+			await host.dispose()
+		}
+	})
+
 	it('names Deck boards and no other app when only Deck is on', async () => {
 		const deckPolicy: ScopePolicy = { ...calendarPolicy, version: 'shared-deck-1', tools: [...fileTools, 'nc_deck_read'] }
 		const hostIdentity: Identity = { ...identity, providerSections: ['deck'], scopePolicy: deckPolicy }

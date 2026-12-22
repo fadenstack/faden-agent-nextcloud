@@ -216,6 +216,10 @@
       {
         "name": "nc_deck_read",
         "risk": "read"
+      },
+      {
+        "name": "nc_bookmarks_read",
+        "risk": "read"
       }
     ],
     "approvals": {
