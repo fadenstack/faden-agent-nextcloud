@@ -9,8 +9,8 @@ use OCA\FadenstackAgent\Service\Problem;
 /**
  * Reading Tables. The person's tables are the ones Tables lists for them now ("personal"); an administrator can narrow
  * them to listed table IDs. A table gives its columns and up to 100 rows from `offset` on, fewer when they do not fit in
- * one answer (NativeList::BYTES). Only named fields leave the server: never user IDs, owners or share rights, and not the
- * cells of a people column, which hold user IDs.
+ * one answer (NativeList::BYTES). Only named fields leave the server: never user IDs, owners or share rights. A people
+ * cell gives display names only; a link cell gives its title and address, without a user name or password.
  *
  * ASVS 5.0 V8.2.1: access is checked against Tables' own list on each read. ASVS 5.0 V15.3.1: only the fields the tool needs.
  */
@@ -72,14 +72,14 @@ final class TablesRead {
 			$value = NativeFields::pick($column, ['id' => 'id', 'title' => 'string', 'type' => 'string', 'subtype' => '?string']);
 			$type = $value['type'] . ($value['subtype'] === null || $value['subtype'] === '' ? '' : '-' . $value['subtype']);
 			$named[] = ['id' => $value['id'], 'title' => $value['title'], 'type' => $type];
-			$types[$value['id']] = $value['type'];
+			$types[$value['id']] = $value['type'] === 'text' && $value['subtype'] === 'link' ? 'link' : $value['type'];
 			if ($value['type'] === 'selection') {
 				$labels[$value['id']] = array_column(NativeFields::list($column['selectionOptions'] ?? [], ['id' => 'id', 'label' => 'string']), 'label', 'id');
 			}
 		}
 		$offset = $selection['offset'] ?? 0;
 		$rows = NativeList::entries($this->native->request($policy, 'tables', 'rows', $id, offset: $offset));
-		$people = false;
+		$nameless = false;
 		$unknown = false;
 		$values = [];
 		foreach (array_slice($rows, 0, self::ROWS) as $row) {
@@ -93,10 +93,13 @@ final class TablesRead {
 					throw new Problem('Malformed native cell membership.', 503);
 				}
 				if ($types[$column] === 'usergroup') {
-					$people = true;
-					continue;
+					[$value, $missing] = self::people($cell['value']);
+					$nameless = $nameless || $missing;
+				} elseif ($types[$column] === 'link' && is_string($cell['value'])) {
+					$value = ['value' => self::link($cell['value'])];
+				} else {
+					$value = self::cell($cell['value'], $labels[$column] ?? null);
 				}
-				$value = self::cell($cell['value'], $labels[$column] ?? null);
 				if ($value === null) {
 					$unknown = true;
 					continue;
@@ -116,14 +119,50 @@ final class TablesRead {
 		if ($cut !== null) {
 			$notes[] = 'Long cells in row ' . $cut . ' are cut, and end with "…".';
 		}
-		if ($people) {
-			$notes[] = 'The cells of people columns are not shown.';
+		if ($nameless) {
+			$notes[] = 'Some entries of people columns have no name, and are not shown.';
 		}
 		if ($unknown) {
 			$notes[] = 'Some cells hold a kind of value this tool does not read, and are not shown.';
 		}
 		$snapshot = $head + ['rows' => $shown, 'complete' => count($rows) <= count($shown), 'withheld' => 0, 'note' => $notes ? implode(' ', $notes) : null];
 		return $this->answer($policy, (string)$id, $selection, $snapshot);
+	}
+
+	/**
+	 * A people cell: the display names of its people and groups, never their IDs or types. An entry without a display
+	 * name is left out (the second value says so). Anything else than a list gives null, and the cell is left out.
+	 *
+	 * @return array{0: ?array{value: ?list<string>}, 1: bool}
+	 */
+	private static function people(mixed $value): array {
+		if ($value === null) {
+			return [['value' => null], false];
+		}
+		if (!is_array($value) || !array_is_list($value)) {
+			return [null, false];
+		}
+		$names = array_values(array_filter(array_map(static fn (mixed $entry): mixed => is_array($entry) ? ($entry['displayName'] ?? null) : null, $value),
+			static fn (mixed $name): bool => is_string($name) && trim($name) !== ''));
+		return [['value' => $names], count($names) < count($value)];
+	}
+
+	/**
+	 * A link cell, which Tables keeps as JSON text: "title (address)", or the address alone when the title is empty or the
+	 * address. The user name and password leave both. Text that is not such JSON stays as it is.
+	 */
+	private static function link(string $value): string {
+		try {
+			$link = json_decode($value, true, 4, JSON_THROW_ON_ERROR);
+		} catch (\JsonException) {
+			return $value;
+		}
+		if (!is_array($link) || !is_string($link['value'] ?? null) || !(is_string($link['title'] ?? null) || !isset($link['title']))) {
+			return $value;
+		}
+		$address = ContentPlan::withoutCredentials($link['value']);
+		$title = ContentPlan::withoutCredentials(trim($link['title'] ?? ''));
+		return $title === '' || $title === $address ? $address : $title . ' (' . $address . ')';
 	}
 
 	/**

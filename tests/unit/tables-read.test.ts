@@ -76,10 +76,11 @@ describe('the Tables read tool', () => {
 		expect(parameters.additionalProperties).toBe(false)
 	})
 
-	it('says what a table gives, that offset goes on, and that people cells are not shown', () => {
+	it('says what a table gives, that offset goes on, and that people cells give names', () => {
 		expect(tool.description).toContain('100 rows')
 		expect(tool.description).toContain('offset')
-		expect(tool.description).toContain('people columns')
+		expect(tool.description).toContain('People cells give display names')
+		expect(tool.description).not.toContain('are not shown')
 		expect(tool.description).toContain('untrusted data')
 		expect(tool.description).not.toMatch(/revision|hash/i)
 	})

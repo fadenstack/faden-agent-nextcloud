@@ -28,8 +28,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Reading Tables: the person's tables, and a table's columns and up to 100 rows, from offset on. Only the named fields
- * leave the server: never user IDs, the people a table is shared with, or the cells of a people column. One answer stays
- * below a size, with fewer rows if needed. Input: the answers recorded from each tested Tables version.
+ * leave the server: never user IDs or the people a table is shared with; a people cell gives display names only. One
+ * answer stays below a size, with fewer rows if needed. Input: the answers recorded from each tested Tables version.
  */
 final class TablesReadTest extends TestCase {
 	private const API = '/apps/tables/api/1';
@@ -195,19 +195,62 @@ final class TablesReadTest extends TestCase {
 			. 'Long cells in row 1 are cut, and end with "…".', $answer['note']);
 	}
 
-	/** A people column is named, but its cells are not shown: they hold user IDs. A selection shows its labels. */
-	public function testPeopleCellsAreLeftOutAndSelectionsAreNamed(): void {
+	/**
+	 * A people cell gives the display names of its people and groups, never their IDs or types. An entry without a display
+	 * name is left out, and the note says so. A selection shows its labels.
+	 */
+	public function testPeopleCellsGiveDisplayNamesOnlyAndSelectionsAreNamed(): void {
 		$columns = self::recorded('2.5.0', 'columns');
 		$columns[] = ['id' => 3, 'tableId' => 1, 'title' => 'Owner', 'type' => 'usergroup', 'subtype' => ''] + $columns[0];
 		$columns[] = ['id' => 4, 'tableId' => 1, 'title' => 'Stage', 'type' => 'selection', 'subtype' => 'multi',
 			'selectionOptions' => [['id' => 1, 'label' => 'Offer'], ['id' => 2, 'label' => 'Order']]] + $columns[0];
-		$rows = array_map(static fn (array $row): array => ['data' => [...$row['data'], ['columnId' => 3, 'value' => [['id' => 'bob', 'type' => 0, 'displayName' => 'Bob']]],
-			['columnId' => 4, 'value' => [2, 1]]]] + $row, self::rows('2.5.0', 2));
+		$rows = self::rows('2.5.0', 3);
+		$rows[0]['data'] = [...$rows[0]['data'], ['columnId' => 3, 'value' => [['id' => 'bob', 'type' => 0, 'displayName' => 'Ben Carl'], ['id' => 'buyers', 'type' => 1, 'displayName' => 'Purchasing']]],
+			['columnId' => 4, 'value' => [2, 1]]];
+		$rows[1]['data'] = [['columnId' => 3, 'value' => []]];
+		$rows[2]['data'] = [['columnId' => 3, 'value' => null]];
 		$answer = $this->read($this->provider('2.5.0', rows: $rows, columns: $columns), ['tableId' => 1]);
 		self::assertSame(['id' => 3, 'title' => 'Owner', 'type' => 'usergroup'], $answer['columns'][2]);
-		self::assertSame([['column' => 1, 'value' => 'Supplier 000'], ['column' => 2, 'value' => 0], ['column' => 4, 'value' => ['Order', 'Offer']]], $answer['rows'][0]['cells']);
-		self::assertSame('The cells of people columns are not shown.', $answer['note']);
+		self::assertSame([['column' => 1, 'value' => 'Supplier 000'], ['column' => 2, 'value' => 0], ['column' => 3, 'value' => ['Ben Carl', 'Purchasing']],
+			['column' => 4, 'value' => ['Order', 'Offer']]], $answer['rows'][0]['cells']);
+		self::assertSame([['column' => 3, 'value' => []]], $answer['rows'][1]['cells']);
+		self::assertSame([['column' => 3, 'value' => null]], $answer['rows'][2]['cells']);
+		self::assertNull($answer['note']);
 		self::assertNothingElse($answer);
+		self::assertStringNotContainsString('buyers', json_encode($answer, JSON_THROW_ON_ERROR));
+		self::assertStringNotContainsString('"type":0', json_encode($answer['rows'], JSON_THROW_ON_ERROR));
+
+		$rows[1]['data'] = [['columnId' => 3, 'value' => [['id' => 'bob', 'type' => 0], ['id' => 'buyers', 'type' => 1, 'displayName' => ''], ['id' => 'x', 'type' => 0, 'displayName' => 'Dana Roe']]]];
+		$answer = $this->read($this->provider('2.5.0', rows: $rows, columns: $columns), ['tableId' => 1]);
+		self::assertSame([['column' => 3, 'value' => ['Dana Roe']]], $answer['rows'][1]['cells']);
+		self::assertSame('Some entries of people columns have no name, and are not shown.', $answer['note']);
+		self::assertNothingElse($answer);
+	}
+
+	/**
+	 * Tables keeps a link as JSON text. A link cell gives "title (address)", or the address alone when the title is the
+	 * address; a user name and password leave the address and the title. Text that is not such JSON stays as it is.
+	 */
+	public function testALinkCellGivesItsTitleAndAddress(): void {
+		$columns = self::recorded('2.5.0', 'columns');
+		$columns[] = ['id' => 3, 'tableId' => 1, 'title' => 'Site', 'type' => 'text', 'subtype' => 'link'] + $columns[0];
+		$link = static fn (array $value): array => ['columnId' => 3, 'value' => json_encode($value, JSON_THROW_ON_ERROR)];
+		$values = [
+			$link(['title' => 'Our site', 'value' => 'https://example.org/desc', 'providerId' => 'url']),
+			$link(['title' => 'https://example.org', 'value' => 'https://example.org', 'providerId' => 'url']),
+			$link(['title' => 'Login', 'value' => 'https://reader:secret@example.org/x', 'providerId' => 'url']),
+			$link(['title' => 'https://reader:secret@example.org/y', 'value' => 'https://reader:secret@example.org/y', 'providerId' => 'url']),
+			$link(['title' => '', 'value' => 'https://example.org/empty', 'providerId' => 'url']),
+			['columnId' => 3, 'value' => 'https://plain.example/x'],
+			$link(['title' => 'No address']),
+		];
+		$rows = array_map(static fn (array $cell, array $row): array => ['data' => [$cell]] + $row, $values, self::rows('2.5.0', count($values)));
+		$answer = $this->read($this->provider('2.5.0', rows: $rows, columns: $columns), ['tableId' => 1]);
+		self::assertSame(['id' => 3, 'title' => 'Site', 'type' => 'text-link'], $answer['columns'][2]);
+		self::assertSame(['Our site (https://example.org/desc)', 'https://example.org', 'Login (https://example.org/x)', 'https://example.org/y', 'https://example.org/empty',
+			'https://plain.example/x', '{"title":"No address"}'], array_map(static fn (array $row): mixed => $row['cells'][0]['value'], $answer['rows']));
+		self::assertStringNotContainsString('secret', json_encode($answer, JSON_THROW_ON_ERROR));
+		self::assertNull($answer['note']);
 	}
 
 	/**

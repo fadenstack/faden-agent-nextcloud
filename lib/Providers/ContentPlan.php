@@ -367,7 +367,8 @@ final class ContentPlan {
 			'target' => $target, 'resource' => $resource, 'authority' => $value['authorityRevision'], 'display' => $display, 'steps' => $steps, 'history' => 'audit-only', 'limitation' => self::LIMITATION];
 	}
 	/** A bookmark's address without a user name or password (everything up to the last @ before the host). */
-	private static function withoutCredentials(string $address): string {
+	/** An address without its user name and password; Bookmarks and Tables links use it. */
+	public static function withoutCredentials(string $address): string {
 		return preg_replace('~^([a-z][a-z0-9+.-]*://)[^/?#]*@~i', '$1', $address) ?? throw NativeFields::unexpected();
 	}
 
