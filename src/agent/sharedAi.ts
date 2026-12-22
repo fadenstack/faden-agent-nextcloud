@@ -50,6 +50,7 @@ const SHARED_AI_AREAS: readonly { area: string, offered: (name: string) => boole
 	{ area: 'mail', offered: (name) => name === 'nc_mail_read' },
 	{ area: 'Talk conversations', offered: (name) => name === 'nc_talk_read' },
 	{ area: 'notes', offered: (name) => name === 'nc_notes_read' },
+	{ area: 'Deck boards', offered: (name) => name === 'nc_deck_read' },
 ]
 
 /** The contract's read tools: what the definition offers at most. */

@@ -26,7 +26,7 @@ final class SharedAiGateTest extends TestCase {
 		'files#read', 'files#content', 'files#listing', 'files#organize', 'files#shares',
 		'providers#capabilities', 'providers#communicationRead', 'providers#calendarCollections', 'providers#calendarEvents',
 		'providers#calendarEvent', 'providers#tasksLists', 'providers#tasksItems', 'providers#taskItem', 'providers#contactsBooks',
-		'providers#contactsFind', 'providers#contactsRead', 'providers#contentRead',
+		'providers#contactsFind', 'providers#contactsRead', 'providers#contentRead', 'providers#structuredRead',
 		'relay#chat', 'relay#models', 'relay#version', 'relay#show', 'relay#ps',
 	];
 
