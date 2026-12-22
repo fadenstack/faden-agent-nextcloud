@@ -88,6 +88,19 @@ describe('the card of an app the agent only reads', () => {
 		} finally { unmount() }
 	})
 
+	it('has a card for Tables: the person\'s tables or listed IDs, read only, and the version notice', async () => {
+		const { root, unmount } = mount({ notes: app(false), tables: app(true, true) }, ['notes', 'tables'], { tables: { version: '0.9.0', supported: ['1.0.10', '2.4.0'], laterMinorRead: true } })
+		try {
+			await nextTick()
+			const tables = card(root, 'Tables')!
+			expect(tables.textContent).toContain('The agent may read in Tables')
+			expect(tables.textContent).not.toContain('propose changes')
+			expect(tables.textContent).toContain('Enter personal for the tables each person can open. To narrow it, enter table IDs, separated by commas.')
+			expect(tables.querySelector('svg path')?.getAttribute('d')).toBeTruthy()
+			expect(tables.querySelector('.fadenstack-app__version')?.textContent).toContain('Tables 0.9.0 is installed')
+		} finally { unmount() }
+	})
+
 	it('has a card for Forms: the person\'s own and shared forms, read only, and the version notice', async () => {
 		const { root, unmount } = mount({ notes: app(false), forms: app(true, true) }, ['notes', 'forms'], { forms: { version: '4.3.0', supported: ['5.3.11'], laterMinorRead: true } })
 		try {

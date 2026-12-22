@@ -568,6 +568,8 @@
     "Enter personal for each person's own bookmarks.": "Geben Sie personal für die eigenen Lesezeichen jeder Person ein.",
     "Forms": "Formulare",
     "Enter personal for the forms each person owns and those shared with them.": "Geben Sie personal für die Formulare ein, die einer Person gehören oder mit ihr geteilt sind.",
+    "Tables": "Tabellen",
+    "Enter personal for the tables each person can open. To narrow it, enter table IDs, separated by commas.": "Geben Sie personal für die Tabellen ein, die jede Person öffnen kann. Zum Eingrenzen geben Sie Tabellen-IDs ein, durch Kommas getrennt.",
     "A source used earlier in this chat changed. Start a new chat to go on.": "Eine Quelle, die früher in diesem Chat verwendet wurde, hat sich geändert. Beginnen Sie einen neuen Chat, um weiterzumachen."
   },
   "pluralForm": "nplurals=2; plural=(n != 1);"

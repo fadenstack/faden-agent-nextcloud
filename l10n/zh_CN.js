@@ -565,5 +565,7 @@ OC.L10N.register("fadenstack_agent", {
   "Enter personal for each person's own bookmarks.": "输入 personal 表示每个人自己的书签。",
   "Forms": "表单",
   "Enter personal for the forms each person owns and those shared with them.": "输入 personal 表示每个人自己的表单以及与其共享的表单。",
+  "Tables": "表格",
+  "Enter personal for the tables each person can open. To narrow it, enter table IDs, separated by commas.": "输入 personal 表示每个人可以打开的表格。如需缩小范围，请输入表格 ID，以逗号分隔。",
   "A source used earlier in this chat changed. Start a new chat to go on.": "此聊天中先前使用的某个来源已更改。请开始新的聊天以继续。"
 }, "nplurals=1; plural=0;");
