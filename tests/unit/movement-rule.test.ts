@@ -12,6 +12,9 @@ import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.t
 import type { CommunicationProposal, NativeProvidersApi } from '../../src/providers/client.ts'
 import type { ProviderResource } from '../../src/providers/scope.ts'
 import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+import { IdentityCheck } from '../helpers/endEarly.ts'
+import type { EarlyEnd } from '../helpers/endEarly.ts'
+import type { FileContext } from '../../src/integrations/nextcloud/types.ts'
 // These tests run whole agent turns; a turn takes longer on a busy machine (tests/helpers/until.ts).
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
@@ -140,5 +143,73 @@ describe('a chat across Mail and Talk', () => {
 			expect(run.followUp()).toContain("'nc_talk_send_message' was declined by the app (Cross-collection source movement needs a separately certified audience policy.")
 			expect(run.native.communicationCommit).not.toHaveBeenCalled()
 		} finally { await run.agent.dispose() }
+	})
+})
+
+/**
+ * A chat that read a protected file, under a policy of the organisation's own that lets Normal data into Talk: a
+ * Fadenstack server set up for protected data, and the person may post in Talk.
+ */
+async function protectedChat() {
+	const policy: ScopePolicy = { ...base, tools: ['nc_read_file', 'nc_talk_send_message'], sourceClasses: ['standard', 'protected'], downstreamPolicy: 'configured',
+		destinationAudiences: ['shared'], movements: [{ source: 'standard', destination: 'shared' }] }
+	const identity: Identity = { userId: 'alice', binding: 'native-session', enabled: true, agent: 'nc', serverUrl: 'https://faden.test', development: false,
+		providerReadsEnabled: true, providerSections: ['talk'], sendForMe: { available: true, on: true, mail: false, talk: true }, scopePolicy: { ...policy, developmentLoopback: true } }
+	const talk: ProviderResource = { provider: 'talk', resourceId: 'nextcloud:talk:1', collectionId: 'abcd1234', revision: rev, policyVersion: 'native-policy', sourceClass: 'standard', audience: 'shared', filename: '{}' }
+	const native: NativeProvidersApi = {
+		capabilities: vi.fn(async () => [{ provider: 'talk' as const, enabled: true, apiVersion: 'talk-25-v4-v1', policyVersion: 'native-policy', tools: ['nc_talk_send_message'], conflict: 'native' as const,
+			history: 'audit-only' as const, refresh: 'child-reload' as const, canRead: true, canWrite: true }]),
+		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), calendarPropose: vi.fn(), calendarApprove: vi.fn(), calendarCommit: vi.fn(),
+		communicationRead: vi.fn(),
+		communicationPropose: vi.fn(async (toolName, input): Promise<CommunicationProposal> => ({ id: 'b'.repeat(48), digest: 'c'.repeat(64), provider: 'talk', toolName, target: 'Talk: Project Alpha', payload: { ...input },
+			before: null, resource: talk, expires: Date.now() / 1000 + 600, history: 'audit-only', limitation: 'Native last-write-wins; audit only, no Undo.', display: [] })),
+		communicationApprove: vi.fn(async () => ({ approved: true })), communicationCancel: vi.fn(async () => ({})), communicationCommit: vi.fn(),
+	}
+	const context: FileContext = { id: 'ctx-2', parentId: 1, expires: 9999999999,
+		file: { id: 2, name: 'salaries.md', path: '/salaries.md', etag: 'etag-1', mime: 'text/markdown', size: 14, folder: false, permissions: 31, url: 'https://cloud.test/f/2' } }
+	const check = new IdentityCheck()
+	const files: FileApi = { identity: async () => identity, assertIdentity: check.run, select: vi.fn(async () => context),
+		read: vi.fn(async () => ({ file: context.file, text: 'SALARY-TABLE-1', partial: false, totalCharacters: 14, processedCharacters: 14 })),
+		list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native,
+		scopeResource: vi.fn(async (resourceId: string) => ({ resourceId, revision: 'etag-1', sourceClass: 'protected' as const, audience: 'private' as const, scope: { kind: 'user-files' as const } })) }
+	let script: { toolCalls: { id: string, name: string, arguments: Record<string, unknown> }[] }[] = [], followUp = ''
+	const gateway = new FakeGateway({ serverUrl: identity.serverUrl, agents: [{ slug: 'nc', version: 1, contract: [{ name: 'nc_read_file', risk: 'read' }, { name: 'nc_talk_send_message', risk: 'destructive' }] }],
+		users: [{ email: 'alice', password: 'test', agents: ['nc'] }],
+		model: (request) => {
+			const step = script.shift()
+			if (step) {
+				return step
+			}
+			followUp = JSON.stringify(request.messages)
+			return { text: 'Done.' }
+		} })
+	const workspace = new WorkspaceCoordinator({ guard: { snapshot: () => ({ app: 'files', key: 'files/1', epoch: 1, editState: 'clean', reason: '' }), dispose: () => {} }, refresh: vi.fn(async () => 'refreshed') })
+	const agent = new NextcloudAgent(identity, files, gateway.fetch, workspace)
+	await agent.signIn('alice', 'test')
+	agent.offerSelection((await agent.selection.select(2))!)
+	script = [{ toolCalls: [{ id: 'read-1', name: 'nc_read_file', arguments: {} }] }]
+	await agent.send('Read the salaries')
+	return { agent, native, check, followUp: () => followUp, post: () => { script = [{ toolCalls: [{ id: 'post-' + Math.random().toString(36).slice(2, 8), name: 'nc_talk_send_message', arguments: { roomToken: 'abcd1234', message: 'Hello team.' } }] }] } }
+}
+
+describe('a chat opened again, under a policy of the organisation\'s own', () => {
+	it.each<EarlyEnd>(['a request that is lost at once', 'Stop at once', 'a connection error of the workflow view'])('%s: a protected file of the chat keeps Talk closed', async (end) => {
+		const run = await protectedChat()
+		let sending: Promise<void> | undefined
+		try {
+			const first = run.agent.chat.currentSessionId!
+			run.agent.chat.newChat()
+			await run.agent.send('Hello', false)
+			await run.agent.chat.openSession(first)
+			await run.check.endEarly(run.agent, 'And now?', end)
+			run.post()
+			const earlier = run.agent.chat.turns.length
+			sending = run.agent.send('Tell the team in Talk.', false)
+			const turn = () => run.agent.chat.turns[earlier]
+			await until(() => expect(turn()?.state === 'completed' || turn()?.parts.some((p) => p instanceof ApprovalPart && p.isPending)).toBe(true), { chat: run.agent.chat })
+			expect(turn()!.parts.some((p) => p instanceof ApprovalPart)).toBe(false)
+			expect(run.followUp()).toContain(MOVEMENT_PROTECTED)
+			expect(run.native.communicationCommit).not.toHaveBeenCalled()
+		} finally { run.agent.stop(); await sending?.catch(() => {}); await run.agent.dispose() }
 	})
 })

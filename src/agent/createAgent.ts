@@ -181,6 +181,11 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	readonly #toolResults = new Map<string, ToolViewResults>()
 	readonly #placements = new Map<string, ProvenanceSummary>()
 	readonly #sessionSources = new Map<string, SourceLedger>()
+	/**
+	 * The chat whose sources this send loaded; the end of the send saves them only for it. A new chat has none: it takes
+	 * the first chat its requests see that was not there before the send (`known`).
+	 */
+	#loaded?: { readonly session: string | undefined, readonly known: ReadonlySet<string>, started?: string }
 	#sources = new SourceLedger()
 	#scope: TurnScope | undefined
 	#active: FileContext | undefined
@@ -236,6 +241,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					throw new Error('The native scope service is unavailable.')
 				}
 				try {
+					this.#assertLoadedChat()
 					this.#sources.assertProcessing(config.scopePolicy)
 					await this.#providerReads?.assertProcessing(signal)
 					for (const reference of this.#sources.references) {
@@ -695,6 +701,13 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			}))
 			.addChatStage(StageOrder.custom, (inner) => ({
 				stream: (messages, options = {}) => {
+					// The request's own chat (the SDK's conversation id), before anything of it leaves.
+					try {
+						this.#assertLoadedChat(options.conversationId)
+					} catch (error) {
+						this.#stopForRefusal(error)
+						throw error
+					}
 					const available = this.#scope ? [...this.#scope.offeredTools.filter((name) => !this.#providerReads || !['calendar', 'tasks', 'contacts', 'tables', 'deck', 'mail', 'talk', 'collectives', 'forms', 'notes', 'bookmarks', 'whiteboard', 'flow', 'windmill', 'n8n', 'agentfile'].includes(fileCapability(name)?.subsystem ?? '')), ...(this.#providerReads?.offeredTools ?? [])] : undefined
 					// The person's time zone and local time, once per turn, in the turn's last user message (timeNote.ts): the
 					// rounds of a turn and the turns before keep the prompt's start, so vLLM reuses what it computed.
@@ -3779,6 +3792,11 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 
 	/** Before a message goes: the Nextcloud session still holds, and the file context it includes is taken. */
 	async #prepare(signal: AbortSignal, command = false): Promise<void> {
+		// The chat's sources come first: every way out below ends in #finish, which saves what was loaded here.
+		const session = command ? undefined : this.chat.currentSessionId
+		this.#sources = new SourceLedger(session ? this.#sessionSources.get(session) : undefined)
+		this.#providerReads?.load(session)
+		this.#loaded = command ? undefined : { session, known: new Set(session ? [] : [...this.chat.sessions.map((item) => item.id), ...this.#sessionSources.keys()]) }
 		this.#refusal = ''
 		const include = !command && (this.#include ?? this.#attachment?.sends ?? false)
 		this.#include = undefined
@@ -3804,8 +3822,6 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			const stopped = AbortSignal.any([signal, this.#stop.signal])
 			this.#active = include ? this.selection.snapshot() : undefined
 			await this.files.assertIdentity(stopped)
-			const session = this.chat.currentSessionId
-			this.#sources = new SourceLedger(!command && session ? this.#sessionSources.get(session) : undefined)
 			this.#scope?.invalidate()
 			this.#scope = undefined
 			if (this.config.scopePolicy) {
@@ -3970,6 +3986,28 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		}
 	}
 
+	/**
+	 * A request of a send goes out only for the chat whose sources the send loaded, or the new chat it started. That chat
+	 * must be the one that is open and, where it is known, the one the request belongs to. A new chat is bound to the
+	 * first chat id a request shows that did not exist before the send.
+	 */
+	#assertLoadedChat(request?: string): void {
+		const loaded = this.#loaded
+		if (!loaded) {
+			return
+		}
+		const current = this.chat.currentSessionId
+		for (const id of [request, current]) {
+			if (loaded.session === undefined && loaded.started === undefined && id !== undefined && !loaded.known.has(id)) {
+				loaded.started = id
+			}
+		}
+		const expected = loaded.session ?? loaded.started
+		if (current === undefined || current !== expected || (request !== undefined && request !== expected)) {
+			throw new ChatRefusal('switched')
+		}
+	}
+
 	/** Why the last answer was stopped, while it is the last one of this chat: a fixed text of the app, or ''. */
 	get refusal(): string { return this.#refusal && this.chat.turns.at(-1) === this.#refusalTurn ? this.#refusal : '' }
 
@@ -3998,10 +4036,17 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.history.active = false
 			this.history.target = ''
 		}
-		if (!command && this.chat.currentSessionId) {
-			this.#sessionSources.set(this.chat.currentSessionId, new SourceLedger(this.#sources))
+		// A chat opened before keeps its own. A new chat gets its id with its first message, and never takes the place of
+		// a chat that was there before the send.
+		const loaded = command ? undefined : this.#loaded
+		this.#loaded = undefined
+		const current = this.chat.currentSessionId
+		const session = loaded?.session ?? loaded?.started
+			?? (loaded && current && !loaded.known.has(current) && !this.#sessionSources.has(current) ? current : undefined)
+		if (session) {
+			this.#sessionSources.set(session, new SourceLedger(this.#sources))
 		}
-		this.#providerReads?.finish(command ? undefined : this.chat.currentSessionId)
+		this.#providerReads?.finish(session)
 		for (const callId of this.#historyPreviews.keys()) {
 			this.cancelHistory(callId)
 		}

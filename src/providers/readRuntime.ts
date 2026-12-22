@@ -73,6 +73,7 @@ export class ProviderReadRuntime {
 	readonly #sessionCalls = new Map<string, CallRead[]>()
 	#sources = new Map<string, Readonly<ProviderResource>>()
 	#calls: CallRead[] = []
+	#loaded?: { readonly sessionId: string | undefined }
 	#scope: ProviderTurnScope | undefined
 	#policy: ScopePolicy | undefined
 	#epoch = 0
@@ -121,8 +122,9 @@ export class ProviderReadRuntime {
 		this.#scope?.invalidate()
 		const epoch = ++this.#epoch
 		this.#scope = undefined
-		this.#sources = new Map(sessionId ? this.#sessions.get(sessionId) : undefined)
-		this.#calls = [...(sessionId ? this.#sessionCalls.get(sessionId) ?? [] : [])]
+		if (!this.#loaded || this.#loaded.sessionId !== sessionId) {
+			this.load(sessionId)
+		}
 		this.#policy = policy
 		const capabilities = await this.api.capabilities(signal)
 		signal.throwIfAborted()
@@ -556,9 +558,19 @@ export class ProviderReadRuntime {
 		return { contacts: res.contacts, ...answerOf(res), limit: FIND_LIMIT }
 	}
 
+	/** Takes the list of the chat `sessionId` (none: a new chat or a command); finish saves it only for that chat. */
+	load(sessionId: string | undefined): void {
+		this.#sources = new Map(sessionId ? this.#sessions.get(sessionId) : undefined)
+		this.#calls = [...(sessionId ? this.#sessionCalls.get(sessionId) ?? [] : [])]
+		this.#loaded = { sessionId }
+	}
+
+	/** Saves the list under `sessionId` when it is the chat loaded, or a new chat's first id that has no list yet. */
 	finish(sessionId: string | undefined): void {
 		this.#epoch++
-		if (sessionId) {
+		const loaded = this.#loaded
+		this.#loaded = undefined
+		if (sessionId && loaded && (loaded.sessionId === sessionId || (loaded.sessionId === undefined && !this.#sessions.has(sessionId)))) {
 			this.#sessions.set(sessionId, new Map(this.#sources))
 			this.#sessionCalls.set(sessionId, [...this.#calls])
 		}
@@ -568,6 +580,7 @@ export class ProviderReadRuntime {
 
 	dispose(): void {
 		this.#epoch++
+		this.#loaded = undefined
 		this.#scope?.invalidate()
 		this.#scope = undefined
 		this.#sources.clear()

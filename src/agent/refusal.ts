@@ -6,7 +6,7 @@ import { requestStatus } from '../integrations/nextcloud/files.ts'
  * Why a source used earlier in a chat stops it. Before a message goes to the model, every earlier source is checked again
  * (createAgent.ts). A change of its content does not stop the chat (changedSources.ts), nor does a deleted file. These do.
  */
-export type RefusalReason = 'access' | 'audience' | 'policy' | 'changed'
+export type RefusalReason = 'access' | 'audience' | 'policy' | 'changed' | 'switched'
 
 /** What the person is told: why, and that a new chat helps. A fixed text of the app: nothing from the source or the server. */
 export const REFUSAL_TEXT: Readonly<Record<RefusalReason, string>> = {
@@ -14,6 +14,7 @@ export const REFUSAL_TEXT: Readonly<Record<RefusalReason, string>> = {
 	get audience() { return t('fadenstack_agent', 'Who can see a source used earlier in this chat has changed. Start a new chat to go on.') },
 	get policy() { return t('fadenstack_agent', 'The rules for the agent changed after this chat began. Start a new chat to go on.') },
 	get changed() { return t('fadenstack_agent', 'A source used earlier in this chat changed. Start a new chat to go on.') },
+	get switched() { return t('fadenstack_agent', 'The chat changed while your message was on its way. Please send it again.') },
 }
 
 /** The earlier source's check stopped the chat. Its message is the text for the person; `cause` keeps the check's own error. */

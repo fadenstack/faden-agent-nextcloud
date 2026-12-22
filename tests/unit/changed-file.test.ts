@@ -11,6 +11,8 @@ import { NextcloudFiles } from '../../src/integrations/nextcloud/files.ts'
 import type { FileApi, FileContext, Identity } from '../../src/integrations/nextcloud/types.ts'
 import type { ScopePolicy } from '../../src/platform/scope.ts'
 import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+import { IdentityCheck, openLater } from '../helpers/endEarly.ts'
+import type { EarlyEnd } from '../helpers/endEarly.ts'
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 // The app's own client asks the server whether an earlier file may still be used, so its errors are the real ones.
@@ -54,13 +56,14 @@ function setup() {
 		return { data: { resourceId: body.resourceId, revision: of(Number(body.resourceId.split(':')[2])).revision, sourceClass: 'standard', audience: 'private', scope: { kind: 'user-files' } } }
 	}) as never)
 	const client = new NextcloudFiles(identity)
+	const check = new IdentityCheck()
 	const name = (id: number) => id === 3 ? 'other.md' : 'plan.md'
 	const context = (id = 2): FileContext => ({ id: `ctx-${id}-${of(id).revision}`, parentId: 1, expires: 9999999999,
 		file: { id, name: name(id), path: '/' + name(id), etag: of(id).revision, mime: 'text/markdown', size: of(id).text.length, folder: false, permissions: 31, url: 'https://cloud.test/f/' + id } })
 	const idOf = (contextId: string) => Number(contextId.split('-')[1])
 	let proposed = 2
 	const files = {
-		identity: async () => identity, assertIdentity: async () => {},
+		identity: async () => identity, assertIdentity: check.run,
 		select: vi.fn(async (id: number) => context(id)),
 		read: vi.fn(async (contextId: string) => {
 			const id = idOf(contextId)
@@ -92,7 +95,7 @@ function setup() {
 	} })
 	const host = new NextcloudAgent(identity, files, gateway.fetch)
 	return {
-		file, host, gateway, files, checks,
+		file, host, gateway, files, checks, check,
 		refuse: (status: number, message: string, reference = 'nextcloud:files:2') => { refusals.set(reference, { status, message }) },
 		// The person includes the file, and the model reads it with the tool as well: the text is in the chat twice.
 		read: async () => {
@@ -283,4 +286,102 @@ describe('the included file in the request', () => {
 		const body = request(`They wrote ${marker} here`)
 		expect(withoutChanged(body, [marker])).toBe(body)
 	})
+})
+
+describe('an older chat that opens while a message is on its way', () => {
+	it.each([['an existing chat', true], ['a new chat', false]])('sent from %s: nothing goes out, and the older chat keeps its sources', (_name, existing) => run(async (s) => {
+		await s.read()
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		if (existing) {
+			await s.say('Hello')
+		}
+		s.refuse(404, 'The source is unavailable in the configured agent scope.')
+		const opening = openLater(s.host, first)
+		const release = s.check.hold()
+		const before = s.calls()
+		const sending = s.say('Go on').catch(() => {})
+		await until(() => expect(s.check.started).toBe(true))
+		opening.release()
+		await opening.done
+		release()
+		await sending
+		expect(s.host.chat.currentSessionId).toBe(first)
+		expect(s.calls()).toBe(before)
+		expect(s.host.refusal).toBe(REFUSAL_TEXT.switched)
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before)
+	}))
+})
+
+describe('another chat opens and the chat of the send opens again while the message is on its way', () => {
+	it('the request of the other chat does not go out', () => run(async (s) => {
+		await s.read()
+		const older = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		await s.say('Hello')
+		const mine = s.host.chat.currentSessionId!
+		// Both openings wait for the server: the older chat opens during the send's own check, and the chat of the send
+		// opens again at the check right before the request.
+		const open = s.host.agent.openSession.bind(s.host.agent)
+		const answers = new Map<string, () => void>()
+		vi.spyOn(s.host.agent, 'openSession').mockImplementation(async (id: string) => {
+			await new Promise<void>((resolve) => answers.set(id, resolve))
+			return open(id)
+		})
+		const openings = [s.host.chat.openSession(older), s.host.chat.openSession(mine)]
+		const steps = [older, mine]
+		s.files.assertIdentity = async () => {
+			const id = steps.shift()
+			if (id) {
+				answers.get(id)!()
+				await openings[id === older ? 0 : 1]
+			}
+		}
+		const before = s.calls()
+		await s.say('Go on').catch(() => {})
+		expect(s.calls()).toBe(before)
+		expect(JSON.stringify(s.gateway.modelCalls.slice(before))).not.toContain('BUDGET-OLD')
+		expect(s.host.refusal).toBe(REFUSAL_TEXT.switched)
+	}))
+})
+
+describe('a chat opened again', () => {
+	const ends: EarlyEnd[] = ['a request that is lost at once', 'Stop at once', 'a connection error of the workflow view']
+
+	it.each(ends)('%s in the chat that read the file: both chats keep their own sources', (end) => run(async (s) => {
+		await s.read()
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		await s.say('Hello')
+		const second = s.host.chat.currentSessionId!
+		await s.host.chat.openSession(first)
+		await s.check.endEarly(s.host, 'And now?', end)
+		s.refuse(404, 'The source is unavailable in the configured agent scope.')
+		const before = s.calls()
+		await expect(s.say('And now, please?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before)
+		await s.host.chat.openSession(second)
+		await s.say('And here?')
+		expect(s.calls()).toBe(before + 1)
+	}))
+
+	it.each(ends)('%s in the other chat: both chats keep their own sources', (end) => run(async (s) => {
+		await s.read()
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		await s.say('Hello')
+		const second = s.host.chat.currentSessionId!
+		await s.host.chat.openSession(first)
+		await s.say('Still there?')
+		await s.host.chat.openSession(second)
+		await s.check.endEarly(s.host, 'And now?', end)
+		s.refuse(404, 'The source is unavailable in the configured agent scope.')
+		const before = s.calls()
+		await s.say('And here?')
+		expect(s.calls()).toBe(before + 1)
+		await s.host.chat.openSession(first)
+		await expect(s.say('And now, please?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before + 1)
+	}))
 })

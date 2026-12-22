@@ -12,7 +12,9 @@ import type { FileApi, Identity } from '../../src/integrations/nextcloud/types.t
 import type { PublishedTool, ScopePolicy } from '../../src/platform/scope.ts'
 import { ScopeViolation, TurnBudget } from '../../src/platform/limits.ts'
 import { REFUSAL_TEXT, refusalReason } from '../../src/agent/refusal.ts'
-import { TURN_TEST_TIMEOUT_MS } from '../helpers/until.ts'
+import { TURN_TEST_TIMEOUT_MS, until } from '../helpers/until.ts'
+import { IdentityCheck, openLater } from '../helpers/endEarly.ts'
+import type { EarlyEnd } from '../helpers/endEarly.ts'
 vi.setConfig({ testTimeout: TURN_TEST_TIMEOUT_MS })
 
 // The app's own client reads the rooms, so a refusal of the server reaches the agent as the real error.
@@ -61,9 +63,10 @@ function setup(sameId = false, mode: Mode = 'server') {
 	}) as never)
 	const who = mode === 'own' ? ownIdentity : identity
 	const client = new NextcloudFiles(who)
+	const check = new IdentityCheck()
 	const native = { capabilities: vi.fn(async () => [{ provider: 'talk', enabled: true, apiVersion: 'talk-25-v4-v1', policyVersion: 'p1', tools, conflict: 'read-only', history: 'audit-only', refresh: 'manual', canRead: true, canWrite: false }]),
 		calendarCollections: vi.fn(async () => []), calendarEvents: vi.fn(async () => []), calendarEvent: vi.fn(), communicationRead: client.nativeProviders.communicationRead, communicationPropose: vi.fn() } as unknown as NativeProvidersApi
-	const files = { identity: async () => who, assertIdentity: async () => {}, select: vi.fn(), read: vi.fn(), list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native, scopeResource: vi.fn() } as unknown as FileApi
+	const files = { identity: async () => who, assertIdentity: check.run, select: vi.fn(), read: vi.fn(), list: vi.fn(), pdf: vi.fn(), propose: vi.fn(), approve: vi.fn(), commit: vi.fn(), nativeProviders: native, scopeResource: vi.fn() } as unknown as FileApi
 	let script: Step[] = [], n = 0, between: (() => void) | undefined
 	const next = (): Step => {
 		n++
@@ -87,7 +90,7 @@ function setup(sameId = false, mode: Mode = 'server') {
 	const readCall = (token = 'abcd1234') => ({ id: 'read-' + (n + 1) + (token === 'abcd1234' ? '' : '-' + token), name: 'nc_talk_read', arguments: { roomToken: token } })
 	const requests = () => mode === 'own' ? sent : gateway.modelCalls as unknown as Record<string, unknown>[]
 	return {
-		room, other, finished, host, readCall,
+		room, other, finished, host, readCall, check,
 		start: () => mode === 'own' ? host.connectShared() : host.signIn('alice', 'test'),
 		read: async (text: string) => { script = [{ toolCalls: [readCall()] }]; await host.send(text, false) },
 		say: (text: string, steps: Step[] = []) => { script = steps; return host.send(text, false) },
@@ -312,10 +315,12 @@ describe.each(['server', 'own'] as const)('a refusal says why, and that a new ch
 		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.policy)
 	}))
 
-	it('each text says that a new chat helps', () => {
-		for (const text of Object.values(REFUSAL_TEXT)) {
-			expect(text).toMatch(/Start a new chat to go on\.$/)
+	it('each text about a source says that a new chat helps', () => {
+		for (const reason of ['access', 'audience', 'policy', 'changed'] as const) {
+			expect(REFUSAL_TEXT[reason]).toMatch(/Start a new chat to go on\.$/)
 		}
+		// The chat changed under a message: the same message can go again in the chat that is open now.
+		expect(REFUSAL_TEXT.switched).toMatch(/Please send it again\.$/)
 	})
 
 	it('names the reason from where the check stopped, and leaves other errors alone', () => {
@@ -340,4 +345,122 @@ describe.each(['server', 'own'] as const)('a refusal says why, and that a new ch
 		expect(refusalReason(new ScopeViolation('resource_limit', 'x'))).toBeUndefined()
 		expect(refusalReason(new Error('Native access revoked'))).toBeUndefined()
 	})
+})
+
+describe.each(['server', 'own'] as const)('a chat opened again (%s)', (mode) => {
+	const run = (body: (s: ReturnType<typeof setup>) => Promise<void>) => runIn(body, false, mode)
+
+	const ends: EarlyEnd[] = ['a request that is lost at once', 'Stop at once', 'a connection error of the workflow view']
+
+	it.each(ends)('%s in the chat that read the room: both chats keep their own sources', (end) => run(async (s) => {
+		await s.read('Read the room')
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		await s.say('Hello')
+		const second = s.host.chat.currentSessionId!
+		await s.host.chat.openSession(first)
+		await s.check.endEarly(s.host, 'And now?', end)
+		s.room.gone = true
+		const before = s.calls()
+		await expect(s.say('And now, please?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before)
+		await s.host.chat.openSession(second)
+		await s.say('And here?')
+		expect(s.calls()).toBe(before + 1)
+	}))
+
+	it.each(ends)('%s in the other chat: both chats keep their own sources', (end) => run(async (s) => {
+		await s.read('Read the room')
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		await s.say('Hello')
+		const second = s.host.chat.currentSessionId!
+		await s.host.chat.openSession(first)
+		await s.say('Still there?')
+		await s.host.chat.openSession(second)
+		await s.check.endEarly(s.host, 'And now?', end)
+		s.room.gone = true
+		const before = s.calls()
+		await s.say('And here?')
+		expect(s.calls()).toBe(before + 1)
+		await s.host.chat.openSession(first)
+		await expect(s.say('And now, please?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before + 1)
+	}))
+
+	it('after the connection ended, a send loads the sources of the chat that is open', () => run(async (s) => {
+		await s.read('Read the room')
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		await s.say('Hello')
+		await s.host.chat.openSession(first)
+		const load = vi.spyOn(ProviderReadRuntime.prototype, 'load')
+		const finish = vi.spyOn(ProviderReadRuntime.prototype, 'finish')
+		try {
+			await s.host.dispose()
+			// The composer's way: the panel's own send refuses at once.
+			const before = s.calls()
+			await s.host.chat.send('And now?')
+			expect(load).toHaveBeenCalledTimes(1)
+			expect(load).toHaveBeenCalledWith(first)
+			expect(finish).toHaveBeenLastCalledWith(first)
+			await expect(s.host.send('And now, please?')).rejects.toThrow('This connection has ended.')
+			expect(s.calls()).toBe(before)
+		} finally { load.mockRestore(); finish.mockRestore() }
+	}))
+})
+
+describe('the read runtime keeps the list it loaded', () => {
+	it('saves a chat\'s list only after loading it, and for that chat', async () => {
+		const native = {
+			capabilities: vi.fn(async () => [{ provider: 'calendar', apiVersion: 'caldav-v1', policyVersion: 'np1', enabled: true, tools: ['nc_calendar_list', 'nc_calendar_read'], conflict: 'read-only', history: 'not-applicable', refresh: 'manual', canRead: true, canWrite: false }]),
+			calendarCollections: vi.fn(async () => [collection('x')]), calendarEvents: vi.fn(), calendarEvent: vi.fn(),
+		} as unknown as NativeProvidersApi
+		const runtime = new ProviderReadRuntime(native)
+		await runtime.prepare('a', published, policy, new TurnBudget(), () => {}, signal())
+		await runtime.collections(signal(), 'list')
+		runtime.finish('a')
+		// Without a load, nothing is saved; after a load, only for the chat loaded.
+		runtime.finish('b')
+		runtime.load('b')
+		runtime.finish('a')
+		runtime.load('a')
+		expect(runtime.hasSources).toBe(true)
+		runtime.load('b')
+		expect(runtime.hasSources).toBe(false)
+	})
+})
+
+describe.each(['server', 'own'] as const)('an older chat that opens while a message is on its way (%s)', (mode) => {
+	const run = (body: (s: ReturnType<typeof setup>) => Promise<void>) => runIn(body, false, mode)
+
+	it.each([['an existing chat', true], ['a new chat', false]])('sent from %s: nothing goes out, and the older chat keeps its sources', (_name, existing) => run(async (s) => {
+		await s.read('Read the room')
+		const first = s.host.chat.currentSessionId!
+		s.host.chat.newChat()
+		if (existing) {
+			await s.say('Hello')
+		}
+		const from = s.host.chat.currentSessionId
+		s.room.gone = true
+		const opening = openLater(s.host, first)
+		const release = s.check.hold()
+		const before = s.calls()
+		const sending = s.say('Go on').catch(() => {})
+		await until(() => expect(s.check.started).toBe(true))
+		opening.release()
+		await opening.done
+		release()
+		await sending
+		expect(s.host.chat.currentSessionId).toBe(first)
+		expect(s.calls()).toBe(before)
+		expect(s.host.refusal).toBe(REFUSAL_TEXT.switched)
+		await expect(s.say('And now?')).rejects.toThrow(REFUSAL_TEXT.access)
+		expect(s.calls()).toBe(before)
+		if (from) {
+			await s.host.chat.openSession(from)
+			await s.say('And here?')
+			expect(s.calls()).toBe(before + 1)
+		}
+	}))
 })

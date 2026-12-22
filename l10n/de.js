@@ -556,5 +556,6 @@ OC.L10N.register("fadenstack_agent", {
   "A source used earlier in this chat is no longer available to the agent. Start a new chat to go on.": "Eine Quelle, die früher in diesem Chat verwendet wurde, steht dem Agenten nicht mehr zur Verfügung. Beginnen Sie einen neuen Chat, um weiterzumachen.",
   "Who can see a source used earlier in this chat has changed. Start a new chat to go on.": "Wer eine Quelle sehen kann, die früher in diesem Chat verwendet wurde, hat sich geändert. Beginnen Sie einen neuen Chat, um weiterzumachen.",
   "The rules for the agent changed after this chat began. Start a new chat to go on.": "Die Regeln für den Agenten haben sich geändert, nachdem dieser Chat begonnen hat. Beginnen Sie einen neuen Chat, um weiterzumachen.",
+  "The chat changed while your message was on its way. Please send it again.": "Der Chat hat gewechselt, während Ihre Nachricht unterwegs war. Bitte senden Sie sie erneut.",
   "A source used earlier in this chat changed. Start a new chat to go on.": "Eine Quelle, die früher in diesem Chat verwendet wurde, hat sich geändert. Beginnen Sie einen neuen Chat, um weiterzumachen."
 }, "nplurals=2; plural=(n != 1);");
