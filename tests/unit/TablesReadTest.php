@@ -210,6 +210,25 @@ final class TablesReadTest extends TestCase {
 		self::assertNothingElse($answer);
 	}
 
+	/**
+	 * Tables keeps a single choice as its option ID in a string, and a check as "true" or "false". A cell of a kind this
+	 * read does not know (a list in a text column) is left out with a note; the page is still answered.
+	 */
+	public function testASingleChoiceIsNamedAndAnUnknownCellIsLeftOut(): void {
+		$columns = self::recorded('2.5.0', 'columns');
+		$columns[] = ['id' => 3, 'tableId' => 1, 'title' => 'Stage', 'type' => 'selection', 'subtype' => '',
+			'selectionOptions' => [['id' => 1, 'label' => 'Offer'], ['id' => 2, 'label' => 'Order']]] + $columns[0];
+		$columns[] = ['id' => 4, 'tableId' => 1, 'title' => 'Paid', 'type' => 'selection', 'subtype' => 'check', 'selectionOptions' => []] + $columns[0];
+		$rows = self::rows('2.5.0', 2);
+		$rows[0]['data'] = [['columnId' => 1, 'value' => ['nested' => 'x']], ['columnId' => 3, 'value' => '2'], ['columnId' => 4, 'value' => 'true']];
+		$rows[1]['data'] = [['columnId' => 3, 'value' => '7']];
+		$answer = $this->read($this->provider('2.5.0', rows: $rows, columns: $columns), ['tableId' => 1]);
+		self::assertSame([['column' => 3, 'value' => 'Order'], ['column' => 4, 'value' => 'true']], $answer['rows'][0]['cells']);
+		self::assertSame([['column' => 3, 'value' => '7']], $answer['rows'][1]['cells']);
+		self::assertSame('Some cells hold a kind of value this tool does not read, and are not shown.', $answer['note']);
+		self::assertNothingElse($answer);
+	}
+
 	/** A table outside the configured IDs is refused, and left out of the list as withheld. */
 	public function testATableOutsideTheConfiguredIdsIsRefused(): void {
 		$list = $this->read($this->provider('2.5.0', collections: ['1']), []);

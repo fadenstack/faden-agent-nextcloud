@@ -80,6 +80,7 @@ final class TablesRead {
 		$offset = $selection['offset'] ?? 0;
 		$rows = NativeList::entries($this->native->request($policy, 'tables', 'rows', $id, offset: $offset));
 		$people = false;
+		$unknown = false;
 		$values = [];
 		foreach (array_slice($rows, 0, self::ROWS) as $row) {
 			if (($row['tableId'] ?? null) !== $id) {
@@ -95,7 +96,12 @@ final class TablesRead {
 					$people = true;
 					continue;
 				}
-				$cells[] = ['column' => $column, 'value' => self::cell($cell['value'], $labels[$column] ?? null)];
+				$value = self::cell($cell['value'], $labels[$column] ?? null);
+				if ($value === null) {
+					$unknown = true;
+					continue;
+				}
+				$cells[] = ['column' => $column] + $value;
 			}
 			$values[] = ['id' => ContentAuthority::id($row['id'] ?? null), 'cells' => $cells];
 		}
@@ -113,21 +119,30 @@ final class TablesRead {
 		if ($people) {
 			$notes[] = 'The cells of people columns are not shown.';
 		}
+		if ($unknown) {
+			$notes[] = 'Some cells hold a kind of value this tool does not read, and are not shown.';
+		}
 		$snapshot = $head + ['rows' => $shown, 'complete' => count($rows) <= count($shown), 'withheld' => 0, 'note' => $notes ? implode(' ', $notes) : null];
 		return $this->answer($policy, (string)$id, $selection, $snapshot);
 	}
 
-	/** A cell's value: text, a number, a truth value or empty; a selection by its labels. */
-	private static function cell(mixed $value, ?array $labels): mixed {
-		if ($labels !== null && (is_int($value) || (is_array($value) && array_is_list($value)))) {
-			$named = array_map(static fn (mixed $option): string => is_int($option) && isset($labels[$option]) ? $labels[$option] : throw NativeFields::unexpected(),
-				is_int($value) ? [$value] : $value);
-			return is_int($value) ? $named[0] : $named;
+	/**
+	 * A cell's value: text, a number, a truth value or empty. A selection gives its option labels; Tables keeps one choice
+	 * as its option ID, also in a string, and several as a list. An option without a label keeps its ID. Anything else
+	 * gives null, and the cell is left out.
+	 *
+	 * @return ?array{value: mixed}
+	 */
+	private static function cell(mixed $value, ?array $labels): ?array {
+		$label = static fn (mixed $option): mixed => (is_int($option) || (is_string($option) && preg_match('/^[0-9]{1,15}$/D', $option) === 1))
+			&& isset($labels[(int)$option]) ? $labels[(int)$option] : $option;
+		if ($labels !== null && is_array($value) && array_is_list($value) && count(array_filter($value, is_scalar(...))) === count($value)) {
+			return ['value' => array_map($label, $value)];
 		}
 		if ($value === null || is_scalar($value)) {
-			return $value;
+			return ['value' => $labels === null ? $value : $label($value)];
 		}
-		throw NativeFields::unexpected();
+		return null;
 	}
 
 	/**
