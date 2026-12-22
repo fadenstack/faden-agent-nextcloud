@@ -147,7 +147,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	 */
 	readonly copyNotes = shallowReactive({ unmarked: 0, cause: 'browser' as CopyNoteCause })
 	/** The copies being marked now, with what the server answered to their signing (#markCopy, the fetch below). */
-	readonly #signings = new Set<{ noMarks: boolean, other: boolean }>()
+	readonly #signings = new Set<Signing>()
 	/** The Nextcloud users whose panel preferences the running "Remove my data" takes (useHostData). */
 	#removingPreferences = new Set<string>()
 	readonly agent: FadenstackAgent
@@ -254,7 +254,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				this.#scope?.assertCurrent()
 			} catch (error) {
 				if (signing) {
-					this.#signed(false)
+					this.#signed('failed')
 				}
 				throw error
 			}
@@ -296,7 +296,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 				}
 			}
 			if (signing && signal.aborted) {
-				this.#signed(false)
+				this.#signed('failed')
 			}
 			signal.throwIfAborted()
 			// The relay's own check: its routes only, with the Nextcloud session (cookie, request token, binding).
@@ -307,12 +307,12 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 					: await fetchImpl(input, { ...init, credentials: 'omit', redirect: 'error', signal })
 			} catch (error) {
 				if (signing) {
-					this.#signed(false)
+					this.#signed('failed')
 				}
 				throw error
 			}
 			if (signing) {
-				this.#signed(await addsNoMarks(response))
+				this.#signed(await addsNoMarks(response) ? 'noMarks' : response.ok ? 'signed' : 'failed')
 			}
 			// A chat answer that stops before its end shows as broken off, in both modes (answerEnd.ts).
 			return chat ? checkedAnswer(response, signal, init?.body) : response
@@ -324,7 +324,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 			this.#pairing = undefined
 			// Shared AI writes nothing (0.2.0), so there is no native placement to report; the gate refuses writes anyway.
 			this.#reportPlacement = () => Promise.reject(new Error('Shared AI does not write.'))
-			this.marks = new SharedAiMarks(config.userId, () => ({ name: 'Nextcloud Files', version: APP_VERSION }), {}, () => this.#signed(false))
+			this.marks = new SharedAiMarks(config.userId, () => ({ name: 'Nextcloud Files', version: APP_VERSION }), {}, () => this.#signed('failed'))
 		} else {
 			// Pairing and password sign-in share one ephemeral store. Neither native nor
 			// Fadenstack credentials are persisted in the browser or sent to a tool.
@@ -1100,7 +1100,7 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 	 */
 	async #markCopy(markCopy: (copy: AnswerCopy, signal?: AbortSignal) => Promise<MarkedCopy>, copy: AnswerCopy, signal?: AbortSignal): Promise<MarkedCopy> {
 		const carriesMark = copy.code !== true && (copy.file === true || (copy.html ?? '') !== '')
-		const signing = { noMarks: false, other: false }
+		const signing: Signing = { noMarks: false, other: false, failed: false }
 		this.#signings.add(signing)
 		let marked: MarkedCopy
 		try {
@@ -1123,11 +1123,15 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		} finally {
 			this.#signings.delete(signing)
 		}
-		if (this.marks && carriesMark && marked.refused === true && signing.other) {
+		if (this.marks && carriesMark && marked.refused === true && signing.failed) {
 			// The SDK refuses a copy whose record could not be signed, as with a server, since it takes only its own device
 			// backend for an own AI. With the own AI this browser signs: the copy goes without its mark, and the panel says so.
 			this.#copyUnmarked('browser', copy.file === true)
 			return unmarkedCopy(copy)
+		}
+		if (!this.marks && carriesMark && marked.refused === true && signing.failed) {
+			// The SDK refused it, as its signed record could not be made: logged here, once, as the panel's own refusal is.
+			return refusedCopy(copy)
 		}
 		if (!this.marks && carriesMark && !marked.marked && marked.refused !== true && marked.exemptBecause === undefined) {
 			if (signing.noMarks && !signing.other) {
@@ -1139,13 +1143,18 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		return withoutSdkNote(marked)
 	}
 
-	/** The server answered a copy's signing: `noMarks` when it said that it adds no AI marks (addsNoMarks). */
-	#signed(noMarks: boolean): void {
+	/**
+	 * A copy's signing was answered: `noMarks` when the server said that it adds no AI marks (addsNoMarks), `signed` for any
+	 * other good answer, `failed` when no record came (a fault, no answer, a failed session check, or this browser could not
+	 * sign). A request does not say whose copy it is, so every copy being marked now takes it.
+	 */
+	#signed(answer: 'noMarks' | 'signed' | 'failed'): void {
 		for (const signing of this.#signings) {
-			if (noMarks) {
+			if (answer === 'noMarks') {
 				signing.noMarks = true
 			} else {
 				signing.other = true
+				signing.failed ||= answer === 'failed'
 			}
 		}
 	}
@@ -4536,6 +4545,9 @@ async function addsNoMarks(response: Response): Promise<boolean> {
  * A copy or a saved chat that is refused because it could not get its AI mark: nothing is copied or saved, and the chat
  * says so. The browser's console gets one line without content: no text, record or key (ASVS 5.0 V16.2.5).
  */
+/** What the signings of a copy being marked were answered (#signed): `other` is any answer but "adds no AI marks". */
+interface Signing { noMarks: boolean, other: boolean, failed: boolean }
+
 /** A copy as it was given, without the AI mark: its text, and for a copy with formatting its HTML. */
 function unmarkedCopy(copy: AnswerCopy): MarkedCopy {
 	return { text: copy.text, ...(copy.file !== true && copy.html !== undefined && copy.html !== '' ? { html: copy.html } : {}), marked: false }

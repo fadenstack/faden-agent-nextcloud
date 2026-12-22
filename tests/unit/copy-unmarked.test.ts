@@ -195,6 +195,23 @@ describe('a copy or a saved chat that cannot get its AI mark', () => {
 		} finally { run.host.stop(); await run.host.dispose() }
 	})
 
+	it.each(['records503', 'recordsLost', 'nextcloudGone'] as Fault[])('logs exactly one line for each copy and saved chat refused without its signed record (%s)', async (fault) => {
+		const run = fixture('server', SHORT)
+		try {
+			await run.start()
+			await run.host.send('What does the report say?')
+			run.state.fault = fault
+			expect(await run.act('copy')).toEqual({ result: 'refused' })
+			expect(await run.act('file')).toEqual({ result: strings.exportRefused })
+			const ours = run.warn.mock.calls.map((call) => String(call[0])).filter((line) => line.startsWith('Fadenstack Agent:'))
+			expect(ours).toEqual([
+				'Fadenstack Agent: a copied answer was refused, because its AI mark could not be signed.',
+				'Fadenstack Agent: a saved chat was refused, because its AI mark could not be signed.',
+			])
+			expect(run.host.copyNotes.unmarked).toBe(0)
+		} finally { run.host.stop(); await run.host.dispose() }
+	})
+
 	it('keeps the organisation\'s own refusal: a long answer without a watermark is refused, a short one is copied with its mark', async () => {
 		const long = fixture('server', LONG, { on_missing: 'refuse' })
 		try {
