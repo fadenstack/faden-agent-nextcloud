@@ -52,9 +52,10 @@ occ('app:disable', 'firstrunwizard')
 occ('config:system:set', 'auth.bruteforce.protection.enabled', '--value=false', '--type=boolean')
 occ('config:system:set', 'ratelimit.protection.enabled', '--value=false', '--type=boolean')
 
-// This app, as the server runs it. The panel's build is not needed: the tests call the server's routes.
+// This app, as the server runs it.
 docker(['exec', name, 'mkdir', '-p', '/var/www/html/custom_apps/fadenstack_agent'])
-for (const part of ['appinfo', 'lib', 'templates', 'img', 'l10n', 'vendor', 'composer.json', ...(existsSync(join(root, 'js')) ? ['js'] : [])]) {
+// The panel's build (js, css) is copied when it exists; the contract tests call the server's routes and do not need it.
+for (const part of ['appinfo', 'lib', 'templates', 'img', 'l10n', 'vendor', 'composer.json', ...['js', 'css'].filter((built) => existsSync(join(root, built)))]) {
 	docker(['cp', join(root, part), `${name}:/var/www/html/custom_apps/fadenstack_agent/${part}`])
 }
 
