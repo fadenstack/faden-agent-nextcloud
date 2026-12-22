@@ -6,6 +6,7 @@ namespace OCA\FadenstackAgent\Tests\Unit;
 
 use OCA\FadenstackAgent\Providers\ContentAuthority;
 use OCA\FadenstackAgent\Providers\ContentPlan;
+use OCA\FadenstackAgent\Providers\ContentProvider;
 use OCA\FadenstackAgent\Providers\NativeApiBridge;
 use OCA\FadenstackAgent\Providers\NativeList;
 use OCA\FadenstackAgent\Providers\ProviderPolicy;
@@ -47,6 +48,8 @@ final class CollectivesReadTest extends TestCase {
 	private array $classRules = [];
 	/** @var list<int> the IDs looked up, in order */
 	private array $lookedUp = [];
+	private ?ContentAuthority $authority = null;
+	private ?Configuration $configuration = null;
 
 	public static function versions(): array {
 		return ['4.7.1' => ['4.7.1'], '4.9.0' => ['4.9.0']];
@@ -141,8 +144,10 @@ final class CollectivesReadTest extends TestCase {
 		$configuration = new Configuration($config);
 		$files = new ScopePolicy($config, $root, $users, $shares);
 		$policies = new ProviderPolicy($config, $configuration, $files, $users);
-		return new ContentPlan(new ContentAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policies, $apps, $users, $config,
-			$this->createMock(IAppConfig::class), $this->createMock(IGroupManager::class), $root, $files), $configuration);
+		$this->configuration = $configuration;
+		$this->authority = new ContentAuthority(new NativeApiBridge($config, $clients, $request, $session, $users), $policies, $apps, $users, $config,
+			$this->createMock(IAppConfig::class), $this->createMock(IGroupManager::class), $root, $files);
+		return new ContentPlan($this->authority, $configuration);
 	}
 
 	private static function utc(int $time): string {
@@ -196,6 +201,20 @@ final class CollectivesReadTest extends TestCase {
 		self::assertNull($answer['note']);
 		self::assertSame([self::BASE, self::BASE . '/1/pages'], array_values(array_unique($this->asked)));
 		self::assertNothingElse($answer);
+	}
+
+	/** With personal, the read tool is offered and no write tool, in both versions. */
+	#[DataProvider('versions')]
+	public function testPersonalOffersTheReadTool(string $version): void {
+		$this->plan($version);
+		$reflection = new \ReflectionClass(ContentProvider::class);
+		$provider = $reflection->newInstanceWithoutConstructor();
+		$reflection->getProperty('native')->setValue($provider, $this->authority);
+		$reflection->getProperty('configuration')->setValue($provider, $this->configuration);
+		$caps = array_column($provider->capabilities(), null, 'provider');
+		self::assertTrue($caps['collectives']['enabled']);
+		self::assertSame(['nc_collectives_read'], $caps['collectives']['tools']);
+		self::assertFalse($caps['collectives']['canWrite']);
 	}
 
 	/** A page that is not in the collective's list is refused before any file is looked up. */
