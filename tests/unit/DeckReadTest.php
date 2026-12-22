@@ -60,9 +60,14 @@ final class DeckReadTest extends TestCase {
 		return [$stacks[0]];
 	}
 
-	private function provider(string $version, array $answers, array $collections = ['personal']): StructuredProvider {
+	/** `$tools`: the tools of the administrator's scope; null: the tools of the apps turned on. */
+	private function provider(string $version, array $answers, array $collections = ['personal'], ?array $tools = null): StructuredProvider {
 		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
 			'provider_policy' => json_encode(['version' => 1, 'deck' => ['enabled' => true, 'writesEnabled' => false, 'collections' => $collections, 'sourceClass' => 'standard']])];
+		if ($tools !== null) {
+			$settings['scope_policy'] = json_encode(['revision' => 'no-read-tool', 'sources' => [['kind' => 'user-files']], 'destinations' => [], 'tools' => $tools,
+				'sourceClasses' => ['standard'], 'downstreamPolicy' => 'unverified', 'destinationAudiences' => [], 'movements' => [], 'classificationDefault' => 'standard', 'classificationRules' => []]);
+		}
 		$config = $this->createMock(IConfig::class);
 		$config->method('getAppValue')->willReturnCallback(static fn ($app, $key, $default = '') => $settings[$key] ?? $default);
 		$config->method('getSystemValueString')->willReturn('https://cloud.test');
@@ -238,6 +243,22 @@ final class DeckReadTest extends TestCase {
 		self::assertSame(['Bob'], $card['assigned']);
 		self::assertNull($card['due']);
 		self::assertStringNotContainsString('ghost', json_encode($card, JSON_THROW_ON_ERROR));
+	}
+
+	/** The read needs the read tool in the administrator's scope, as the other apps do; it is refused before Deck is asked. */
+	public function testTheReadNeedsTheReadToolInTheScope(): void {
+		$provider = $this->provider('1.19.3', self::answers('1.19.3'), tools: ScopePolicy::FILE_TOOLS);
+		foreach ([[0, []], [0, ['boardId' => 2]], [2, []]] as [$collection, $args]) {
+			$this->refused(fn () => $provider->read('deck', $collection, $args), 403, 'This native structured read is outside the administrator tool scope.');
+		}
+		self::assertSame([], $this->asked);
+	}
+
+	/** A whole board without the tool's arguments is not read: it carries more than the tool's named fields. */
+	public function testAWholeBoardIsNotReadWithoutTheToolsArguments(): void {
+		$this->refused(fn () => $this->provider('1.19.3', self::answers('1.19.3'))->read('deck', 2), 400, 'Ask with the read tool\'s arguments.');
+		self::assertSame([], $this->asked);
+		$this->refused(fn () => $this->provider('1.19.3', self::answers('1.19.3'))->read('calendar', 0, ['boardId' => 2]), 400, 'Unsupported structured provider.');
 	}
 
 	/** Only the named fields count as a change; Deck changes "overdue" and "commentsUnread" on its own. */

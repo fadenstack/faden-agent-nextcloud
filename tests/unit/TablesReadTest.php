@@ -57,12 +57,17 @@ final class TablesReadTest extends TestCase {
 	 * The app as recorded for `$actor`: their tables, table 1's columns, and its rows (`$rows`, all of them), answered by
 	 * limit and offset as the app pages.
 	 */
-	private function provider(string $version, string $actor = 'alice', ?array $rows = null, array $collections = ['personal'], ?array $columns = null): StructuredProvider {
+	/** `$tools`: the tools of the administrator's scope; null: the tools of the apps turned on. */
+	private function provider(string $version, string $actor = 'alice', ?array $rows = null, array $collections = ['personal'], ?array $columns = null, ?array $tools = null): StructuredProvider {
 		$rows ??= self::rows($version, 120);
 		$answers = [self::API . '/tables' => self::recorded($version, $actor === 'alice' ? 'tables' : 'tables-bob'),
 			self::API . '/tables/1/columns' => $columns ?? self::recorded($version, 'columns')];
 		$settings = ['integration_enabled' => '1', 'development' => '1', 'provider_reads_enabled' => '1', 'server_url' => 'https://cloud.test', 'agent' => 'test',
 			'provider_policy' => json_encode(['version' => 1, 'tables' => ['enabled' => true, 'writesEnabled' => false, 'collections' => $collections, 'sourceClass' => 'standard']])];
+		if ($tools !== null) {
+			$settings['scope_policy'] = json_encode(['revision' => 'no-read-tool', 'sources' => [['kind' => 'user-files']], 'destinations' => [], 'tools' => $tools,
+				'sourceClasses' => ['standard'], 'downstreamPolicy' => 'unverified', 'destinationAudiences' => [], 'movements' => [], 'classificationDefault' => 'standard', 'classificationRules' => []]);
+		}
 		$config = $this->createMock(IConfig::class);
 		$config->method('getAppValue')->willReturnCallback(static fn ($app, $key, $default = '') => $settings[$key] ?? $default);
 		$config->method('getSystemValueString')->willReturn('https://cloud.test');
@@ -114,6 +119,14 @@ final class TablesReadTest extends TestCase {
 			return $problem->status;
 		}
 		self::fail('The read was not refused.');
+	}
+
+	/** The read needs the read tool in the administrator's scope, and a whole table without the tool's arguments is not read. */
+	public function testTheReadNeedsTheReadToolInTheScopeAndItsArguments(): void {
+		$provider = $this->provider('2.5.0', tools: ScopePolicy::FILE_TOOLS);
+		self::assertSame([403, 403, 403], [$this->refused(fn () => $provider->read('tables', 0, [])), $this->refused(fn () => $provider->read('tables', 0, ['tableId' => 1])),
+			$this->refused(fn () => $provider->read('tables', 1, []))]);
+		self::assertSame(400, $this->refused(fn () => $this->provider('2.5.0')->read('tables', 1)));
 	}
 
 	/** Without user IDs, owners, share rights, dates or the alias data of newer versions. */

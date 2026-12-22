@@ -198,12 +198,24 @@ final class StructuredProvider {
 		return ['snapshot' => $snapshot, 'resource' => $resource, 'authority' => $authority];
 	}
 	/** Deck and Tables answer by DeckRead and TablesRead, with the tool's arguments; a change keeps the snapshot. */
+	/**
+	 * The read tool's answer (DeckRead, TablesRead). The read tool must be in the administrator's tool scope, as for the
+	 * other apps (ContentProvider::read). A whole board or table without the tool's arguments carries more than the tool's
+	 * named fields: it is read only where the app's changes are on (development mode), for a change to start from.
+	 */
 	public function read(string $provider, int $collectionId, array $args = []): array {
-		if ($provider === 'deck' && ($args !== [] || $collectionId === 0)) {
-			return (new DeckRead($this->native))->read($args);
+		if (!in_array($provider, ['deck', 'tables'], true)) {
+			throw new Problem('Unsupported structured provider.', 400);
 		}
-		if ($provider === 'tables' && ($args !== [] || $collectionId === 0)) {
-			return (new TablesRead($this->native))->read($args);
+		$policy = $this->policy($provider);
+		if (!in_array('nc_' . $provider . '_read', $policy['processing']['tools'], true)) {
+			throw new Problem('This native structured read is outside the administrator tool scope.', 403);
+		}
+		if ($args !== [] || $collectionId === 0) {
+			return $provider === 'deck' ? (new DeckRead($this->native))->read($args) : (new TablesRead($this->native))->read($args);
+		}
+		if (!$policy['writesEnabled']) {
+			throw new Problem('Ask with the read tool\'s arguments.', 400);
 		}
 		$value = $this->snapshot($provider, $collectionId);
 		return ['snapshot' => $value['snapshot'], 'resource' => $value['resource']];
