@@ -35,6 +35,13 @@ const notes = []
 for (let i = 0; i < 55; i++) {
 	notes.push((await native(alice, 'POST', '/index.php/apps/notes/api/v1/notes', { title: `Note ${String(i).padStart(2, '0')}`, content: `# Note ${i}\n\nText of note ${i}.`, category: i % 2 ? 'Work' : '' })).id)
 }
+// One long note, read in parts; and one category each that Alice shares with Bob later.
+const LONG = `# Long note\n\n${'abcdefghij'.repeat(12000)}`
+const longNote = (await native(alice, 'POST', '/index.php/apps/notes/api/v1/notes', { title: 'Long note', content: LONG, category: 'Archive' })).id
+const TEAM = '# Shared plan\n\nThe text Bob may not download.'
+const OPEN = '# Open plan\n\nThe text Bob may read.'
+await native(alice, 'POST', '/index.php/apps/notes/api/v1/notes', { title: 'Shared plan', content: TEAM, category: 'Team' })
+await native(alice, 'POST', '/index.php/apps/notes/api/v1/notes', { title: 'Open plan', content: OPEN, category: 'Open' })
 const deck = '/index.php/apps/deck/api/v1.0'
 const board = (await native(alice, 'POST', `${deck}/boards`, { title: 'Launch', color: '0082c9' })).id
 const privateBoard = (await native(alice, 'POST', `${deck}/boards`, { title: 'Private plan', color: '0082c9' })).id
@@ -90,6 +97,36 @@ check('notes: the 50 changed last, and the answer says there are more', () => {
 	assert.equal(noteList.withheld, 0)
 	assert.equal(typeof noteList.note, 'string')
 })
+check('notes: the list has the named fields of each note, never its text', () => {
+	for (const note of noteList.notes) assert.deepEqual(Object.keys(note).sort(), ['category', 'changed', 'favourite', 'id', 'title'])
+})
+const searched = await read(alice, '/providers/content/read', { provider: 'notes', args: { query: 'Note 07' } })
+check('notes: query searches the titles', () => {
+	assert.deepEqual(searched.notes.map((note) => note.title), ['Note 07'])
+	assert.equal(searched.complete, true)
+})
+const work = await read(alice, '/providers/content/read', { provider: 'notes', args: { category: 'Work' } })
+check('notes: category filters', () => {
+	assert.equal(work.notes.length, 27)
+	assert.ok(work.notes.every((note) => note.category === 'Work'))
+	assert.equal(work.complete, true)
+})
+const one = await read(alice, '/providers/content/read', { provider: 'notes', args: { noteId: notes[3] } })
+check('notes: one note by its ID, with its text', () => {
+	assert.equal(one.title, 'Note 03')
+	assert.equal(one.text, '# Note 3\n\nText of note 3.')
+	assert.equal(one.parts, 1)
+	assert.equal(one.complete, true)
+})
+const longPart = await read(alice, '/providers/content/read', { provider: 'notes', args: { noteId: longNote, part: 2 } })
+check('notes: a long text in parts of 50,000 characters', () => {
+	assert.equal(longPart.parts, 3)
+	assert.equal(longPart.text, LONG.slice(50000, 100000))
+	assert.equal(longPart.complete, false)
+	assert.match(longPart.note, /part 3/)
+})
+await read(alice, '/providers/content/read', { provider: 'notes', args: { noteId: longNote, part: 4 } }, 400)
+check('notes: a part after the last is refused', () => true)
 const bookmarkList = await read(alice, '/providers/content/read', { provider: 'bookmarks', args: {} })
 check('bookmarks: 50, and the answer says there are more', () => {
 	assert.equal(bookmarkList.bookmarks.length, 50)
@@ -120,5 +157,33 @@ check('notes: Bob sees none of Alice\'s notes', () => {
 	assert.equal(bobNotes.notes.length, 0)
 	assert.equal(bobNotes.complete, true)
 })
+
+// Alice shares the category Team with Bob with download turned off, and the category Open with download on. Bob keeps
+// both in his Notes folder, so his Notes app lists them as his notes.
+for (const [folder, download] of [['Team', false], ['Open', true]]) {
+	await alice.ocs('/apps/files_sharing/api/v1/shares', 'POST', new URLSearchParams({ path: `/Notes/${folder}`, shareType: '0', shareWith: 'pilot-bob', permissions: '1',
+		attributes: JSON.stringify([{ scope: 'permissions', key: 'download', value: download }]) }))
+}
+const made = await bob.dav('Notes', 'MKCOL')
+assert.ok([201, 405].includes(made.status), String(made.status))
+for (const folder of ['Team', 'Open']) {
+	const moved = await bob.dav(folder, 'MOVE', undefined, { Destination: `${process.env.NEXTCLOUD_URL}/remote.php/dav/files/pilot-bob/Notes/${folder}` })
+	assert.equal(moved.status, 201, await moved.text())
+}
+const shared = await read(bob, '/providers/content/read', { provider: 'notes', args: {} })
+const titled = (title) => shared.notes.find((note) => note.title === title)
+check('notes: Bob\'s list has the two shared notes, by name only', () => {
+	assert.deepEqual(shared.notes.map((note) => note.title).sort(), ['Open plan', 'Shared plan'])
+	assert.ok(shared.notes.every((note) => !('text' in note)))
+})
+const closed = await read(bob, '/providers/content/read', { provider: 'notes', args: { noteId: titled('Shared plan').id } })
+check('notes: a note in a share with download turned off shows its name, not its text', () => {
+	assert.equal(closed.title, 'Shared plan')
+	assert.equal(closed.text, null)
+	assert.match(closed.note, /download turned off/)
+	assert.doesNotMatch(JSON.stringify(closed), /may not download/)
+})
+const open = await read(bob, '/providers/content/read', { provider: 'notes', args: { noteId: titled('Open plan').id } })
+check('notes: a note in a share with download on shows its text', () => assert.equal(open.text, OPEN))
 
 console.log(`Native apps contract: ${metrics.checks} checks passed.`)
