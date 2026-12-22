@@ -49,7 +49,8 @@ final class CommunicationAuthorityTest extends TestCase {
 		$client = $this->createMock(IClient::class);
 		$clients->method('newClient')->willReturn($client);
 		$client->method('request')->willReturnCallback(function ($method, $url) use ($responses): IResponse {
-			$path = substr($url, strlen('https://cloud.test'));
+			// An app's route comes through index.php (NativeApiBridge::entry).
+			$path = preg_replace('~^/index\.php(?=/apps/)~', '', substr($url, strlen('https://cloud.test')));
 			self::assertArrayHasKey($path, $responses, 'No unexpected native read or write is permitted.');
 			$response = $this->createMock(IResponse::class);
 			$value = $responses[$path];

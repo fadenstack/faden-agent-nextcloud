@@ -79,7 +79,8 @@ final class StructuredProviderTest extends TestCase {
 		$bodies = ['/apps/tables/api/1/tables/5' => ['id' => 5, 'title' => 'Plan', 'ownership' => 'alice'],
 			'/apps/deck/api/v1.0/boards/2' => ['id' => 2, 'title' => 'Team', 'owner' => ['uid' => 'bob'], 'permissions' => ['PERMISSION_READ' => true]]];
 		$client->method('request')->willReturnCallback(function ($method, $url) use ($bodies, $statuses): IResponse {
-			$path = substr($url, strlen('https://cloud.test'));
+			// An app's route comes through index.php (NativeApiBridge::entry).
+			$path = preg_replace('~^/index\.php(?=/apps/)~', '', substr($url, strlen('https://cloud.test')));
 			self::assertArrayHasKey($path, $bodies, 'No unexpected native request.');
 			$response = $this->createMock(IResponse::class);
 			$response->method('getStatusCode')->willReturn($statuses[$path] ?? 200);

@@ -40,6 +40,15 @@ final class NativeApiBridge {
 		return $origin . rtrim($path, '/');
 	}
 
+	/**
+	 * An app's own route goes through index.php. Without short addresses (htaccess.RewriteBase), Apache answers
+	 * /apps/... through Nextcloud's error page, as a GET without its parameters. OCS (/ocs/) and WebDAV (/remote.php/)
+	 * have their own entry points and stay as they are.
+	 */
+	private static function entry(string $path): string {
+		return str_starts_with($path, '/apps/') ? '/index.php' . $path : $path;
+	}
+
 	/** Only code-owned NativeRequest factories can introduce a route. Never store or log these cookies. */
 	public function send(NativeRequest $request): array {
 		$actor = $this->users->getUser()?->getUID();
@@ -67,7 +76,7 @@ final class NativeApiBridge {
 			$options['body'] = $request->body;
 		}
 		try {
-			$response = $this->clients->newClient()->request($request->method, $base . $request->path, $options);
+			$response = $this->clients->newClient()->request($request->method, $base . self::entry($request->path), $options);
 		} catch (\Throwable) {
 			throw new Problem('The native provider request could not be confirmed.', 503);
 		}

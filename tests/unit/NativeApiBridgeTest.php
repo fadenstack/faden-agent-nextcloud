@@ -18,10 +18,10 @@ use OCP\IUserSession;
 use PHPUnit\Framework\TestCase;
 
 final class NativeApiBridgeTest extends TestCase {
-	private function fixture(array $settings = []): array {
+	private function fixture(array $settings = [], string $address = 'https://cloud.test/nextcloud'): array {
 		$config = $this->createMock(IConfig::class);
 		$config->method('getAppValue')->willReturnCallback(static fn ($app, $key, $default = '') => $settings[$key] ?? $default);
-		$config->method('getSystemValueString')->willReturn('https://cloud.test/nextcloud');
+		$config->method('getSystemValueString')->willReturn($address);
 		$clients = $this->createMock(IClientService::class);
 		$client = $this->createMock(IClient::class);
 		$clients->method('newClient')->willReturn($client);
@@ -60,6 +60,34 @@ final class NativeApiBridgeTest extends TestCase {
 				return true;
 			}))->willReturn($response);
 		self::assertSame(207, $bridge->send(NativeRequest::calendarCollections('alice'))['status']);
+	}
+
+	public static function routes(): array {
+		$routes = [];
+		foreach (['at the root' => 'https://cloud.test', 'in a subfolder' => 'https://cloud.test/nextcloud'] as $where => $address) {
+			$routes["an app route, $where"] = [$address, NativeRequest::mail('alice', 'accounts'), $address . '/index.php/apps/mail/api/accounts'];
+			$routes["an app route with parameters, $where"] = [$address, NativeRequest::mail('alice', 'messages', 7), $address . '/index.php/apps/mail/api/messages?mailboxId=7&limit=20&view=singleton'];
+			$routes["a change on an app route, $where"] = [$address, NativeRequest::mail('alice', 'create_draft'), $address . '/index.php/apps/mail/api/drafts'];
+			$routes["another app's route, $where"] = [$address, NativeRequest::content('alice', 'notes', 'settings'), $address . '/index.php/apps/notes/api/v1/settings'];
+			$routes["an OCS route, $where"] = [$address, NativeRequest::talkRooms('alice'), $address . '/ocs/v2.php/apps/spreed/api/v4/room?format=json&noStatusUpdate=1&includeStatus=false&includeLastMessage=false'];
+			$routes["a WebDAV route, $where"] = [$address, NativeRequest::calendarCollections('alice'), $address . '/remote.php/dav/calendars/alice/'];
+		}
+		return $routes;
+	}
+
+	/**
+	 * An app's own route goes through index.php, so it also works on a Nextcloud without short addresses
+	 * (htaccess.RewriteBase). OCS and WebDAV routes have their own entry points and stay as they are.
+	 */
+	#[\PHPUnit\Framework\Attributes\DataProvider('routes')]
+	public function testAnAppRouteGoesThroughIndexPhp(string $address, NativeRequest $request, string $url): void {
+		[$bridge, $client] = $this->fixture([], $address);
+		$response = $this->createMock(IResponse::class);
+		$response->method('getStatusCode')->willReturn(200);
+		$response->method('getBody')->willReturn('{}');
+		$response->method('getHeader')->willReturnCallback(static fn ($key) => $key === 'Content-Type' ? 'application/json' : '');
+		$client->expects(self::once())->method('request')->with($request->method, $url, self::anything())->willReturn($response);
+		$bridge->send($request);
 	}
 
 	public function testForeignActorIsRefusedBeforeAnyNativeRequest(): void {

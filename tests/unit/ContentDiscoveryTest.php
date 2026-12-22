@@ -54,7 +54,8 @@ final class ContentDiscoveryTest extends TestCase {
 		$clients->method('newClient')->willReturn($client);
 		$trace = (object)['paths' => []];
 		$client->method('request')->willReturnCallback(function ($method, $url) use ($reply, $trace) {
-			$path = substr($url, strlen('https://cloud.test'));
+			// An app's route comes through index.php (NativeApiBridge::entry).
+			$path = preg_replace('~^/index\.php(?=/apps/)~', '', substr($url, strlen('https://cloud.test')));
 			$trace->paths[] = $path;
 			[$status, $data] = $reply($path);
 			$response = $this->createMock(IResponse::class);
