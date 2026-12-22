@@ -75,7 +75,7 @@ describe('shared AI relay matches the SDK', () => {
 
 describe('shared AI instructions name an app only when its tool is offered', () => {
 	it('tells the model which offered tool reads what, not to guess an ID, and to read the list before it says nothing exists', () => {
-		const rules = ['Never guess an ID or the name of a list. First call the tool without any value; it lists what the person has, with the IDs. Then call it again with the ID from that list.',
+		const rules = ['Never guess an ID or the name of a list. If you do not have it, get it first: call the tool without an ID when that is allowed',
 			'If a search finds nothing, read the list without a search before you say that something does not exist. When you need a tool, call it at once; do not only say that you will.']
 		const routed: Record<string, string> = {
 			nc_calendar_read: 'an event, meeting or appointment', nc_tasks_read: 'a task or to-do', nc_contacts_find: 'a person\'s contact details', nc_mail_read: 'a mail',
@@ -91,6 +91,13 @@ describe('shared AI instructions name an app only when its tool is offered', () 
 		}
 		expect(sharedAiInstructions(['nc_calendar_list', 'nc_calendar_read', 'nc_tasks_read'])).toContain('Choose the tool by where the thing is kept: an event, meeting or appointment: '
 			+ 'nc_calendar_list, then nc_calendar_read; a task or to-do: nc_calendar_list, then nc_tasks_read. ')
+		// How to get an ID names only the tools offered: the calendar list, and Talk's token from the person.
+		const calendarList = 'nc_calendar_list gives the calendars and task lists'
+		const talk = 'a Talk conversation needs its token, so ask the person to open it in Talk or to give its link'
+		expect(sharedAiInstructions(['nc_read_file', 'nc_deck_read'])).toContain('get it first: call the tool without an ID when that is allowed. If a search')
+		expect(sharedAiInstructions(['nc_calendar_list', 'nc_calendar_read', 'nc_talk_read'])).toContain(`get it first: call the tool without an ID when that is allowed; ${calendarList}; ${talk}. If a search`)
+		expect(sharedAiInstructions(['nc_calendar_read', 'nc_tasks_read'])).not.toContain('nc_calendar_list')
+		expect(sharedAiInstructions(['nc_notes_read', 'nc_mail_read'])).not.toContain('Talk conversation')
 		const files = sharedAiInstructions(['nc_search_files', 'nc_read_file'])
 		expect(files).not.toContain('Choose the tool')
 		expect(files).not.toContain('Never guess')

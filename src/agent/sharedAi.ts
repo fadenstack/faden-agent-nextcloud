@@ -75,11 +75,21 @@ const SHARED_AI_ROUTES: readonly { what: string, tool: string, first?: string }[
 	{ what: 'a collective or wiki page', tool: 'nc_collectives_read' },
 ]
 
-/** With a tool of an app besides Files: not to guess an ID, and to read the list before saying that nothing exists. */
-const SHARED_AI_ROUTE_RULES = [
-	'Never guess an ID or the name of a list. First call the tool without any value; it lists what the person has, with the IDs. Then call it again with the ID from that list.',
-	'If a search finds nothing, read the list without a search before you say that something does not exist. When you need a tool, call it at once; do not only say that you will.',
-]
+/**
+ * With a tool of an app besides Files: how to get an ID instead of guessing it, naming only the tools offered, and to read
+ * the list before saying that nothing exists.
+ */
+function routeRules(names: ReadonlySet<string>): string[] {
+	const ways = ['call the tool without an ID when that is allowed']
+	if (names.has('nc_calendar_list')) {
+		ways.push('nc_calendar_list gives the calendars and task lists')
+	}
+	if (names.has('nc_talk_read')) {
+		ways.push('a Talk conversation needs its token, so ask the person to open it in Talk or to give its link')
+	}
+	const search = 'If a search finds nothing, read the list without a search before you say that something does not exist. When you need a tool, call it at once; do not only say that you will.'
+	return [`Never guess an ID or the name of a list. If you do not have it, get it first: ${ways.join('; ')}.`, search]
+}
 
 /** The contract's read tools: what the definition offers at most. */
 const SHARED_AI_READ_TOOLS = contract.version.host_tool_contract.filter((tool) => tool.risk === 'read')
@@ -99,7 +109,7 @@ export function sharedAiInstructions(offered: Iterable<string>): string {
 	const routes = SHARED_AI_ROUTES.filter((route) => names.has(route.tool))
 		.map((route) => `${route.what}: ${route.first && names.has(route.first) ? `${route.first}, then ` : ''}${route.tool}`)
 	if (routes.length) {
-		lines.splice(areas.length ? 3 : 2, 0, `Choose the tool by where the thing is kept: ${routes.join('; ')}. Search the files only for documents.`, ...SHARED_AI_ROUTE_RULES)
+		lines.splice(areas.length ? 3 : 2, 0, `Choose the tool by where the thing is kept: ${routes.join('; ')}. Search the files only for documents.`, ...routeRules(names))
 	}
 	return lines.join(' ')
 }
