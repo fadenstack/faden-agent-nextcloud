@@ -47,7 +47,17 @@ const board = (await native(alice, 'POST', `${deck}/boards`, { title: 'Launch', 
 const privateBoard = (await native(alice, 'POST', `${deck}/boards`, { title: 'Private plan', color: '0082c9' })).id
 await native(alice, 'POST', `${deck}/boards/${board}/acl`, { type: 0, participant: 'pilot-bob', permissionEdit: false, permissionShare: false, permissionManage: false })
 const stack = (await native(alice, 'POST', `${deck}/boards/${board}/stacks`, { title: 'To do', order: 0 })).id
-await native(alice, 'POST', `${deck}/boards/${board}/stacks/${stack}/cards`, { title: 'Book the room', type: 'plain', order: 1, description: 'Room 12.', duedate: '2027-01-11T09:00:00+00:00' })
+const doneStack = (await native(alice, 'POST', `${deck}/boards/${board}/stacks`, { title: 'Done', order: 1 })).id
+const card = (await native(alice, 'POST', `${deck}/boards/${board}/stacks/${stack}/cards`, { title: 'Book the room', type: 'plain', order: 1, description: 'Room 12.', duedate: '2027-01-11T09:00:00+00:00' })).id
+await native(alice, 'POST', `${deck}/boards/${board}/stacks/${doneStack}/cards`, { title: 'Send the invitation', type: 'plain', order: 1 })
+// Bob is assigned to the card, which gets the board's first label.
+await native(alice, 'PUT', `${deck}/boards/${board}/stacks/${stack}/cards/${card}/assignUser`, { userId: 'pilot-bob' })
+const label = (await native(alice, 'GET', `${deck}/boards/${board}`)).labels[0]
+await native(alice, 'PUT', `${deck}/boards/${board}/stacks/${stack}/cards/${card}/assignLabel`, { labelId: label.id })
+// A board with more cards than one answer shows.
+const bigBoard = (await native(alice, 'POST', `${deck}/boards`, { title: 'Big board', color: '0082c9' })).id
+const bigStack = (await native(alice, 'POST', `${deck}/boards/${bigBoard}/stacks`, { title: 'Many', order: 0 })).id
+for (let i = 0; i < 55; i++) await native(alice, 'POST', `${deck}/boards/${bigBoard}/stacks/${bigStack}/cards`, { title: `Card ${i}`, type: 'plain', order: i })
 for (let i = 0; i < 55; i++) {
 	await native(alice, 'POST', '/index.php/apps/bookmarks/bookmark', { url: `https://example.invalid/page-${i}`, title: `Page ${i}`, description: '', tags: i % 5 ? [] : ['docs'] })
 }
@@ -68,7 +78,7 @@ await native(alice, 'POST', `${collectivesBase}/${collective}/pages/${root}`, { 
 // The administrator turns the six apps on for reading (development apps are set with occ, as the settings page keeps them).
 const section = (collections) => ({ enabled: true, collections, sourceClass: 'standard' })
 occ('config:app:set', 'fadenstack_agent', 'provider_policy', `--value=${JSON.stringify({ version: 1, notes: section(['personal']), bookmarks: section(['personal']),
-	forms: section(['personal']), collectives: section([String(collective)]), deck: section([String(board), String(privateBoard)]), tables: section([String(table)]) })}`)
+	forms: section(['personal']), collectives: section([String(collective)]), deck: section(['personal']), tables: section([String(table)]) })}`)
 
 // The installed version of each app is one the agent reads, under its one API name, and it only reads.
 // The web server may keep the earlier settings for a short while (its local cache), so wait until they arrive.
@@ -141,17 +151,43 @@ const forms = await read(alice, '/providers/content/read', { provider: 'forms', 
 check('forms: her own form is listed', () => assert.ok(forms.forms.some((f) => f.id === form)))
 const oneForm = await read(alice, '/providers/content/read', { provider: 'forms', args: { formId: form } })
 check('forms: the questions of one form', () => assert.ok(oneForm.form.questions.some((q) => q.text === 'Which menu?')))
-const boardRead = await read(alice, '/providers/structured/read', { provider: 'deck', collectionId: board })
-check('deck: a board with its list and card', () => assert.match(JSON.stringify(boardRead), /Book the room/))
+const deckRead = (args, user = alice, expected = 200) => read(user, '/providers/structured/read', { provider: 'deck', args }, expected)
+const boards = (await deckRead({})).snapshot
+check('deck: her boards by ID and title, and nothing else', () => {
+	for (const title of ['Launch', 'Private plan', 'Big board']) assert.ok(boards.boards.some((b) => b.title === title), title)
+	for (const entry of boards.boards) assert.deepEqual(Object.keys(entry).sort(), ['id', 'title'])
+	assert.equal(boards.complete, true)
+})
+const boardRead = (await deckRead({ boardId: board })).snapshot
+check('deck: a board with its lists and cards, without their text', () => {
+	assert.deepEqual(boardRead.stacks.map((s) => s.title), ['To do', 'Done'])
+	const booked = boardRead.cards.find((c) => c.id === card)
+	assert.deepEqual(booked, { id: card, title: 'Book the room', stackId: stack, due: '2027-01-11T09:00:00Z', done: null, labels: [label.title], assigned: ['Bob'] })
+	assert.doesNotMatch(JSON.stringify(boardRead), /Room 12|pilot-bob|primaryKey|shareToken|acl/)
+})
+const narrowed = (await deckRead({ boardId: board, stackId: doneStack })).snapshot
+check('deck: stackId narrows the board to one list', () => assert.deepEqual(narrowed.cards.map((c) => c.title), ['Send the invitation']))
+const cardRead = (await deckRead({ boardId: board, cardId: card })).snapshot
+check('deck: one card with its text', () => assert.equal(cardRead.card.text, 'Room 12.'))
+const big = (await deckRead({ boardId: bigBoard })).snapshot
+check('deck: a board with 55 cards answers 50, and says there are more', () => {
+	assert.equal(big.cards.length, 50)
+	assert.equal(big.complete, false)
+	assert.match(big.note, /stackId/)
+})
 const tableRead = await read(alice, '/providers/structured/read', { provider: 'tables', collectionId: table })
 check('tables: a table with its rows', () => assert.match(JSON.stringify(tableRead), /Supplier 19/))
 
 // A second person: the shared board is read, Alice's own board and notes are not.
-await read(bob, '/providers/structured/read', { provider: 'deck', collectionId: board })
+const bobBoards = (await deckRead({}, bob)).snapshot
+check('deck: Bob\'s boards hold the shared board and not Alice\'s private one', () => {
+	assert.ok(bobBoards.boards.some((b) => b.id === board))
+	assert.ok(!bobBoards.boards.some((b) => b.id === privateBoard || b.id === bigBoard))
+})
+await deckRead({ boardId: board }, bob)
 check('deck: Bob reads the board Alice shares with him', () => true)
-const refused = await bob.request('/index.php/apps/fadenstack_agent/providers/structured/read', { method: 'POST',
-	headers: { 'Content-Type': 'application/json', 'X-Fadenstack-Session': bob.binding }, body: JSON.stringify({ provider: 'deck', collectionId: privateBoard }) })
-check('deck: Bob cannot read the board Alice does not share', () => assert.ok([403, 404].includes(refused.status), String(refused.status)))
+await deckRead({ boardId: privateBoard }, bob, 404)
+check('deck: Bob cannot read the board Alice does not share', () => true)
 const bobNotes = await read(bob, '/providers/content/read', { provider: 'notes', args: {} })
 check('notes: Bob sees none of Alice\'s notes', () => {
 	assert.equal(bobNotes.notes.length, 0)
