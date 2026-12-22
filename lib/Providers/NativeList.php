@@ -56,6 +56,22 @@ final class NativeList {
 	}
 
 	/**
+	 * How well a title fits a search: 1000 for the whole phrase (or no search), else the number of its words the title
+	 * has, and 0 when it has fewer than half of them. A person's words are rarely the exact title. Words of one or two
+	 * letters count only when the search has no longer ones. Upper and lower case do not matter. The score depends on
+	 * the entry alone, so it tells nothing about the entries the agent may not read.
+	 */
+	public static function score(string $text, string $query): int {
+		if ($query === '' || mb_stripos($text, $query) !== false) {
+			return 1000;
+		}
+		$all = preg_split('/[^\p{L}\p{N}]+/u', $query, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+		$words = array_values(array_unique(array_filter($all, static fn (string $word): bool => mb_strlen($word) > 2))) ?: $all;
+		$found = count(array_filter($words, static fn (string $word): bool => mb_stripos($text, $word) !== false));
+		return $found > 0 && $found * 2 >= count($words) ? $found : 0;
+	}
+
+	/**
 	 * The answer for the AI. `$more` says how to narrow the list; it is given only when the part is not complete.
 	 * `$also`: one more note, such as on texts that were cut. `$atLeast`: the entries withheld were counted only up to
 	 * where the part stops, so the note says "at least".

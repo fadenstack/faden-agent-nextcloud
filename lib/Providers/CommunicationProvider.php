@@ -171,13 +171,21 @@ final class CommunicationProvider {
 			$value = $this->native->mailboxes($accountId);
 			$box = isset($args['mailboxId']) ? self::id($args['mailboxId']) : (array_values(array_filter($value['mailboxes'], static fn ($b) => $b['specialRole'] === 'inbox'))[0]['databaseId'] ?? 0);
 			$messages = $box ? $this->native->mailMessages($value, $box) : [];
-			$messages = array_values(array_filter($messages, static fn ($m) => $query === '' || mb_stripos(($m['subject'] ?? '') . ' ' . ($m['previewText'] ?? ''), $query) !== false));
+			$messages = array_values(array_filter($messages, static fn ($m) => NativeList::score(self::searchText($m), $query) > 0));
 			$messages = array_map(static fn ($m) => array_intersect_key($m, array_flip(['databaseId', 'mailboxId', 'subject', 'from', 'to', 'cc', 'bcc', 'flags', 'dateInt', 'previewText'])), $messages);
 			$snapshot = ['accounts' => array_column($accounts, 'account'), 'account' => $value['account'], 'mailboxes' => $value['mailboxes'], 'messages' => $messages, 'partial' => true, 'searchWindow' => 'latest 20 messages in the selected mailbox'];
 			$selection = json_encode($args ?: new \stdClass(), JSON_THROW_ON_ERROR);
 		}
 		return [...$snapshot, 'resource' => $this->resource('mail', (string)$accountId, $value, $snapshot, $selection)];
 	}
+	/** What a Mail search looks at: the subject, the preview and each sender's name and address. */
+	private static function searchText(array $message): string {
+		$text = static fn (mixed $value): string => is_string($value) ? $value : '';
+		$senders = array_map(static fn (mixed $from): string => is_array($from) ? $text($from['label'] ?? null) . ' ' . $text($from['email'] ?? null) : '',
+			is_array($message['from'] ?? null) ? $message['from'] : []);
+		return implode(' ', [$text($message['subject'] ?? null), $text($message['previewText'] ?? null), ...$senders]);
+	}
+
 	private static function addresses(mixed $value, bool $required = false): array {
 		if (!is_array($value) || !array_is_list($value) || count($value) > 50 || ($required && !$value)) {
 			throw new Problem('Use bounded native recipients.', 400);

@@ -154,6 +154,20 @@ final class CommunicationProviderTest extends TestCase {
 		];
 	}
 
+	/** A Mail search fits the subject, the preview or the sender, with the whole phrase or at least half of its words. */
+	public function testAMailSearchFitsTheSenderTooAndHalfItsWords(): void {
+		$messages = [
+			['databaseId' => 11, 'mailboxId' => 4, 'subject' => 'Invoice December', 'previewText' => 'Please find attached', 'from' => [['label' => 'Carol Partner', 'email' => 'carol@partner.test']], 'dateInt' => 1797800001],
+			['databaseId' => 12, 'mailboxId' => 4, 'subject' => 'Lunch', 'previewText' => 'Shall we meet', 'from' => [['label' => 'Bob', 'email' => 'bob@example.test']], 'dateInt' => 1797800002],
+		];
+		$responses = $this->mailResponses(['/apps/mail/api/mailboxes/4/sync' => [], '/apps/mail/api/messages?mailboxId=4&limit=20&view=singleton' => $messages]);
+		$responses['/apps/mail/api/mailboxes?accountId=1']['mailboxes'][] = ['databaseId' => 4, 'accountId' => 1, 'displayName' => 'Inbox', 'specialRole' => 'inbox', 'mailboxes' => []];
+		$provider = $this->provider('mail', $responses);
+		foreach ([['carol', [11]], ['the invoice from carol', [11]], ['LUNCH', [12]], ['bob@example.test', [12]], ['travel', []], ['', [12, 11]]] as [$query, $ids]) {
+			self::assertSame($ids, array_column($provider->read('mail', ['accountId' => 1, 'query' => $query])['messages'], 'databaseId'), $query);
+		}
+	}
+
 	public function testTheAgentsDraftCarriesTheFlagTheRecordAndTheLineAndTheCardNamesEveryRecipient(): void {
 		$provider = $this->provider('mail', $this->mailResponses());
 		$plan = $this->plan($provider, 'nc_mail_save_draft', ['accountRef' => '1', 'subject' => 'Plan', 'body' => "Hi all,\n\nthe plan is attached.", 'recipients' => ['bob@example.test'],

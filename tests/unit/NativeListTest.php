@@ -21,6 +21,27 @@ final class NativeListTest extends TestCase {
 		return array_map(static fn (int $i): array => ['id' => $i + 1, 'modified' => 1797800000 + (($i * 7919) % max(1, $count))], range(0, $count - 1));
 	}
 
+	/** A search fits a title with the whole phrase, or with at least half of its words; a person's words are rarely the exact title. */
+	public static function searches(): array {
+		return [
+			'no search' => ['Budget plan 2027', '', 1000],
+			'the phrase' => ['Budget plan 2027', 'plan 20', 1000],
+			'the phrase in other case' => ['Budget plan 2027', 'BUDGET PLAN', 1000],
+			'two of four words' => ['Budget plan 2027', 'the budget for 2027', 2],
+			'one of one long word' => ['Budget 2027', 'budget p', 1],
+			'one of three words' => ['Budget plan 2027', 'travel budget policy', 0],
+			'umlauts in other case' => ['Über die Reisekasse', 'reisekasse ÜBER', 2],
+			'only short words count all' => ['ab cd', 'ab xy', 1],
+			'no word' => ['Holiday', '!!!', 0],
+			'nothing' => ['Holiday', 'nothing', 0],
+		];
+	}
+
+	#[DataProvider('searches')]
+	public function testASearchFitsTheWholePhraseOrHalfItsWords(string $title, string $query, int $score): void {
+		self::assertSame($score, NativeList::score($title, $query));
+	}
+
 	public static function sizes(): array {
 		return ['none' => [0, 0, true], 'exactly the limit' => [50, 50, true], 'one more' => [51, 50, false], 'many' => [300, 50, false], 'very many' => [3000, 50, false]];
 	}

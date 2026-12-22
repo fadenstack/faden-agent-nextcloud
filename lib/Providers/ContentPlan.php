@@ -95,11 +95,15 @@ final class ContentPlan {
 			if (isset($args['noteId'])) {
 				[$snapshot, $class, $audience] = $this->note($policy, $notes, ContentAuthority::argumentId($args['noteId'], 'noteId'), $args['part'] ?? 1);
 			} else {
-				$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category)
-					&& ($query === '' || mb_stripos($note['title'], $query) !== false)));
+				$fit = [];
+				foreach ($notes as $note) {
+					$fit[$note['id']] = NativeList::score($note['title'], $query);
+				}
+				$notes = array_values(array_filter($notes, static fn (array $note): bool => ($category === null || $note['category'] === $category) && $fit[$note['id']] > 0));
 				// A note whose file the agent may not read by its class is left out, and counted.
-				// The notes changed last first; under class rules the check stops at 50 the agent may read.
-				$notes = NativeList::part($notes, PHP_INT_MAX, static fn (array $note): int => $note['changed'] === null ? 0 : -(int)strtotime($note['changed']))['entries'];
+				// The best fit to the search first, then the notes changed last; under class rules the check stops at 50 the
+				// agent may read.
+				$notes = NativeList::part($notes, PHP_INT_MAX, static fn (array $note): array => [-$fit[$note['id']], $note['changed'] === null ? 0 : -(int)strtotime($note['changed'])])['entries'];
 				[$readable, $checked] = $this->native->readableNotes($policy, array_column($notes, 'id'), NativeList::LIMIT);
 				$withheld = $checked - count($readable);
 				$readable = array_flip($readable);
@@ -111,7 +115,8 @@ final class ContentPlan {
 				// the agent may not read. The same note stands with or without a hit.
 				$hidden = ($category !== null || $query !== '') && $this->native->classRules();
 				$snapshot = NativeList::answer('notes', $part, $hidden ? 0 : $withheld,
-					'More notes match than the ' . count($part['entries']) . ' shown, which are the ones changed last. Search the titles with query, or choose a category.',
+					'More notes match than the ' . count($part['entries']) . ' shown, ' . ($query === '' ? 'which are the ones changed last' : 'which fit the search best')
+					. '. Search the titles with query, or choose a category.',
 					$hidden ? ContentAuthority::NOT_SHOWN : null, atLeast: !$part['complete']);
 			}
 		} else {

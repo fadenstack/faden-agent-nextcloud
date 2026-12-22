@@ -351,7 +351,7 @@ final class NotesReadTest extends TestCase {
 	 */
 	public function testUnderClassRulesASearchOrACategoryGivesNoCount(): void {
 		$list = $this->protectedFolder();
-		foreach ([[['query' => 'budget'], [3]], [['category' => 'Work'], [2]], [['query' => 'Holiday'], [2]], [['query' => 'Budget p'], []], [['query' => 'nothing'], []]] as [$args, $ids]) {
+		foreach ([[['query' => 'budget'], [3]], [['category' => 'Work'], [2]], [['query' => 'Holiday'], [2]], [['query' => 'Budget p'], [3]], [['query' => 'nothing'], []]] as [$args, $ids]) {
 			$answer = $this->plan('6.1.2', $list)->read('notes', $args);
 			self::assertSame($ids, array_column($answer['notes'], 'id'), json_encode($args));
 			self::assertSame(0, $answer['withheld'], json_encode($args));
@@ -444,6 +444,27 @@ final class NotesReadTest extends TestCase {
 		self::assertSame('More notes match than the 50 shown, which are the ones changed last. Search the titles with query, or choose a category. '
 			. 'At least 2 entries are not shown, because the configured policy does not let the assistant read them.', $answer['note']);
 		self::assertSame(range(4000, 3949), array_values(array_filter($this->lookedUp, static fn (int $id): bool => $id >= 1000)));
+	}
+
+	/**
+	 * A search fits a title with the whole phrase or at least half of its words. The best fit comes first, then the
+	 * newest; a note with too few of the words is left out.
+	 */
+	public function testASearchFitsHalfTheWordsAndListsTheBestFitFirst(): void {
+		$titles = [1 => 'The budget plan for 2027', 2 => 'Budget plan 2026', 3 => 'Budget plan 2027', 4 => 'Budget', 5 => 'Holiday plan'];
+		$list = array_map(static fn (int $id): array => ['id' => $id, 'title' => $titles[$id], 'modified' => 1797800000 + $id] + self::list('6.1.2')[0], array_keys($titles));
+		$answer = $this->plan('6.1.2', $list)->read('notes', ['query' => 'plan for the budget']);
+		self::assertSame([1, 3, 2], array_column($answer['notes'], 'id'));
+		// The phrase first, even before a newer note; then the most words.
+		self::assertSame([3, 1, 5, 2], array_column($this->plan('6.1.2', $list)->read('notes', ['query' => 'plan 2027'])['notes'], 'id'));
+		self::assertSame([], $this->plan('6.1.2', $list)->read('notes', ['query' => 'travel budget policy'])['notes']);
+	}
+
+	/** A search with more hits than one answer shows says that it shows the best fits. */
+	public function testAPartOfASearchSaysItShowsTheBestFits(): void {
+		$answer = $this->plan('6.1.2', self::list('6.1.2', 60))->read('notes', ['query' => 'note']);
+		self::assertCount(50, $answer['notes']);
+		self::assertSame('More notes match than the 50 shown, which fit the search best. Search the titles with query, or choose a category.', $answer['note']);
 	}
 
 	/** A note ID not in the list names the next step; a note ID that is not a number too. */

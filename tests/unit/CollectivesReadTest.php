@@ -292,7 +292,10 @@ final class CollectivesReadTest extends TestCase {
 		self::assertSame([[], true, null], [$none['pages'], $none['complete'], $none['note']]);
 		$many = $this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'page']);
 		self::assertCount(100, $many['pages']);
-		self::assertSame('The collective has more pages than the 100 shown, which are the ones changed last. Search the titles with query.', $many['note']);
+		self::assertSame('The collective has more pages than the 100 shown, which fit the search best. Search the titles with query.', $many['note']);
+		// Half the words are enough; with the same fit, the newer page comes first.
+		self::assertSame([1001], array_column($this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'policy for travel'])['pages'], 'id'));
+		self::assertSame([1002, 1001], array_column($this->plan('4.9.0', pages: $pages)->read('collectives', ['collectiveId' => 1, 'query' => 'travel policy reisekasse über'])['pages'], 'id'));
 	}
 
 	/** A page that matches query in a place the agent may not read is left out and counted. ASVS 5.0 V8.2.2. */
