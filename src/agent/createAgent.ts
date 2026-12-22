@@ -2002,11 +2002,24 @@ export class NextcloudAgent implements AgentWithCalendar, AgentWithTasks, AgentW
 		return { ...result, ...(activity ? { view: activity.view } : {}) }
 	}
 
-	async readTable(tableId?: number, signal?: AbortSignal, callId?: string): Promise<TableReadResult> {
+	async readTable(args?: number | Readonly<Record<string, unknown>>, signal?: AbortSignal, callId?: string): Promise<TableReadResult | unknown> {
 		if (!this.files.tables) {
 			throw new Error('Tables app is unavailable.')
 		}
 		await this.files.assertIdentity(signal)
+		// The tool's read: the server's answer with its named fields only (TablesRead), as for Deck.
+		if (typeof args === 'object' && this.#providerReads && this.files.nativeProviders?.structuredRead) {
+			const guard = this.#providerReads.readGuard()
+			const result = await this.files.nativeProviders.structuredRead('tables', 0, signal ?? new AbortController().signal, args)
+			guard()
+			signal?.throwIfAborted()
+			if (result.resource.provider !== 'tables') {
+				throw new Error('Invalid native Tables source.')
+			}
+			this.#providerReads.recordSource(result.resource, callId)
+			return result.snapshot
+		}
+		const tableId = typeof args === 'object' ? args.tableId as number | undefined : args
 		const guard = this.#providerReads?.readGuard()
 		const s = await this.files.tables.readTable(tableId, signal)
 		guard?.()

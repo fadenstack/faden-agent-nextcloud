@@ -186,9 +186,9 @@ export class ProviderReadRuntime {
 					this.assertContentRead(resource.provider, value)
 				}
 				values = value ? [value.resource] : []
-			} else if (resource.provider === 'deck' && resource.filename) {
-				// A Deck read is read again with its arguments: the person's boards, a board or a card.
-				const value = await this.api.structuredRead?.('deck', 0, innerSignal, JSON.parse(resource.filename) as Record<string, unknown>)
+			} else if ((resource.provider === 'deck' || resource.provider === 'tables') && resource.filename) {
+				// A Deck or Tables read is read again with its arguments: the boards or tables, a board, a card, a table's rows.
+				const value = await this.api.structuredRead?.(resource.provider, 0, innerSignal, JSON.parse(resource.filename) as Record<string, unknown>)
 				values = value ? [value.resource] : []
 			} else if (resource.provider === 'tables' || resource.provider === 'deck') {
 				const value = await this.api.structuredRead?.(resource.provider, Number(resource.collectionId), innerSignal)
