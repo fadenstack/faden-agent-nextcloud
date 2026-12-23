@@ -1028,7 +1028,9 @@ describe('The SDK panel in Nextcloud', () => {
 			await host.signIn('alice', 'test')
 			const principal = host.agent.profile.principal!
 			const as = (userId: string) => JSON.stringify({ tenantId: principal.tenantId, userId })
-			expect(localStorage.getItem('fadenstack_agent.alice.principal')).toBe(as(principal.userId))
+			expect(JSON.parse(localStorage.getItem('fadenstack_agent.alice.principal')!)).toEqual({
+				tenantId: 'tenant-1', userId: principal.userId, server: { tenantId: 'tenant-1', userId: 'user-1' },
+			})
 			// carol signed in here as the same server identity, dave as another one, erin before the record existed.
 			localStorage.setItem('fadenstack_agent.carol.principal', as(principal.userId))
 			localStorage.setItem('fadenstack_agent.carol.language', 'de')

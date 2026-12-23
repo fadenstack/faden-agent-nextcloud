@@ -97,6 +97,20 @@ describe('"Remove my data" takes exactly the person\'s panel preferences', () =>
 		} finally { await host.dispose() }
 	})
 
+	it('with the server\'s own ids from the SDK itself: finds the record 0.2.0 wrote with them, and no other person', async () => {
+		// 0.2.0 recorded the server's own ids, without `server`. The SDK's own getter gives them here; nothing stands in for it.
+		store('anna', 'bert', 'carl')
+		localStorage.setItem('fadenstack_agent.bert.principal', JSON.stringify({ tenantId: 'tenant-1', userId: 'user-1' }))
+		localStorage.setItem('fadenstack_agent.carl.principal', JSON.stringify({ tenantId: 'tenant-1', userId: 'someone-else' }))
+		const host = fixture('anna')
+		try {
+			await host.signIn('alice', 'test')
+			expect(host.agent.profile.principal!.userId).toMatch(/^s\.[0-9a-f]{24}\.user-1$/)
+			await host.agent.deleteMyData()
+			expect(left()).toEqual([...keysOf('carl'), 'fadenstack_agent.carl.principal'].sort())
+		} finally { await host.dispose() }
+	})
+
 	it('for a ticked identity: finds a record from before by the server\'s own ids only when its records here agree on them', () => {
 		const server = { tenantId: 'acme', userId: 'u-7' }
 		const ticked = { tenantId: 'acme', userId: 's.k1.u-7' }
@@ -115,8 +129,12 @@ describe('"Remove my data" takes exactly the person\'s panel preferences', () =>
 		const host = fixture('anna')
 		try {
 			await host.signIn('alice', 'test')
+			// This browser's ids (s.<key>.<the server's user id>), and the server's own ids apart, as the SDK gives them.
 			const principal = host.agent.profile.principal!
-			expect(JSON.parse(localStorage.getItem('fadenstack_agent.anna.principal')!)).toEqual({ tenantId: principal.tenantId, userId: principal.userId })
+			expect(principal.userId).toMatch(/^s\.[0-9a-f]{24}\.user-1$/)
+			expect(JSON.parse(localStorage.getItem('fadenstack_agent.anna.principal')!)).toEqual({
+				tenantId: 'tenant-1', userId: principal.userId, server: { tenantId: 'tenant-1', userId: 'user-1' },
+			})
 		} finally { await host.dispose() }
 		const server = { tenantId: 'acme', userId: 'u-7' }
 		const later = fixture('anna')
