@@ -11,13 +11,32 @@ use OCP\App\IAppManager;
 use OCP\FullTextSearch\IFullTextSearchManager;
 use OCP\FullTextSearch\Model\IIndexDocument;
 use OCP\FullTextSearch\Model\ISearchResult;
+use OCP\IUser;
+use OCP\IUserSession;
 use PHPUnit\Framework\TestCase;
 
 class SearchValidationTest extends TestCase {
+	private function session(?string $uid): IUserSession {
+		$user = null;
+		if ($uid !== null) {
+			$user = $this->createMock(IUser::class);
+			$user->method('getUID')->willReturn($uid);
+		}
+		$session = $this->createMock(IUserSession::class);
+		$session->method('getUser')->willReturn($user);
+		return $session;
+	}
+	private function indexed(IFullTextSearchManager $manager): IAppManager {
+		$apps = $this->createMock(IAppManager::class);
+		$apps->method('isEnabledForUser')->willReturn(true);
+		$manager->method('isAvailable')->willReturn(true);
+		$manager->method('isProviderIndexed')->with('files')->willReturn(true);
+		return $apps;
+	}
 	public function testScopeRootCannotConsumeTheNativeOverflowSlot(): void {
 		$files = $this->createMock(FileService::class);
 		$files->method('searchScope')->willReturn(['href' => '/files/alice/Engineering', 'id' => 42]);
-		$plan = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class)))->plan(['limit' => 1]);
+		$plan = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class), $this->session('alice')))->plan(['limit' => 1]);
 		self::assertCount(1, $plan['queries']);
 		$xml = new \DOMDocument();
 		self::assertTrue($xml->loadXML($plan['queries'][0]));
@@ -32,7 +51,7 @@ class SearchValidationTest extends TestCase {
 	public function testQueryEncodingAndRelevanceTiers(): void {
 		$files = $this->createMock(FileService::class);
 		$files->method('searchScope')->willReturn(['href' => '/files/alice/Engineering', 'id' => 42]);
-		$plan = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class)))->plan(['query' => 'Überblick & <Plan>']);
+		$plan = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class), $this->session('alice')))->plan(['query' => 'Überblick & <Plan>']);
 		self::assertCount(3, $plan['queries']);
 		self::assertStringContainsString('Überblick &amp; &lt;Plan&gt;', $plan['queries'][0]);
 		self::assertStringContainsString('<d:nresults>21</d:nresults>', $plan['queries'][0]);
@@ -47,7 +66,7 @@ class SearchValidationTest extends TestCase {
 		$files->method('listed')->willReturnCallback(static fn (string $id) => $id === 'nextcloud:files:3'
 			? throw new Problem('This source is not allowed for the configured agent processing policy.', 403)
 			: ['id' => 2, 'name' => 'plan.md', 'path' => '/plan.md', 'folder' => false]);
-		$result = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class)))
+		$result = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class), $this->session('alice')))
 			->resolve(['nextcloud:files:2', 'nextcloud:files:3'], 'all', false, true);
 		self::assertSame(['plan.md'], array_column($result, 'name'));
 	}
@@ -55,7 +74,7 @@ class SearchValidationTest extends TestCase {
 		$files = $this->createMock(FileService::class);
 		$files->expects(self::never())->method('listed');
 		$files->method('resource')->willReturn(['id' => 3, 'name' => 'other.md', 'path' => '/other.md', 'folder' => false]);
-		$result = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class)))
+		$result = (new SearchAccessService($files, $this->createMock(IAppManager::class), $this->createMock(IFullTextSearchManager::class), $this->session('alice')))
 			->resolve(['nextcloud:files:3']);
 		self::assertSame(['other.md'], array_column($result, 'name'));
 	}
@@ -80,7 +99,7 @@ class SearchValidationTest extends TestCase {
 		$apps->method('isEnabledForUser')->willReturn(false);
 		$manager = $this->createMock(IFullTextSearchManager::class);
 		$manager->expects(self::never())->method('search');
-		$result = (new SearchAccessService($this->createMock(FileService::class), $apps, $manager))->content('GDPR');
+		$result = (new SearchAccessService($this->createMock(FileService::class), $apps, $manager, $this->session('alice')))->content('GDPR');
 		self::assertFalse($result['available']);
 		self::assertSame([], $result['results']);
 	}
@@ -108,7 +127,7 @@ class SearchValidationTest extends TestCase {
 		$group = $this->createMock(ISearchResult::class);
 		$group->method('getDocuments')->willReturn([$allowed, $revoked]);
 		$manager->expects(self::once())->method('search')->with(['providers' => ['files'], 'search' => 'warranty', 'size' => 20, 'page' => 1])->willReturn([$group]);
-		$result = (new SearchAccessService($files, $apps, $manager))->content('warranty');
+		$result = (new SearchAccessService($files, $apps, $manager, $this->session('alice')))->content('warranty');
 		self::assertCount(1, $result['results']);
 		self::assertSame('Warranty: 24 months.', $result['results'][0]['excerpt']);
 	}
@@ -121,8 +140,35 @@ class SearchValidationTest extends TestCase {
 		$manager->expects(self::never())->method('search');
 		$files = $this->createMock(FileService::class);
 		$files->method('indexedContentAllowed')->willReturn(false);
-		$result = (new SearchAccessService($files, $apps, $manager))->content('secret');
+		$result = (new SearchAccessService($files, $apps, $manager, $this->session('alice')))->content('secret');
 		self::assertFalse($result['available']);
 		self::assertSame([], $result['results']);
+	}
+	// The full-text provider searches the index as the person named by the second argument.
+	public function testTheIndexIsSearchedAsTheSignedInPerson(): void {
+		$manager = $this->createMock(IFullTextSearchManager::class);
+		$apps = $this->indexed($manager);
+		$files = $this->createMock(FileService::class);
+		$files->method('indexedContentAllowed')->willReturn(true);
+		$manager->expects(self::once())->method('search')->with(['providers' => ['files'], 'search' => 'warranty', 'size' => 20, 'page' => 1], 'alice')->willReturn([]);
+		$result = (new SearchAccessService($files, $apps, $manager, $this->session('alice')))->content('warranty');
+		self::assertTrue($result['available']);
+		self::assertSame([], $result['results']);
+	}
+	// Without a signed-in person, or with an empty user id, the index is not searched at all. OWASP ASVS 5.0 V8.2.1.
+	public function testWithoutASignedInPersonTheIndexIsNotSearched(): void {
+		foreach ([null, ''] as $uid) {
+			$manager = $this->createMock(IFullTextSearchManager::class);
+			$apps = $this->indexed($manager);
+			$manager->expects(self::never())->method('search');
+			$files = $this->createMock(FileService::class);
+			$files->method('indexedContentAllowed')->willReturn(true);
+			try {
+				(new SearchAccessService($files, $apps, $manager, $this->session($uid)))->content('warranty');
+				self::fail('content() searched without a signed-in person.');
+			} catch (Problem $e) {
+				self::assertSame(401, $e->status);
+			}
+		}
 	}
 }

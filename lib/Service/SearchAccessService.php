@@ -6,6 +6,7 @@ namespace OCA\FadenstackAgent\Service;
 
 use OCP\App\IAppManager;
 use OCP\FullTextSearch\IFullTextSearchManager;
+use OCP\IUserSession;
 
 /** Validated WebDAV query plans; the native DAV backend does the actual search. */
 class SearchAccessService {
@@ -13,6 +14,7 @@ class SearchAccessService {
 		private FileService $files,
 		private IAppManager $apps,
 		private IFullTextSearchManager $fulltext,
+		private IUserSession $users,
 	) {
 	}
 
@@ -225,8 +227,14 @@ class SearchAccessService {
 		if (!$status['indexed_content_search']) {
 			return ['available' => false, ...$status, 'results' => []];
 		}
+		// The provider searches the index as the person it is given; without a signed-in person nothing is searched
+		// (ASVS 5.0 V8.2.1). The results still pass resolve() below.
+		$uid = $this->users->getUser()?->getUID() ?? '';
+		if ($uid === '') {
+			throw new Problem('Sign in to Nextcloud.', 401);
+		}
 		try {
-			$groups = $this->fulltext->search(['providers' => ['files'], 'search' => $query, 'size' => $limit, 'page' => $page]);
+			$groups = $this->fulltext->search(['providers' => ['files'], 'search' => $query, 'size' => $limit, 'page' => $page], $uid);
 		} catch (\Throwable $e) {
 			throw new Problem('The native content-search provider could not complete this query. No filename fallback was performed.', 503);
 		}
