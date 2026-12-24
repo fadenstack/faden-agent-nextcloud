@@ -215,7 +215,7 @@ function problems(list: unknown): string[] {
 			</NcButton>
 		</div>
 		<NcTextField v-model="form.model"
-			required
+			:required="form.enabled"
 			:label="t('fadenstack_agent', 'Model')"
 			:helper-text="t('fadenstack_agent', 'The model\'s name as the service lists it, for example qwen3:4b.')" />
 		<p class="fadenstack-settings__hint">

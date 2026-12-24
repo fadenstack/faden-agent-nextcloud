@@ -81,7 +81,15 @@ class ConfigController extends Controller {
 			if ($enabled !== null && !is_bool($enabled)) {
 				throw new Problem('Check the own AI settings.', 400);
 			}
-			$this->sharedAi()->save($input);
+			// Own AI is not turned on without a model. The check uses the state after this save, where a field left out keeps
+			// its saved value, and it comes before anything is stored (ASVS 5.0 V2.2.3).
+			$settings = $this->sharedAi();
+			$modelAfter = $model ?? $settings->model();
+			if (($mode ?? $settings->mode()) === Configuration::MODE_SHARED && ($enabled ?? $this->config->get()['enabled'])
+				&& is_string($modelAfter) && trim($modelAfter) === '') {
+				throw new Problem('Choose a model before you turn on the integration.', 400);
+			}
+			$settings->save($input);
 			if ($enabled !== null) {
 				$this->config->setEnabled($enabled);
 			}

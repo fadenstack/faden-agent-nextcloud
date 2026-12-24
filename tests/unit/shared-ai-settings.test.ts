@@ -189,3 +189,86 @@ describe('shared AI: the check and SGLang\'s watermark (Compliance, 18 Dec)', ()
 		}
 	})
 })
+
+describe('shared AI: a first setup and the Model field', () => {
+	const ADDRESS = 'https://ai.example.com/v1'
+	const firstSetup: SharedAiAdminView = { mode: 'server', enabled: false, url: '', model: '', kind: 'openai-compatible', parallel: 3, local: false, plainHttp: false, keySaved: false, check: null, kinds: ['openai-compatible', 'ollama'], maxParallel: 50 }
+
+	/** Mounts the settings page with `view` and hands its root to `body`. */
+	async function page(view: SharedAiAdminView, body: (root: HTMLElement) => Promise<void>): Promise<void> {
+		vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+		const root = document.createElement('div')
+		document.body.append(root)
+		const app = createApp(SharedAiSettings, { initial: view })
+		try {
+			app.mount(root)
+			await nextTick()
+			await body(root)
+		} finally {
+			app.unmount()
+			root.remove()
+		}
+	}
+	/** The input a label names, as the browser ties them together. */
+	function field(root: HTMLElement, label: string): HTMLInputElement {
+		const tag = [...root.querySelectorAll('label')].find((item) => item.textContent?.trim() === label)
+		const input = tag?.htmlFor ? document.getElementById(tag.htmlFor) : null
+		expect(input, label).toBeInstanceOf(HTMLInputElement)
+		return input as HTMLInputElement
+	}
+	async function type(input: HTMLInputElement, value: string): Promise<void> {
+		input.value = value
+		input.dispatchEvent(new Event('input'))
+		await nextTick()
+	}
+	function button(root: HTMLElement, text: string): HTMLButtonElement | undefined {
+		return [...root.querySelectorAll('button')].find((item) => item.textContent?.trim() === text)
+	}
+	/** Submits as the browser does: requestSubmit() refuses while a required field is empty. */
+	async function submit(root: HTMLElement): Promise<void> {
+		root.querySelector('form')!.requestSubmit()
+		// The page sends at once; then it says "Saved." with the server's answer in place.
+		expect(put).toHaveBeenCalledOnce()
+		await until(() => expect(root.querySelector('[role="status"]')?.textContent).toContain('Saved.'))
+	}
+
+	it('saves a first setup with the integration off without a model, and sends model \'\' with the address', async () => {
+		await page(firstSetup, async (root) => {
+			expect(field(root, 'Model').required).toBe(false)
+			await type(field(root, 'AI service address'), ADDRESS)
+			put.mockResolvedValue({ data: { ...firstSetup, mode: 'shared', url: ADDRESS } })
+			await submit(root)
+			expect(put).toHaveBeenCalledWith('/index.php/apps/fadenstack_agent/config/shared-ai', expect.objectContaining({ mode: 'shared', enabled: false, url: ADDRESS, model: '' }))
+		})
+	})
+	it('lets "Load models" be clicked after that first save', async () => {
+		await page(firstSetup, async (root) => {
+			expect(button(root, 'Load models')?.disabled).toBe(true)
+			await type(field(root, 'AI service address'), ADDRESS)
+			put.mockResolvedValue({ data: { ...firstSetup, mode: 'shared', url: ADDRESS } })
+			await submit(root)
+			expect(button(root, 'Load models')?.disabled).toBe(false)
+		})
+	})
+	it('requires the model while the integration is on, so the browser does not send the form without one', async () => {
+		await page(firstSetup, async (root) => {
+			await type(field(root, 'AI service address'), ADDRESS)
+			field(root, 'Enable integration').click()
+			await nextTick()
+			expect(field(root, 'Model').required).toBe(true)
+			expect(root.querySelector('form')!.checkValidity()).toBe(false)
+		})
+	})
+	it('shows a saved own AI setup of version 0.2.0 as it is, saves it unchanged and keeps its check', async () => {
+		const saved: SharedAiAdminView = { ...initial, check: { contextLength: 32768, toolCalls: true } }
+		await page(saved, async (root) => {
+			expect(field(root, 'AI service address').value).toBe(saved.url)
+			expect(field(root, 'Model').value).toBe(saved.model)
+			expect(field(root, 'Model').required).toBe(true)
+			put.mockResolvedValue({ data: saved })
+			await submit(root)
+			expect(put).toHaveBeenCalledWith('/index.php/apps/fadenstack_agent/config/shared-ai', { mode: 'shared', enabled: true, url: saved.url, model: saved.model, kind: saved.kind, parallel: saved.parallel, local: saved.local, plainHttp: saved.plainHttp })
+			expect(root.querySelector('.fadenstack-settings__check')?.textContent).toContain(`Context length: ${(32768).toLocaleString()} tokens`)
+		})
+	})
+})
