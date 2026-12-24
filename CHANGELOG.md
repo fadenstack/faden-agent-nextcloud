@@ -14,6 +14,156 @@ field that reaches the organisation's server; or a changed default or purpose. T
 flag is information for the organisation; whether a works agreement is needed stays
 with it.
 
+## [0.3.0] - 2026-12-25
+
+Nextcloud app 0.3.0 lets the agent also read Notes, Deck, Bookmarks, Forms, Tables and Collectives, when an
+administrator turns them on.
+
+### Security fixes
+
+- **Content sent again without new checks (affects 0.2.0-beta.1 to 0.2.0, low severity, CVSS 3.1 base score 3.1).**
+  A chat could lose its list of what it had read. It then sent its earlier text to the AI service again, without
+  checking access, download settings, protection classes or policy again. That service had already received it.
+- **Approved changes not checked again (affects 0.2.0-beta.1 to 0.2.0, low severity, CVSS 3.1 base score 2.6).** This
+  needs a Fadenstack server and a policy that lets normal but not protected content into shared folders. If
+  the destination folder was shared more widely while the card waited, text from a protected file could be written
+  there.
+- **Another user's settings could be reset (affects 0.2.0-beta.1 to 0.2.0, low severity, CVSS 3.1 base score 3.6).**
+  It took IDs like `anna` and `anna.berg`, in one browser profile on one address. "Remove my data" by `anna` also
+  removed `anna.berg`'s panel language and AI-mark notice switch. So did the Fadenstack sign-in record. Nothing else
+  was lost.
+- **Crafted text could stop the browser tab for seconds (affects 0.2.0-beta.1 to 0.2.0, low severity, CVSS 3.1 base
+  score 3.1).** The cause was the Fadenstack SDK's text handling. Such text could come, for example, from a copied AI
+  answer or one the agent writes. The server, other tabs and other people were not affected.
+- **Characters that hide text are removed from file names before the AI reads them (affects 0.2.0-beta.1 to 0.2.0, low
+  severity, CVSS 3.1 base score 3.5).** This covers included files and the note after a change. Before, the AI saw text the person
+  could not. The SDK's longer list now cleans text from files and tools.
+- **"Stop everything" now also stops a message you sent that has not gone out yet (affects 0.2.0-beta.1 to 0.2.0,
+  low severity).** Its text goes back into the message box. Before, such a message could still go out.
+
+### New
+
+- The agent can now read in these apps, on Nextcloud 32 to 35, with a Fadenstack server and with an own AI service.
+  It creates, changes, sends and deletes nothing in them.
+  - **Notes** (5.0.2 or later 5.0, and from 6.1.0): the 50 notes changed last, a search in titles or a category, and
+    a note's text. Notes that others share in the Notes folder are included.
+  - **Deck** (1.16.9, 1.17.8, 1.18.7 or 1.19.0, or later in the same line): the boards the app lists for the person
+    and their lists. Of a board or of one list, up to 50 cards, and a card's text.
+  - **Bookmarks** (from 16.2.8 in 16.2 and from 17.0.0 in 17.0): 50 at a time, with title, address, tags and
+    date added. Bookmarks in shared folders are included. The agent does not open the pages.
+  - **Forms** (from 5.3.11): the person's forms, those shared with them and listed forms open to everyone, with their
+    questions and options. Not the answers.
+  - **Tables** (1.0.10 or later 1.0, and from 2.4.0): the tables listed for the person, their columns and up to
+    100 rows at a time.
+  - **Collectives** (from 4.7.1): the person's collectives, the 100 pages changed last or a search in the titles, and
+    a page's text.
+
+  "From" means up to the next major version. Not on Nextcloud 31.
+- The update switches the new apps off, also when development mode had turned them on. An administrator turns each
+  on under **Other Nextcloud apps**.
+- A rule that limits the agent to one folder in Files does not limit Notes or Collectives. Each app has its own switch.
+- With a Fadenstack server, import the agent definition again. It now has 41 tools, 35 before.
+- The agent asks each app with the person's own session. So it sees no more than the person can open.
+- With rules for protected content, the agent leaves out protected notes and pages, titles included. A full list
+  says how many it left out; a search does not.
+- A search in Notes or Collectives looks at the titles. At least half of the words must be there. If nothing fits,
+  the AI gets the 20 entries changed last and is told so.
+
+### Fixed
+
+- A chat now goes on when something it read changes in Talk, Mail, Calendar, Tasks or Contacts. The old text is left
+  out, and the AI is told which app to read again.
+- The old text of an edited or deleted file no longer goes to the AI. The AI is told that the file changed or was
+  deleted.
+- In a busy Talk room, the first question no longer breaks off.
+- When a chat must stop, the panel now says why and that a new chat helps, in five languages.
+- When one Nextcloud app fails, the agent's tools for the other apps go on working.
+- Mail now works on a Nextcloud whose web addresses contain `index.php`.
+- Mail's search no longer needs the exact phrase. At least half of the words must be in the subject, preview or
+  sender.
+- A Mail search still looks only at the latest 20 mails of one mailbox. If none fits, the AI now gets those 20 with a
+  note.
+- Searching file contents now works where Nextcloud has a full-text index. In 0.2.0-beta.1 to 0.2.0, it ended with an
+  error. It finds files, not passages. The agent then reads a file to show its text.
+- A file search or folder list now goes on when it finds a file shared with **Allow download and sync** off. The agent
+  sees the file's name and details, not its contents.
+- A file search or folder list leaves out a file in a protected folder and says that its answer is partial.
+- The hint above the text field now promises only what the agent may do there.
+- A chat now stays when one of the panel's checks of Nextcloud gets no answer. After five minutes, it is hidden until
+  Nextcloud answers again. In 0.2.0 it ended with "Network Error".
+- With a Fadenstack server, an answer or chat is no longer copied or exported without its AI mark when marking fails.
+  The panel says so. Try again later. In 0.2.0 it went without a word.
+- If marking is switched off on the Fadenstack server, or was never set up, a copied answer or exported chat now comes
+  with a note. In 0.2.0 it went without a word.
+- An answer that breaks off now says "The answer broke off. Try again." That covers an AI service that ends early
+  without a sign or stops at its length limit.
+- If an answer breaks off during a tool call, the agent no longer runs that call.
+- The agent's instructions now say which tool reads what and how to get an ID. Smaller models choose the right app
+  more often. With a Fadenstack server, this needs the new agent definition.
+- On the first set-up of an own AI service, an administrator can now save the address and load the models before
+  choosing one. In 0.2.0, saving asked for a model name first.
+
+### Data fields
+
+| Change | Field | Where | Mode | Purpose | Default and who can switch it | Retention | Works agreement? |
+|---|---|---|---|---|---|---|---|
+| Added | What the agent reads in Notes, Deck, Bookmarks, Forms, Tables and Collectives. Notes: titles, categories, dates changed, favourite marks and a note's text. Deck: titles of boards, lists and cards, due dates, done and labels, and a card's description. Also the names of the people assigned, as Deck shows them (for some, the user name). Bookmarks: titles, addresses without a user name and password written in them, tags and dates added. Forms: titles, state, end dates, questions, their type and options; never answers or their number. Tables: columns and rows, with people and groups by the name Tables shows (for some people, the user name). Collectives: names, page titles, parent pages and dates changed, and a page's text. Notes and pages in a folder with protected data are left out, titles included | The request to the organisation's Fadenstack server and its model (G), or to its own AI service (O) | G, O | Answer the person | Off after the update; an administrator turns each app on | G: not kept by the app, and not in a chat on the server (the chat stays in the page). The server's request traces can hold it only if the organisation records traces with content. O: as the organisation agrees with the service. Nextcloud keeps no copy | Yes: it holds other people's names and what they wrote, such as card descriptions and table rows |
+| Changed | The administrator's app switches (`provider_policy`) now also hold a read switch for each of Notes, Deck, Bookmarks, Forms, Tables and Collectives. For Deck, Tables and Collectives they can also hold a list of board, table or collective IDs. Changes stay off for these six | App config on the Nextcloud server | G, O | Decide which apps and items the agent reads | Off: the update switches the six apps off once, also where they were set with occ before. An administrator switches them on the settings page | Kept when the app is switched off or removed, as `ai_mode` | Yes: it decides which content the agent reads |
+| Changed | Text the agent read earlier in the chat, from a file or app item that changed or was deleted since. It is left out when the chat goes to the AI again. A note says which app to read again, or that a file was deleted. The note names no file | The request to the Fadenstack server (G) or the own AI service (O) | G, O | Send no outdated text | On; no switch | Not sent, so not kept | Yes: what reaches the AI changes (it gets less) |
+| Changed | Names and details of a file shared without download permission. A file name search, a folder list or a folder overview can find it. They are now listed, and the answer goes on; in 0.2.0 the answer ended. The file's contents stay unread. A file in a folder whose class the rules do not allow is left out | The request to the Fadenstack server (G) or the own AI service (O) | G, O | Give a complete list | On; no switch | As row 1 | Yes: names and details of such files now reach the AI |
+| Changed | Talk: the agent reads nothing new. The privacy policy now names all it has read since 0.2.0. These are the conversation's token and settings, and the user IDs and kind of account of members and senders. The 0.2.0 policy named only member names and messages | As in 0.2.0 | G, O | Name every field read | As in 0.2.0 | As in 0.2.0 | As in 0.2.0: nothing new is read |
+| Changed | Mail: when a search finds nothing, the latest 20 mails of that mailbox. They have the same fields as the list without a search. A note asks the AI to choose one by subject and sender. In 0.2.0 the AI got an empty list | The request to the Fadenstack server (G) or the own AI service (O) | G, O | Answer the person | Always on when an administrator has turned Mail on; no switch | As row 1 | Yes: mails that do not match the search now reach the AI |
+| Changed | Names and details of files whose contents match a search in Nextcloud's full-text index. Only files whose contents the agent may read are listed. No text from the index is sent; the agent reads a file to show its text. In 0.2.0 every such search ended with an error, and the AI got no files | The request to the Fadenstack server (G) or the own AI service (O) | G, O | Answer the person | On where the administrator has set up Nextcloud's full-text search; no switch in this app | As row 1 | Yes: names and details of files that match a content search now reach the AI |
+
+### Known limitations
+
+These are the known limits of Nextcloud app 0.3.0, in both modes unless a line says otherwise. One more, found by the fault tests,
+is on the [known limitations](docs/known-limitations.md) page.
+
+- If the AI service runs on vLLM, SGLang or llama.cpp, the thinking levels **Low**, **Medium** and **High** all only turn thinking on. They do not change how long the model thinks.
+- With an own AI service, a model such as qwen3:4b on Ollama sometimes writes its reasoning into the answer. The panel
+  then shows that reasoning as answer text.
+- With an own AI service, a person cannot connect an AI of their own, such as their own Ollama.
+- With an own AI service, someone who receives a copied answer cannot check the mark's signature, and the panel offers
+  no check. The record holds the computer's clock time; nothing carries a time-stamp.
+- With an own AI service, **Stop** can take up to about 5 seconds to end an answer while the service sends nothing.
+- **Check the connection** shows a context length only for Ollama, vLLM and SGLang.
+- A model can still be misled by text it reads. Its answer can then be wrong or carry a misleading link. With a
+  Fadenstack server, read each card before you allow a change.
+- The data mark does not cover every name. The name of a file you include stands outside it, and the agent's own
+  receipt for a change can repeat a name.
+- A model can write a call to a tool as text, for example `[Tool call of nc_tasks_create with {...}]`, instead of
+  making the call. Nothing is changed then; ask again.
+- A file shared with you with download turned off ("Allow download and sync" unticked) is metadata only for the agent.
+  It sees the file's name and details, not its contents.
+- A PDF that takes longer than 10 seconds to read is not read.
+- The agent works in Mail and Talk only with the versions listed under Fixed in 0.2.0-beta.3. On Nextcloud 32 that is
+  Mail only, and on Nextcloud 31 neither app.
+- With a later release line of Mail or Talk, the agent has no tools for that app until a Fadenstack Agent release
+  supports it.
+- Talk: the agent cannot list conversations or find one by its name. It does not know which one is open either.
+  Paste the conversation's link.
+- Some editors drop the AI mark of a copied answer when you paste it. The Help's "AI marks" page lists the ones tested.
+- Only a copy made with one of the panel's copy buttons carries the AI mark. Text you select and copy yourself, for
+  example with Ctrl+C, carries none. Plain text and code carry no mark either.
+- Some messages can be in English. They come from the Nextcloud server's side of the app, or they are error texts of
+  the Fadenstack server or an own AI service.
+- With a Fadenstack server, the bar shown above an app when the agent changes something there is in English only,
+  with its button and messages.
+- **Experimental: development mode** is off by default and for testing only. In both modes, it allows HTTP on
+  localhost.
+- With a Fadenstack server, development mode unlocks untested tools: for Whiteboard, Flow, Windmill, n8n, and file
+  actions such as moving or sharing. With an own AI service, those stay off.
+- Deck: a list with more than 50 cards cannot be read to the end.
+- Forms: of a very long form, over 50,000 characters, the agent reads only the first questions.
+- Tables: a view that is shared on its own is not read. A single cell over 50,000 characters is cut.
+- With a Fadenstack server, the agent saves no files in a chat whose file search found a file with download turned
+  off. Start a new chat to save.
+- The limits of the beta versions, as they stood then: [known limitations](docs/known-limitations.md).
+
+Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
+<https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).
+
 ## [0.2.0] - 2026-12-21
 
 The first stable release, on the App Store's stable channel. An administrator can now run the agent with the
@@ -101,13 +251,15 @@ are on the [known limitations](docs/known-limitations.md) page.
   receipt for a change can repeat a name.
 - A model can write a call to a tool as text, for example `[Tool call of nc_tasks_create with {...}]`, instead of
   making the call. Nothing is changed then; ask again.
-- A file shared with you with download turned off ("Allow download and sync" unticked) is metadata only for the agent:
-  it sees the file's name and details, not its contents.
+- If a search finds a file shared with **Allow download and sync** off, the chat stops answering. So does a
+  chat that includes such a folder. Start a new chat without that file or folder.
+- The same happens when a search finds a file in a folder that the administrator's rules protect.
 - A PDF that takes longer than 10 seconds to read is not read.
 - The agent works in Mail and Talk only with the versions listed under Fixed in 0.2.0-beta.3. On Nextcloud 32 that is
   Mail only, and on Nextcloud 31 neither app. When a later release line of Mail or Talk is installed, the agent has no
   tools for that app until a release of Fadenstack Agent supports it.
 - Some editors drop the AI mark of a copied answer when you paste it. The Help's "AI marks" page lists the ones tested.
+- With a Fadenstack server, copied answers and saved chats can lack the AI mark without notice. This happens while the server cannot sign, and briefly while Nextcloud does not answer. Say that AI made them.
 - Some messages can be in English: those from the Nextcloud server's side of the app (for example "The selected file
   changed. Select and include it again."), and those from the Fadenstack server or, with an own AI service, the
   service's error texts.
@@ -121,6 +273,8 @@ are on the [known limitations](docs/known-limitations.md) page.
   chat for the new text.
 - In a Talk room where someone writes about every second, even the first question can break off. The panel then says
   "Something went wrong. Try again."
+- If Nextcloud runs on Apache and its web addresses contain `index.php`, every question about mail fails. Set
+  `'htaccess.RewriteBase' => '/'` in `config.php` and run `occ maintenance:update:htaccess`. In a subfolder, use its path.
 
 Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
 <https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).

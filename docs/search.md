@@ -61,10 +61,12 @@ the cache. No document bytes are kept in browser persistent storage.
 
 `nc_search_content` uses the public Nextcloud `IFullTextSearchManager` only when
 the Full Text Search and Files provider are enabled, registered and indexed. It
-requests the Files provider alone and uses bounded native page pagination. Returned
-IDs are resolved under the current user and the storage is opened for a content
-authorization probe before any indexed excerpt is exposed. Other app providers
-and unverified external references are excluded. Native index matches may include
+requests the Files provider alone and uses bounded native page pagination.
+Returned IDs are resolved under the current user. Before a hit is returned, the
+storage is opened for a content authorization probe. A hit carries the file,
+never text from the index, because the index can be older than the file. A hit
+that is locked or on an unavailable storage is left out. Other app providers and
+unverified external references are excluded. Native index matches may include
 provider metadata/comments: use document search to substantiate a factual answer.
 Absent capability returns `available: false` and an explanation, never a filename
 fallback or an organization-wide download scan.
@@ -76,11 +78,12 @@ page-record mapping, a single parse across repeated queries, text ETag invalidat
 and honest missing-index behavior. A PDF passage query measured 1514 ms and its
 cached follow-up 247 ms locally. 28 frontend/SDK tests passed. 17 PHP tests / 29
 assertions cover query validation and the optional provider contract, including
-withholding revoked excerpts. A configured live indexing platform is not installed
-in these development instances; that positive backend remains unverified live.
-The same 68 HTTP/WebDAV/document checks also passed on Nextcloud 31, with a
-1489 ms PDF query and 257 ms cached follow-up. The sample's actual PDF.js page
-records, not an assumed fixed page count, are checked against each emitted match.
+withholding revoked hits. On 24 December 2026 the positive backend was also
+tested live, on Nextcloud 35 with Elasticsearch 9.2.2 and Full Text Search
+35.0.1. The same 68 HTTP/WebDAV/document checks also passed on Nextcloud 31,
+with a 1489 ms PDF query and 257 ms cached follow-up. The sample's actual PDF.js
+page records, not an assumed fixed page count, are checked against each emitted
+match.
 
 ## Phase 3: retrieval and chat results
 
@@ -153,15 +156,16 @@ Files after upgrading to load the new tool registry and creation client.
 | --- | --- | --- |
 | `nc_search_files` | Optional `query`; `scope` = `all` or folder resource ID; `file_types` = extensions/MIME types; `modified_after`, `modified_before`, `created_after` = timezone-qualified ISO timestamps; nonnegative `min_size`, `max_size`; boolean `favorites_only`; `sort_by` = relevance/modified/name/size; `sort_direction` = asc/desc; `limit` = 1–50, default 20; optional signed `cursor` | Filename-mode source-linked resources, ordering, duration, partial flag and optional native cursor |
 | `nc_search_in_file` | Known/included `resource_id` (optional if included); required `query` of 1–200 characters; `match_mode` = exact_phrase/terms, default exact_phrase; `max_matches` = 1–50, default 10 | Resource, excerpts, real page or extracted-text line, accurate total or null, processed count, partial flag, cache/retrieval/query timing |
-| `nc_search_content` | Required `query` of 1–200 characters; `limit` = 1–50, default 20; `page` = 1–100, default 1 | Indexed-content mode, availability/explanation/provider, reauthorized resources/excerpts, partial flag, duration and optional next page |
+| `nc_search_content` | Required `query` of 1–200 characters; `limit` = 1–50, default 20; `page` = 1–100, default 1 | Indexed-content mode, availability/explanation/provider, reauthorized resources, partial flag, duration and optional next page |
 | `nc_get_file_metadata` | Known `resource_id`, or omitted for included context | Standard source resource, reauthorized without downloading contents |
 | `nc_read_file` | Known `resource_id`, or omitted for included context | Existing bounded read result plus standard resource, explicit partial status and retrieval/cache metrics |
 | Existing create/update tools | Existing filename/content/read-ETag fields plus optional known `resource_id` destination/target | Existing exact individual approval and confirmed file result |
 
 The common file resource contains `resource_id`, `name`, parent `path`, `mime_type`,
 `size`, UTC `modified_at` (or null when absent), `etag`, `web_url`, `is_directory`
-and read/open `capabilities`. Content search may add a bounded `excerpt`.
-Identifiers, permissions, revisions and URLs are always resolved from Nextcloud.
+and read/open `capabilities`. The bounded text scan (development only) may add a
+bounded `excerpt`. Identifiers, permissions, revisions and URLs are always
+resolved from Nextcloud.
 
 Example discovery arguments for a recent scoped query:
 

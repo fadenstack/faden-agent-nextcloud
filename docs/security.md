@@ -158,7 +158,7 @@ External/encrypted storage, permission revocation during I/O and full browser/CA
 coverage remain deployment validation work. See limitations and verification.
 
 Search resolves all native IDs under the current user's root, including an active
-storage read-access probe before cached content or indexed excerpts are exposed.
+storage read-access probe before cached content or indexed hits are exposed.
 Parsed text is scoped to one runtime identity, four revisions and five minutes.
 Revision/path changes invalidate it. Strict XML escaping and literal wildcard
 escaping prevent query injection. Session-bound signed pagination cannot be reused

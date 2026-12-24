@@ -9,7 +9,8 @@ When you send a message, these go to your organisation's Fadenstack server and o
 
 - your message and the chat so far;
 - the file or folder you included: its name and details, and for a file its text;
-- what the agent's tools read while it answers: file names, folders, passages and listings.
+- what the agent's tools read while it answers: file names, folders, passages and listings;
+- what they read in the other Nextcloud apps your administrator turned on.
 
 The server also sees each tool call **before** it runs, with what the tool is given (for a change, the whole text
 to be written), so that your organisation's rules can allow or refuse it.
@@ -32,6 +33,7 @@ to be written), so that your organisation's rules can allow or refuse it.
 - **A log of the agent's own work**: which requests it made to the server and when, which tools ran, and errors,
   never your messages, the answers, file contents or what a tool was given. It is kept in your browser for your
   account, at most 500 entries; entries older than 7 days are deleted the next time the agent writes to the log.
+  With a Fadenstack server, the update to 0.3.0 or a change of the server's address deletes the earlier log unopened.
   The first entries after the page opens come before the agent knows who is signed in; they go to a log of this
   browser without a person. **Report a problem** copies the log's last entries for your IT.
 
@@ -58,8 +60,11 @@ Open the settings (the gear in the panel's header) and select **Your data in thi
 1. Open the settings (the gear in the panel's header).
 2. Select **Export chat**.
 
-You get the chat as a Markdown file, marked as made by AI. If your organisation requires that mark and it cannot be
-added, the chat is not saved and the panel says so.
+You get the chat as a Markdown file, marked as made by AI. With a Fadenstack server, the chat is not saved while the
+mark cannot be added, and the panel says so. Try again later.
+
+If marking is switched off on the Fadenstack server, or was never set up, the file is saved without a mark. With an own AI
+service, the same happens when your browser cannot sign. In both cases, the panel shows a note.
 
 ## What Nextcloud keeps
 

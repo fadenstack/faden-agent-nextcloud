@@ -41,7 +41,7 @@ Der Nextcloud-Administrator tut das einmal für alle.
 
 1. Öffnen Sie in Nextcloud **Apps**, suchen Sie **Fadenstack Agent** und wählen Sie **Herunterladen und
    aktivieren**.
-2. Öffnen Sie **Verwaltungseinstellungen**, dann **Zusätzliche Einstellungen**, und suchen Sie **Fadenstack Agent**.
+2. Öffnen Sie **Administrationseinstellungen**, dann **Zusätzliche Einstellungen**, und suchen Sie **Fadenstack Agent**.
 3. Schalten Sie **Integration aktivieren** ein.
 4. Tragen Sie bei **Fadenstack-Serveradresse** die Adresse Ihres Fadenstack-Servers ein, z. B.
    `https://ai.example.internal`. Sie muss mit `https://` beginnen.
@@ -60,13 +60,16 @@ Person, unabhängig vom Werkzeugmodus. Jede Version der App enthält die Datei a
 `nextcloud-agent-<Version>.json` mit ihrer SHA-256-Prüfsumme. Danach gibt der Administrator den Benutzern
 Zugriff auf den Agenten und erlaubt der Nextcloud-Adresse, den Server aus dem Browser aufzurufen.
 
+Nach dem Update auf die Nextcloud-App 0.3.0 importiert der Administrator die Definition erneut. Sie hat jetzt
+41 Tools.
+
 ### Weitere Nextcloud-Apps {#other-apps}
 
 Der Agent arbeitet in Dateien. Unter **Weitere Nextcloud-Apps** auf derselben Einstellungsseite kann der
-Nextcloud-Administrator ihn auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk arbeiten lassen. Alles dort ist aus,
-bis es eingeschaltet wird.
+Nextcloud-Administrator ihn auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk arbeiten und in Notizen, Deck,
+Lesezeichen, Formulare, Tabellen und Kollektive lesen lassen. Alles dort ist aus, bis es eingeschaltet wird.
 
-![Weitere Nextcloud-Apps in den Verwaltungseinstellungen: je eine Karte für Kalender, Aufgaben und Kontakte mit den Schaltern zum Lesen und zum Vorschlagen von Änderungen, den Kalendern, Aufgabenlisten oder Adressbüchern und normalen oder geschützten Daten](images/start/other-apps.png)
+![Weitere Nextcloud-Apps in den Administrationseinstellungen: je eine Karte für Kalender, Aufgaben und Kontakte mit den Schaltern zum Lesen und zum Vorschlagen von Änderungen, den Kalendern, Aufgabenlisten oder Adressbüchern und normalen oder geschützten Daten](images/start/reads-de-top.png)
 
 - Für jede App: **Der Agent darf in … lesen** und getrennt davon **Der Agent darf Änderungen in … vorschlagen**. Jede
   Änderung wartet weiter auf die Zustimmung der Person.
@@ -93,14 +96,40 @@ bis es eingeschaltet wird.
     - Der Zugriff jedes Benutzers auf Nextcloud kommt immer aus seiner eigenen Nextcloud-Sitzung. Die App speichert
       kein Administratorpasswort und kein gemeinsames Konto.
     - **Experimentell: Entwicklungsmodus** ist standardmäßig aus. Er dient nur zum Testen, nie für den
-      Produktivbetrieb: Er schaltet Tools für die Nextcloud-Apps frei, die nicht unter Weitere Nextcloud-Apps stehen
-      und in denen der Agent nur liest, und für externe Workflow-Dienste, in denen er nur neue, inaktive Entwürfe mit
-      KI-Kennzeichnung schreibt und keinen Workflow startet. Siehe [Produktinformationen](product-information.md)
-      und, bevor Sie ihn testen, [Die experimentellen Apps testen](experimental-apps.md).
+      Produktivbetrieb. Siehe [Produktinformationen](product-information.md) und, bevor Sie ihn testen,
+      [Die experimentellen Apps testen](experimental-apps.md).
+    - Der Entwicklungsmodus schaltet Tools für Whiteboard und Flow frei, in denen der Agent nur liest, und Datei-Tools,
+      die Ordner erstellen und Dateien kopieren, verschieben oder teilen.
+    - Er schaltet auch externe Workflow-Dienste frei. Dort schreibt der Agent nur neue, inaktive Entwürfe mit
+      KI-Kennzeichnung und startet keinen Workflow.
     - Wird die App deaktiviert oder entfernt, löscht sie ihre Aufzeichnungen der Änderungen des Agenten und die
       Schlüssel, die Benutzer für externe Workflow-Dienste gespeichert haben (siehe [Ihre Daten](your-data.md)). Die
       Einstellungen der Organisation bleiben. Um die App zu entfernen und dies zu behalten, verwenden Sie
       `occ app:remove --keep-data fadenstack_agent`.
+
+### Apps, in denen der Agent nur liest {#reading-apps}
+
+Notizen, Deck, Lesezeichen, Formulare, Tabellen und Kollektive haben je einen Schalter: **Der Agent darf in … lesen**.
+Einen Schalter für Änderungen gibt es nicht. Das Update auf die Nextcloud-App 0.3.0 schaltet diese Apps aus, auch
+die, die der Entwicklungsmodus eingeschaltet hatte.
+
+![Weiter unten: die Karten für Notizen, Deck, Lesezeichen und Formulare, jeweils mit Nur lesen, dem Schalter zum Lesen und personal im Feld](images/start/reads-de-notes.png)
+
+![Am Ende: die Karten für Formulare, Tabellen und Kollektive, jeweils mit Nur lesen, und die Schaltfläche Speichern](images/start/reads-de-forms.png)
+
+- Geben Sie im Feld unter dem Schalter `personal` ein für alles, was jede Person in der App sieht. Für Deck,
+  Tabellen und Kollektive können Sie es mit Board-, Tabellen- oder Kollektiv-IDs eingrenzen, durch Kommas getrennt.
+- **Art der Daten** funktioniert wie bei den anderen Apps.
+- Eine Regel, die den Agenten in Dateien auf einen Ordner begrenzt, begrenzt Notizen und Kollektive nicht. Sie haben
+  ihren eigenen Schalter.
+- **Versionen:** Ist eine andere Version installiert, zeigt die Karte **Version nicht unterstützt**, und der Agent
+  arbeitet nicht in dieser App. „Ab“ heißt: bis zur nächsten Hauptversion.
+    - Notizen: 5.0.2 oder später 5.0, und ab 6.1.0
+    - Deck: 1.16.9, 1.17.8, 1.18.7 oder 1.19.0, oder später in derselben Reihe
+    - Lesezeichen: ab 16.2.8 in 16.2, und ab 17.0.0 in 17.0
+    - Formulare: ab 5.3.11
+    - Tabellen: 1.0.10 oder später 1.0, und ab 2.4.0
+    - Kollektive: ab 4.7.1
 
 ## Wenn es nicht funktioniert {#when-it-does-not-work}
 

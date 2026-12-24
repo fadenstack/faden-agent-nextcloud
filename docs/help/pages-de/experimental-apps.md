@@ -8,11 +8,12 @@ Workflow. Diese Seite beschreibt, wie Sie sie testen, ohne die Arbeit Ihrer Orga
 
 ## Was Sie vorher wissen sollten {#what-to-know-first}
 
-- **Die Apps:** Deck, Tables, Collectives, Forms, Notes, Bookmarks, Whiteboard und Flow, die Workflow-Engines Windmill
-  und n8n sowie das Lesen von Agent-Dateien. Der Entwicklungsmodus öffnet auch Datei-Tools: Ordner erstellen sowie
-  Dateien kopieren, verschieben und teilen.
-- **Nur Lesen.** In Deck, Tables, Collectives, Forms, Notes, Bookmarks, Whiteboard und Flow liest der Agent und ändert
-  nichts, gleich was Sie einstellen.
+- **Die Apps:** Whiteboard und Flow, die Workflow-Engines Windmill und n8n sowie das Lesen von Agent-Dateien. Der
+  Entwicklungsmodus öffnet auch Datei-Tools: Ordner erstellen sowie Dateien kopieren, verschieben und teilen.
+- **Notizen, Deck, Lesezeichen, Formulare, Tabellen und Kollektive** stehen jetzt unter **Weitere Nextcloud-Apps**:
+  siehe [Erste Schritte](get-started.md#reading-apps). Das Update hat sie ausgeschaltet, auch wenn Sie sie hier
+  eingeschaltet hatten.
+- **Nur Lesen.** In Whiteboard und Flow liest der Agent und ändert nichts, gleich was Sie einstellen.
 - **Workflow-Engines: nur neue Entwürfe.** In Windmill und n8n kann der Agent einen neuen, inaktiven Workflow-Entwurf
   speichern, auch als Kopie eines Workflows, den die Person lesen darf. Jeder Entwurf trägt eine signierte
   KI-Kennzeichnung. Der Agent startet keinen Workflow; eine Person kann einen gespeicherten Entwurf aber in Windmill
@@ -33,7 +34,7 @@ Workflow. Diese Seite beschreibt, wie Sie sie testen, ohne die Arbeit Ihrer Orga
 1. **Auf Ihrem Fadenstack-Server** veröffentlichen Sie einen Test-Agenten, dessen Definition die Tools der Apps
    ergänzt, die Sie testen. Die empfohlene Agent-Definition dieser App enthält sie nicht. Tragen Sie in den
    Einstellungen der Test-Nextcloud die Kennung dieses Agenten unter **Kennung des veröffentlichten Agenten** ein.
-2. **In Nextcloud** schalten Sie unter **Verwaltungseinstellungen → Zusätzliche Einstellungen → Fadenstack Agent** den
+2. **In Nextcloud** schalten Sie unter **Administrationseinstellungen → Zusätzliche Einstellungen → Fadenstack Agent** den
    **Experimentell: Entwicklungsmodus** ein und speichern, oder Sie führen
    `occ config:app:set fadenstack_agent development --value=1` aus.
 3. **Für jede App** mit `occ`. Die Einstellungsseite zeigt nur die Apps unter **Weitere Nextcloud-Apps** und lehnt die
@@ -47,11 +48,11 @@ Workflow. Diese Seite beschreibt, wie Sie sie testen, ohne die Arbeit Ihrer Orga
 
     Ein Abschnitt hat `enabled` (`true` oder `false`), `collections` (was der Agent lesen darf, 1 bis 8 Werte, siehe
     die Tabelle unten) und `sourceClass` (`standard`, oder `protected` für besondere Kategorien personenbezogener
-    Daten). Ein Beispiel für Notes, Lesen in den eigenen Notizen jeder Person. Es enthält nur Notes: Behalten Sie jeden
+    Daten). Ein Beispiel für Whiteboard. Es enthält nur Whiteboard: Behalten Sie jeden
     Abschnitt, den Sie gelesen haben, etwa den von Calendar.
 
     ```sh
-    occ config:app:set fadenstack_agent provider_policy --value='{"version":1,"notes":{"enabled":true,"collections":["personal"],"sourceClass":"standard"}}'
+    occ config:app:set fadenstack_agent provider_policy --value='{"version":1,"whiteboard":{"enabled":true,"collections":["personal"],"sourceClass":"standard"}}'
     occ config:app:set fadenstack_agent provider_reads_enabled --value=1
     ```
 
@@ -65,11 +66,6 @@ Workflow. Diese Seite beschreibt, wie Sie sie testen, ohne die Arbeit Ihrer Orga
 
 | App | `collections` |
 |---|---|
-| Deck | Nummern der Boards |
-| Tables | Nummern der Tabellen |
-| Collectives | Nummern der Collectives |
-| Forms | Nummern der Formulare, oder `personal` für die Formulare, deren Eigentümer die Person ist |
-| Notes, Bookmarks | `personal`: die eigenen Notizen oder Lesezeichen der Person |
 | Whiteboard, Flow | `personal`, sonst nichts |
 | Windmill, n8n | Die Namen der Engine-Verbindungen, die Sie eingerichtet haben; siehe [Workflow-Engines](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/docs/workflow-engines.md) (Englisch) |
 | Agent-Dateien (`agentfile`) | Nummern der Dateien |
@@ -81,9 +77,8 @@ und Teilen brauchen außerdem eine eigene `scope_policy`, die `nc_files_copy`, `
 [Anleitung für Administratoren](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/docs/admin-guide.md)
 (Englisch).
 
-Die Versionen, mit denen die Tools geprüft wurden: Collectives 4.7.1, Forms 5.4.1, Notes 6.1.0, Bookmarks 17.0.0,
-Whiteboard 2.1.2 und Flow (workflowengine 3.0.0) auf Nextcloud 35.0.2; Windmill 1.841.0 und n8n 2.43.8. Für Deck und
-Tables ist keine Version festgehalten.
+Die Versionen, mit denen die Tools geprüft wurden: Whiteboard 2.1.2 und Flow (workflowengine 3.0.0) auf Nextcloud
+35.0.2; Windmill 1.841.0 und n8n 2.43.8.
 
 ## Was schiefgehen kann {#what-can-go-wrong}
 

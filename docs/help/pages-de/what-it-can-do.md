@@ -2,8 +2,8 @@
 
 Der Agent arbeitet in Ihren Nextcloud-Dateien. Er findet und liest Dateien, beantwortet Fragen dazu und erstellt
 oder aktualisiert Textdateien, nachdem Sie jede Änderung erlaubt haben. Hat Ihr Administrator sie eingeschaltet,
-arbeitet er auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Diese Seite listet seine Tools und seine Grenzen
-auf.
+arbeitet er auch in Kalender, Aufgaben, Kontakte, E-Mail und Talk und liest in Notizen, Deck, Lesezeichen, Formulare,
+Tabellen und Kollektive. Diese Seite listet seine Tools und seine Grenzen auf.
 
 Mit einem eigenen KI-Dienst liest der Agent nur. Siehe die Tabelle in [Eine eigene KI](own-ai.md#the-agent-only-reads).
 
@@ -16,7 +16,7 @@ Mit einem eigenen KI-Dienst liest der Agent nur. Siehe die Tabelle in [Eine eige
 | Auflisten, was im aufgenommenen Ordner liegt | Nein |
 | Die aufgenommene Datei oder eine gefundene Datei lesen | Nein |
 | Textstellen in einem Dokument finden, mit Seite oder Zeile | Nein |
-| Die Inhalte Ihrer Dateien durchsuchen, wo Nextcloud einen Volltextindex hat | Nein |
+| Dateien nach ihrem Inhalt finden, wo Nextcloud einen Volltextindex hat | Nein |
 | Eine `.md`- oder `.txt`-Datei erstellen | **Ja, jedes Mal** |
 | Den Text einer `.md`- oder `.txt`-Datei ersetzen | **Ja, jedes Mal** |
 
@@ -48,6 +48,9 @@ nur in Ihren eigenen.
 | Einen Entwurf senden | **Ja, jedes Mal**, und nur, solange **Für mich senden** an ist |
 | Eine Talk-Unterhaltung lesen, an der Sie teilnehmen, ohne sie als gelesen zu markieren | Nein |
 | Eine Nachricht in einer Talk-Unterhaltung posten | **Ja, jedes Mal**, und nur, solange **Für mich senden** an ist |
+
+Wenn Sie nach einer Talk-Unterhaltung fragen, fügen Sie ihren Link in Ihre Nachricht ein. Der Agent kann Ihre
+Unterhaltungen nicht auflisten und keine über ihren Namen finden. Er weiß auch nicht, welche Sie gerade geöffnet haben.
 
 ![Die Karte für einen neuen Termin: Titel Supplier call, Beginn und Ende in UTC, die Beschreibung, die der Agent geschrieben hat, Zulassen und Ablehnen](images/apps/calendar-card.png)
 
@@ -87,6 +90,28 @@ selbst senden, und postet nicht in Talk.
 - **Aktionen des Agenten** listet die Änderungen des Agenten in diesen Apps. Sie lassen sich dort nicht rückgängig
   machen: Ändern Sie sie in der App selbst zurück.
 
+## Apps, in denen er nur liest {#read-apps}
+
+Hat Ihr Administrator sie eingeschaltet, liest der Agent in diesen Apps (Nextcloud 32 bis 35). Dort ändert er
+nichts. Er fragt jede App mit Ihrer eigenen Nextcloud-Sitzung an, sieht also nicht mehr, als Sie öffnen können.
+
+| App | Der Agent liest | Er liest nicht |
+|---|---|---|
+| Notizen | Die 50 zuletzt geänderten Notizen, eine Suche in den Titeln oder eine Kategorie: Titel, Kategorie, Datum, Favorit. Den Text einer Notiz. Auch von anderen geteilte Notizen im Notizen-Ordner | Den Text einer Notiz, die ohne Download-Berechtigung geteilt ist |
+| Deck | Die Boards, die Deck für Sie auflistet, und ihre Listen. Von einem Board oder einer Liste bis zu 50 Karten: Titel, Fälligkeit, erledigt, Labels, zugewiesene Personen. Den Text einer Karte | Mitglieder eines Boards, Kommentare, Anhänge, archivierte Karten |
+| Lesezeichen | 50 auf einmal, neueste zuerst, oder die Suche der App: Titel, Adresse, Schlagwörter, Datum des Hinzufügens. Auch Lesezeichen in geteilten Ordnern | Benutzername und Passwort in einer Adresse oder einem Titel. Die Seite hinter der Adresse |
+| Formulare | Ihre Formulare, mit Ihnen geteilte Formulare und gelistete Formulare, die allen offenstehen: Titel, Status, Enddatum, Fragen und Optionen | Antworten und ihre Anzahl. Mit wem ein Formular geteilt ist |
+| Tabellen | Die Tabellen, die die App für Sie auflistet: Spalten und bis zu 100 Zeilen auf einmal | Eine Ansicht, die allein geteilt ist |
+| Kollektive | Ihre Kollektive: die 100 zuletzt geänderten Seiten oder eine Suche in den Titeln. Den Text einer Seite | Seiten im Papierkorb. Ein Kollektiv, von dem nur eine Seite geteilt ist. Text ohne Download-Berechtigung |
+
+- **Namen von Personen** in Deck und Tabellen sind die Namen, die die App anzeigt. Bei manchen ist das der
+  Benutzername.
+- **Geschützte Daten:** Mit den Regeln Ihres Administrators für geschützte Inhalte lässt der Agent solche Notizen und
+  Seiten samt Titel weg. Eine volle Liste nennt ihre Zahl, eine Suche nicht.
+- **Deck:** Eine Liste mit über 50 Karten liest er nicht bis zum Ende.
+- **Formulare:** Von einem Formular über 50.000 Zeichen liest er nur die ersten Fragen.
+- **Tabellen:** Eine Zelle über 50.000 Zeichen wird gekürzt.
+
 ## Woran er arbeitet {#what-it-works-on}
 
 - Ihre eigenen Dateien: was Sie in Nextcloud öffnen können, einschließlich der Dateien, die andere mit Ihnen
@@ -109,8 +134,8 @@ selbst senden, und postet nicht in Talk.
 - **Größen:** Textdateien bis 2 MiB und PDFs bis 10 MiB; er liest bis zu 50.000 Zeichen und 50 Seiten einer Datei.
   Was er schreibt, ist bis zu 256 KiB groß.
 - **Zeit für ein PDF:** Das Lesen eines PDFs endet nach spätestens 10 Sekunden mit einer Meldung. **Stoppen** beendet es sofort.
-- **Die Suche in Dateiinhalten** braucht die Volltextsuche von Nextcloud. Ohne sie sagt der Agent es; er sucht
-  nicht stattdessen in Dateinamen, ohne es Ihnen zu sagen.
+- **Die Suche in Dateiinhalten** braucht den Volltextindex von Nextcloud. Sie kann gesperrte Dateien übersehen,
+  ebenso neue oder geänderte, bis der Index aktualisiert ist.
 - **„Neueste“** heißt zuletzt geändert, nicht ein Datum, das im Dokument steht.
 - **Pro Nachricht:** höchstens 30 Tool-Aufrufe und 10 Änderungen. Eine aufgenommene Datei bleibt eine Stunde lang
   gültig, und eine Karte wartet bis zu zehn Minuten.
@@ -121,9 +146,9 @@ selbst senden, und postet nicht in Talk.
 
 ??? info "Mehr zur experimentellen Einstellung"
     Ihr Administrator kann **Experimentell: Entwicklungsmodus** zum Testen einschalten. Mit weiteren Einstellungen
-    lässt er den Agenten weitere Nextcloud-Apps lesen (etwa Deck, Tables, Notes und Forms), Ordner erstellen, Dateien
-    kopieren, verschieben und teilen und in externen Workflow-Diensten Entwürfe speichern. In diesen Apps liest der
-    Agent nur; in einem Workflow-Dienst schreibt er nur neue, inaktive Workflow-Entwürfe (auch als Kopie eines
-    bestehenden Workflows), die eine KI-Kennzeichnung tragen, und startet keinen Workflow. Diese Tools sind ungetestet und können sich ändern. Er ist nicht für die
+    lässt er den Agenten Whiteboard und Flow lesen, Ordner erstellen, Dateien kopieren, verschieben und teilen und in
+    externen Workflow-Diensten Entwürfe speichern. In Whiteboard und Flow liest der Agent nur. In einem Workflow-Dienst
+    schreibt er nur neue, inaktive Workflow-Entwürfe, auch als Kopie eines bestehenden Workflows. Sie tragen eine
+    KI-Kennzeichnung, und der Agent startet keinen Workflow. Diese Tools sind ungetestet und können sich ändern. Er ist nicht für die
     tägliche Arbeit gedacht. Für Administratoren, die ihn testen:
     [Die experimentellen Apps testen](experimental-apps.md). Die Seite [Produktinformationen](product-information.md) beschreibt ihn.

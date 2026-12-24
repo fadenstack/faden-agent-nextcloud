@@ -3,82 +3,178 @@
 	  xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
 	<id>fadenstack_agent</id>
 	<name>Fadenstack Agent</name>
-	<summary lang="en">An AI agent in Nextcloud Files: ask about your files; with a Fadenstack server, it also writes text files with your approval</summary>
-	<summary lang="de">KI-Agent in Nextcloud Dateien: Fragen zu Ihren Dateien; mit einem Fadenstack-Server schreibt er Textdateien nach Ihrer Freigabe</summary>
-	<summary lang="es">Agente de IA en Nextcloud: preguntas sobre sus archivos; con un servidor Fadenstack, escribe archivos de texto con su aprobación</summary>
-	<summary lang="fr">Agent IA dans Nextcloud : questions sur vos fichiers ; avec un serveur Fadenstack, il écrit des fichiers texte avec votre accord</summary>
-	<summary lang="zh-hans">Nextcloud 文件中的 AI 智能体：询问您的文件；使用 Fadenstack 服务器时，它还能在您审批后编写文本文件</summary>
-	<description lang="en"><![CDATA[Fadenstack Agent brings an AI agent into Nextcloud Files, in a panel beside your files.
+	<summary lang="en">AI assistant for Nextcloud with local Ollama models, document summaries and approved actions via Fadenstack server.</summary>
+	<summary lang="de">KI-Assistent für Nextcloud: lokale KI mit Ollama, Dokumente zusammenfassen und freigegebene Aktionen per Fadenstack-Server.</summary>
+	<summary lang="es">Asistente de IA para Nextcloud: modelos Ollama locales, resúmenes de documentos y acciones aprobadas con un servidor Fadenstack.</summary>
+	<summary lang="fr">Assistant IA pour Nextcloud : modèles Ollama locaux, résumés de documents et actions approuvées via un serveur Fadenstack.</summary>
+	<summary lang="zh-hans">Nextcloud 的 AI 助手：支持本地 Ollama 模型和文档摘要，并可通过 Fadenstack 服务器执行经批准的操作。</summary>
+	<description lang="en"><![CDATA[Bring your own AI directly into Nextcloud. Fadenstack Agent is an open-source AI assistant that helps you find information, summarize documents, review emails, explore your calendar and work with your Nextcloud apps — without leaving your workspace.
 
-* **Find and ask:** search by name, type, folder or date. Answers quote the file you include and link the passage.
-* **Write with your approval:** with a Fadenstack server, the agent writes Markdown and text files after you allow each one.
-* **AI marks:** with a Fadenstack server, the agent marks the files it writes as AI-generated, unless one needs no mark.
-* **Marked answers:** copied answers carry an AI mark. With an own AI service, your browser signs it.
-* **Stop everything:** one button stops the agent. With an own AI service, this may take a few seconds.
+Connect a local AI model through Ollama or another compatible AI service, or use a Fadenstack server for centrally managed AI and approved actions.
 
-**An administrator chooses which AI it uses.** With a Fadenstack server, your messages, the chat so far, the text of the files you include and what the agent's tools read go there. It passes them to your organisation's AI model and checks every tool call before it runs. With an own AI service, your messages, the chat so far and what the agent reads go to that service.
+### More than an AI chatbot
 
-With your organisation's own AI service instead of a Fadenstack server, the agent has fewer features: it only reads. [What works with an own AI service](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads)
+* **Find and summarize documents:** Search files by name, type, folder or date. Answers reference the source file and link to relevant passages.
+* **Work with your Nextcloud apps:** Ask about Calendar, Tasks, Contacts, Mail and Talk when enabled by your administrator.
+* **New in 0.3.0:** Explore information in Notes, Deck, Bookmarks, Forms, Tables and Collectives on Nextcloud 32 to 35.
+* **Turn answers into actions:** With a Fadenstack server, create and update Markdown and text files. If your administrator allows it, manage calendar events, tasks and contacts, and prepare email drafts.
+* **Stay in control:** Every change requires your individual approval.
+* **AI transparency:** Supported AI-generated content is marked, with clear feedback when a mark cannot be added.
 
-The panel speaks English, German, Spanish, French and Chinese. Help: https://help.fadenstack.com/agents/nextcloud/
-Privacy policy and terms: https://fadenstack.com/legal/nextcloud/]]></description>
-	<description lang="de"><![CDATA[Fadenstack Agent bringt einen KI-Agenten in Nextcloud Dateien, in einem Panel neben Ihren Dateien.
+### Local AI with Ollama or your own models
 
-* **Finden und fragen:** Suchen Sie nach Name, Typ, Ordner oder Datum. Antworten zitieren die aufgenommene Datei und verlinken die Stelle.
-* **Schreiben mit Ihrer Freigabe:** Mit einem Fadenstack-Server schreibt der Agent Markdown- und Textdateien, jede erst nach Ihrer Freigabe.
-* **KI-Kennzeichnung:** Mit einem Fadenstack-Server kennzeichnet der Agent die Dateien, die er schreibt, als KI-generiert, außer eine braucht keine Kennzeichnung.
-* **Gekennzeichnete Antworten:** Kopierte Antworten tragen eine KI-Kennzeichnung. Mit einem eigenen KI-Dienst signiert Ihr Browser sie.
-* **Alles stoppen:** Eine Schaltfläche stoppt den Agenten. Mit einem eigenen KI-Dienst kann das einige Sekunden dauern.
+Use an AI service of your choice. Connect a locally running Ollama model or another OpenAI-compatible AI service.
 
-**Die Administration wählt, welche KI er nutzt.** Mit einem Fadenstack-Server gehen Ihre Nachrichten, der bisherige Chat, der Text der Dateien, die Sie aufnehmen, und was die Tools des Agenten lesen, dorthin. Er gibt sie an das KI-Modell weiter, das Ihre Organisation gewählt hat, und prüft jeden Tool-Aufruf, bevor er läuft. Mit einem eigenen KI-Dienst gehen Ihre Nachrichten, der bisherige Chat und was der Agent liest, an diesen Dienst.
+A separate Fadenstack server is not required for read-only AI assistance.
 
-Mit dem eigenen KI-Dienst Ihrer Organisation statt eines Fadenstack-Servers hat der Agent weniger Funktionen: Er liest nur. [Was mit einem eigenen KI-Dienst geht](https://help.fadenstack.com/de/agents/nextcloud/own-ai/#the-agent-only-reads)
+For organisations, a Fadenstack server adds centrally managed AI models, governed tool access and approved write operations.
 
-Das Panel spricht Deutsch, Englisch, Spanisch, Französisch und Chinesisch. Hilfe: https://help.fadenstack.com/de/agents/nextcloud/
-Datenschutzerklärung und Bedingungen: https://fadenstack.com/de/legal/nextcloud/]]></description>
-	<description lang="es"><![CDATA[Fadenstack Agent lleva un agente de IA a Archivos de Nextcloud, en un panel junto a sus archivos.
+Your administrator determines which AI service is used. Your messages, conversation context and accessed content are processed by the configured service.
 
-* **Buscar y preguntar:** busque por nombre, tipo, carpeta o fecha. Las respuestas citan el archivo que usted incluya y enlazan al pasaje.
-* **Escribir con su aprobación:** con un servidor Fadenstack, el agente escribe archivos Markdown y de texto, cada uno solo tras su aprobación.
-* **Marcas de IA:** con un servidor Fadenstack, el agente marca como generados por IA los archivos que escribe, salvo que uno no necesite marca.
-* **Respuestas marcadas:** las respuestas copiadas llevan una marca de IA. Con un servicio de IA propio, su navegador la firma.
-* **Detenerlo todo:** un botón detiene el agente. Con un servicio de IA propio, esto puede tardar unos segundos.
+[Learn how to run local AI in Nextcloud with Ollama](https://fadenstack.com/articles/nextcloud-ai-local-models/)
 
-**Un administrador elige qué IA usa el agente.** Con un servidor Fadenstack, sus mensajes, el chat hasta ahora, el texto de los archivos que incluya y lo que leen las herramientas del agente van a ese servidor. Este los pasa al modelo de IA que eligió su organización y comprueba cada llamada a una herramienta antes de que se ejecute. Con un servicio de IA propio, sus mensajes, el chat hasta ahora y lo que lee el agente van a ese servicio.
+### Resources
 
-Con el servicio de IA propio de su organización en lugar de un servidor Fadenstack, el agente tiene menos funciones: solo lee. [Qué funciona con un servicio de IA propio](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads) (en inglés)
+* [Fadenstack for Nextcloud](https://fadenstack.com/agents/nextcloud/)
+* [Installation and documentation](https://help.fadenstack.com/agents/nextcloud/)
+* [Supported features with your own AI service](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads)
+* [Privacy policy and terms](https://fadenstack.com/legal/nextcloud/)
 
-El panel está en español, alemán, inglés, francés y chino. Ayuda (en inglés): https://help.fadenstack.com/agents/nextcloud/
-Política de privacidad y condiciones (en inglés): https://fadenstack.com/legal/nextcloud/]]></description>
-	<description lang="fr"><![CDATA[Fadenstack Agent apporte un agent IA dans Fichiers de Nextcloud, dans un panneau à côté de vos fichiers.
+Available in English, German, Spanish, French and Chinese.]]></description>
+	<description lang="de"><![CDATA[Nutzen Sie Ihre eigene KI direkt in Nextcloud. Fadenstack Agent ist ein Open-Source-KI-Assistent, mit dem Sie Dokumente finden und zusammenfassen, E-Mails auswerten, Termine überblicken und mit Ihren Nextcloud-Apps arbeiten können – ohne Ihre gewohnte Arbeitsumgebung zu verlassen.
 
-* **Trouver et demander :** cherchez par nom, type, dossier ou date. Les réponses citent le fichier que vous incluez et renvoient au passage.
-* **Écrire avec votre approbation :** avec un serveur Fadenstack, l’agent écrit des fichiers Markdown et texte, chacun seulement après votre approbation.
-* **Marques d’IA :** avec un serveur Fadenstack, l’agent marque comme générés par IA les fichiers qu’il écrit, sauf si l’un d’eux n’a pas besoin de marque.
-* **Réponses marquées :** les réponses copiées portent une marque d’IA. Avec un service d’IA propre, votre navigateur la signe.
-* **Tout arrêter :** un bouton arrête l’agent. Avec un service d’IA propre, cela peut prendre quelques secondes.
+Verbinden Sie lokale KI-Modelle über Ollama oder einen anderen kompatiblen KI-Dienst. Für zentral verwaltete KI und weiterführende Aktionen steht der Fadenstack-Server zur Verfügung.
 
-**Un administrateur choisit l’IA qu’utilise l’agent.** Avec un serveur Fadenstack, vos messages, la conversation jusqu’ici, le texte des fichiers que vous incluez et ce que lisent les outils de l’agent vont à ce serveur. Celui-ci les transmet au modèle d’IA choisi par votre organisation et vérifie chaque appel d’outil avant son exécution. Avec un service d’IA propre, vos messages, la conversation jusqu’ici et ce que lit l’agent vont à ce service.
+### Mehr als ein KI-Chatbot
 
-Avec le service d’IA propre à votre organisation au lieu d’un serveur Fadenstack, l’agent a moins de fonctions : il ne fait que lire. [Ce qui fonctionne avec un service d’IA propre](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads) (en anglais)
+* **Dokumente finden und zusammenfassen:** Suchen Sie nach Dateien anhand von Namen, Dateityp, Ordner oder Datum. Antworten enthalten Quellenangaben und Links zu relevanten Textstellen.
+* **KI direkt in Ihren Nextcloud-Apps:** Stellen Sie Fragen zu Kalendern, Aufgaben, Kontakten, E-Mails und Talk-Unterhaltungen, sofern diese Anwendungen freigegeben sind.
+* **Neu in Version 0.3.0:** Unterstützung für Notizen, Deck, Lesezeichen, Formulare, Tabellen und Kollektive unter Nextcloud 32 bis 35.
+* **Von Antworten zu konkreten Aktionen:** Mit einem Fadenstack-Server können Sie Markdown- und Textdateien erstellen und bearbeiten sowie, bei entsprechenden Berechtigungen, Termine, Aufgaben und Kontakte verwalten und E-Mail-Entwürfe erstellen.
+* **Sie behalten die Kontrolle:** Jede Änderung erfordert Ihre ausdrückliche Freigabe.
+* **Transparente KI-Kennzeichnung:** Unterstützte KI-generierte Inhalte werden entsprechend gekennzeichnet. Ist eine Kennzeichnung nicht möglich, werden Sie darüber informiert.
 
-Le panneau est disponible en français, allemand, anglais, espagnol et chinois. Aide (en anglais) : https://help.fadenstack.com/agents/nextcloud/
-Politique de confidentialité et conditions (en anglais) : https://fadenstack.com/legal/nextcloud/]]></description>
-	<description lang="zh-hans"><![CDATA[Fadenstack Agent 将 AI 智能体带入 Nextcloud 文件，以面板形式显示在您的文件旁边。
+### Lokale KI in Nextcloud mit Ollama und eigenen Modellen
 
-* **查找与提问：**按名称、类型、文件夹或日期搜索。回答会引用您纳入的文件，并链接到相关段落。
-* **经您审批后写入：**使用 Fadenstack 服务器时，智能体会编写 Markdown 和文本文件，每个文件都需经您允许后才会写入。
-* **AI 标记：**使用 Fadenstack 服务器时，智能体会将其编写的文件标记为 AI 生成，无需标记的文件除外。
-* **带标记的回答：**复制的回答带有 AI 标记。使用自有 AI 服务时，由您的浏览器为其签名。
-* **全部停止：**一个按钮即可停止智能体。使用自有 AI 服务时，这可能需要几秒钟。
+Entscheiden Sie selbst, welche KI Sie einsetzen und wo Ihre Daten verarbeitet werden. Verbinden Sie Nextcloud mit einem lokal ausgeführten KI-Modell über Ollama oder einem anderen OpenAI-kompatiblen KI-Dienst.
 
-**由管理员选择智能体使用哪种 AI。**使用 Fadenstack 服务器时，您的消息、到目前为止的聊天、您纳入的文件文本以及智能体工具读取的内容会发送到该服务器。服务器会将其传给贵组织选择的 AI 模型，并在每次工具调用运行前进行检查。使用自有 AI 服务时，您的消息、到目前为止的聊天以及智能体读取的内容会发送到该服务。
+Für die Nutzung des KI-Assistenten mit lesendem Zugriff benötigen Sie keinen separaten Fadenstack-Server.
 
-如果使用贵组织自己的 AI 服务而不是 Fadenstack 服务器，智能体的功能会更少：它只能读取。[使用自有 AI 服务时可用的功能](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads)（英文）
+### Zentral verwaltete KI für Unternehmen
 
-面板支持中文、英文、德文、西班牙文和法文。帮助（英文）：https://help.fadenstack.com/agents/nextcloud/
-隐私政策和条款（英文）：https://fadenstack.com/legal/nextcloud/]]></description>
-	<version>0.2.0</version>
+Mit einem Fadenstack-Server können Unternehmen KI-Modelle zentral bereitstellen, Zugriffsrechte und Regeln festlegen sowie KI-gestützte Aktionen kontrollieren.
+
+Die Administration bestimmt, welcher KI-Dienst verwendet wird. Ihre Nachrichten, der Gesprächskontext und die vom Agenten gelesenen Inhalte werden an den eingerichteten KI-Dienst beziehungsweise den Fadenstack-Server übermittelt.
+
+### Erste Schritte und weiterführende Informationen
+
+* [Lokale KI in Nextcloud mit Ollama und eigenen Modellen nutzen](https://fadenstack.com/de/articles/ki-in-nextcloud/)
+* [Fadenstack für Nextcloud](https://fadenstack.com/de/agents/nextcloud/)
+* [Installation und Dokumentation](https://help.fadenstack.com/de/agents/nextcloud/)
+* [Funktionsumfang mit einem eigenen KI-Dienst](https://help.fadenstack.com/de/agents/nextcloud/own-ai/)
+* [Datenschutz und Nutzungsbedingungen](https://fadenstack.com/de/legal/nextcloud/)
+
+Verfügbar auf Deutsch, Englisch, Spanisch, Französisch und Chinesisch.]]></description>
+	<description lang="es"><![CDATA[Use su propia IA directamente en Nextcloud. Fadenstack Agent es un asistente de IA de código abierto. Le ayuda a encontrar información, resumir documentos y revisar correos. También le ayuda a consultar su calendario y a trabajar con sus aplicaciones de Nextcloud, sin salir de su espacio de trabajo.
+
+Conecte un modelo de IA local mediante Ollama u otro servicio de IA compatible. También puede usar un servidor Fadenstack para una IA gestionada de forma centralizada y acciones aprobadas.
+
+### Más que un chatbot de IA
+
+* **Encontrar y resumir documentos:** busque archivos por nombre, tipo, carpeta o fecha. Las respuestas citan el archivo de origen y enlazan a los pasajes relevantes.
+* **Trabajar con sus aplicaciones de Nextcloud:** pregunte por Calendario, Tareas, Contactos, Correo y Talk, si su administrador las ha activado.
+* **Nuevo en 0.3.0:** consulte información de Notas, Deck, Marcadores, Formularios, Tablas y Cuadernos, en Nextcloud 32 a 35.
+* **De las respuestas a las acciones:** con un servidor Fadenstack, cree y actualice archivos Markdown y de texto. Si su administrador lo permite, gestione eventos, tareas y contactos, y prepare borradores de correo.
+* **Mantenga el control:** cada cambio requiere su aprobación individual.
+* **Transparencia de la IA:** el contenido generado por IA compatible se marca. Si no se puede añadir una marca, se le informa claramente.
+
+### IA local con Ollama o sus propios modelos
+
+Use el servicio de IA que prefiera. Conecte un modelo de Ollama que se ejecute localmente u otro servicio de IA compatible con OpenAI.
+
+No necesita un servidor Fadenstack aparte para la asistencia de IA de solo lectura.
+
+Para las organizaciones, un servidor Fadenstack añade modelos de IA gestionados de forma centralizada, acceso controlado a las herramientas y operaciones de escritura aprobadas.
+
+Su administrador determina qué servicio de IA se usa. Sus mensajes, el contexto de la conversación y el contenido consultado los procesa el servicio configurado.
+
+[Descubra cómo usar IA local en Nextcloud con Ollama (en inglés)](https://fadenstack.com/articles/nextcloud-ai-local-models/)
+
+### Recursos
+
+* [Fadenstack para Nextcloud](https://fadenstack.com/es/agents/nextcloud/)
+* [Instalación y documentación (en inglés)](https://help.fadenstack.com/agents/nextcloud/)
+* [Funciones compatibles con su propio servicio de IA (en inglés)](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads)
+* [Privacidad y condiciones (en inglés)](https://fadenstack.com/es/legal/nextcloud/)
+
+Disponible en español, inglés, alemán, francés y chino.]]></description>
+	<description lang="fr"><![CDATA[Utilisez votre propre IA directement dans Nextcloud. Fadenstack Agent est un assistant IA open source. Il vous aide à trouver des informations, à résumer des documents et à examiner des e-mails. Il vous aide aussi à parcourir votre agenda et à travailler avec vos applications Nextcloud, sans quitter votre espace de travail.
+
+Connectez un modèle d’IA local via Ollama ou un autre service d’IA compatible. Vous pouvez aussi utiliser un serveur Fadenstack pour une IA gérée de manière centralisée et des actions approuvées.
+
+### Plus qu’un chatbot IA
+
+* **Trouver et résumer des documents :** recherchez des fichiers par nom, type, dossier ou date. Les réponses citent le fichier source et renvoient aux passages pertinents.
+* **Travailler avec vos applications Nextcloud :** posez des questions sur Agenda, Tâches, Contacts, Mail et Talk, si votre administrateur les a activées.
+* **Nouveau dans 0.3.0 :** consultez les informations de Notes, Deck, Favoris, Forms, Tableaux et Collectifs, sur Nextcloud 32 à 35.
+* **Des réponses aux actions :** avec un serveur Fadenstack, créez et modifiez des fichiers Markdown et texte. Si votre administrateur l’autorise, gérez des événements, des tâches et des contacts, et préparez des brouillons d’e-mail.
+* **Gardez le contrôle :** chaque modification nécessite votre approbation individuelle.
+* **Transparence de l’IA :** le contenu généré par IA pris en charge est marqué. Si une marque ne peut pas être ajoutée, vous en êtes clairement informé.
+
+### IA locale avec Ollama ou vos propres modèles
+
+Utilisez le service d’IA de votre choix. Connectez un modèle Ollama exécuté localement ou un autre service d’IA compatible OpenAI.
+
+Aucun serveur Fadenstack séparé n’est nécessaire pour une assistance IA en lecture seule.
+
+Pour les organisations, un serveur Fadenstack ajoute des modèles d’IA gérés de manière centralisée, un accès encadré aux outils et des opérations d’écriture approuvées.
+
+Votre administrateur détermine le service d’IA utilisé. Vos messages, le contexte de la conversation et le contenu consulté sont traités par le service configuré.
+
+[Découvrez comment utiliser une IA locale dans Nextcloud avec Ollama (en anglais)](https://fadenstack.com/articles/nextcloud-ai-local-models/)
+
+### Ressources
+
+* [Fadenstack pour Nextcloud](https://fadenstack.com/fr/agents/nextcloud/)
+* [Installation et documentation (en anglais)](https://help.fadenstack.com/agents/nextcloud/)
+* [Fonctions prises en charge avec votre propre service d’IA (en anglais)](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads)
+* [Confidentialité et conditions (en anglais)](https://fadenstack.com/fr/legal/nextcloud/)
+
+Disponible en français, anglais, allemand, espagnol et chinois.]]></description>
+	<description lang="zh-hans"><![CDATA[在 Nextcloud 中直接使用您自己的 AI。Fadenstack Agent 是一款开源 AI 助手，可帮助您查找信息、总结文档和查看邮件。它还能帮助您浏览日历、使用您的 Nextcloud 应用，无需离开您的工作区。
+
+通过 Ollama 或其他兼容的 AI 服务连接本地 AI 模型。您也可以使用 Fadenstack 服务器，获得集中管理的 AI 和经批准的操作。
+
+### 不只是 AI 聊天机器人
+
+* **查找和总结文档**：按名称、类型、文件夹或日期搜索文件。回答会引用源文件并链接到相关段落。
+* **使用您的 Nextcloud 应用**：管理员启用后，可询问日历、任务、联系人、邮件和 Talk 中的内容。
+* **0.3.0 新增**：在 Nextcloud 32 至 35 上浏览笔记、看板、书签、表单、表格和知识库中的信息。
+* **将回答转化为操作**：使用 Fadenstack 服务器时，可创建和更新 Markdown 和文本文件。如果管理员允许，还可管理日程、任务和联系人，并准备邮件草稿。
+* **由您掌控**：每项更改都需要您单独批准。
+* **AI 透明度**：受支持的 AI 生成内容会被标记。如果无法添加标记，会明确告知您。
+
+### 使用 Ollama 或您自己的模型运行本地 AI
+
+使用您选择的 AI 服务。连接本地运行的 Ollama 模型，或其他兼容 OpenAI 的 AI 服务。
+
+只读 AI 辅助无需单独的 Fadenstack 服务器。
+
+对于组织，Fadenstack 服务器可提供集中管理的 AI 模型、受管控的工具访问和经批准的写入操作。
+
+由管理员决定使用哪个 AI 服务。您的消息、对话上下文和所访问的内容由所配置的服务处理。
+
+[了解如何在 Nextcloud 中通过 Ollama 使用本地 AI（英文）](https://fadenstack.com/articles/nextcloud-ai-local-models/)
+
+### 资源
+
+* [适用于 Nextcloud 的 Fadenstack](https://fadenstack.com/zh/agents/nextcloud/)
+* [安装和文档（英文）](https://help.fadenstack.com/agents/nextcloud/)
+* [使用您自己的 AI 服务时支持的功能（英文）](https://help.fadenstack.com/agents/nextcloud/own-ai/#the-agent-only-reads)
+* [隐私政策和条款（英文）](https://fadenstack.com/zh/legal/nextcloud/)
+
+提供中文、英文、德文、西班牙文和法文版本。]]></description>
+	<version>0.3.0</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author homepage="https://fadenstack.com/impressum/">Emagin8 UG (haftungsbeschränkt) (Fadenstack)</author>
 	<namespace>FadenstackAgent</namespace>
@@ -89,11 +185,11 @@ Politique de confidentialité et conditions (en anglais) : https://fadenstack.c
 	<website>https://fadenstack.com</website>
 	<bugs>https://github.com/fadenstack/faden-agent-nextcloud/issues</bugs>
 	<repository type="git">https://github.com/fadenstack/faden-agent-nextcloud</repository>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/store/cover.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/index/drawer.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/ask/card.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/marks/front-matter.png</screenshot>
-	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/v0.2.0/docs/help/pages/images/store/own-ai-settings-window.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/store/1-answers.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/store/2-passage.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/store/3-approval.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/store/4-apps.png</screenshot>
+	<screenshot>https://raw.githubusercontent.com/fadenstack/faden-agent-nextcloud/main/docs/store/5-own-ai.png</screenshot>
 	<dependencies>
 		<php min-version="8.2"/>
 		<nextcloud min-version="31" max-version="35"/>

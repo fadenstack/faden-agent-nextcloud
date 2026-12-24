@@ -10,6 +10,8 @@ server and the models your organisation offers there.
 
 - Find files by name, type, folder or date: "Find the latest supplier contract".
 - Ask about a file you include: "What is the notice period?" The answer shows the passage and links to it.
+- Ask about your notes, Deck cards, bookmarks, forms, tables and Collectives pages, if your administrator turned these
+  apps on. The agent only reads there.
 - Have it write a summary, notes or a draft as a `.md` or `.txt` file, or update one. You see the whole text before
   anything is saved, and you allow each change.
 - See where an answer or a file came from: what the agent writes is marked as made by AI, unless it needs no mark

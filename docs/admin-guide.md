@@ -115,17 +115,17 @@ Indexed content search is optional. Detection requires `fulltextsearch` and
 indexed Files provider reported by the public FullTextSearch manager. An installed
 app alone is insufficient. The authenticated `/search/capabilities` endpoint and
 `nc_search_content` report status. Verify your native platform's permissions and
-active access-control rules before offering it. The app additionally reauthorizes
-each result and probes current storage read access before exposing excerpts.
-The positive provider contract has unit coverage; a configured live platform was
-not available in these pilot deployments and remains a deployment acceptance check.
+active access-control rules before offering it. The app additionally
+reauthorizes each result and probes current storage read access before it
+returns a file. It returns no text from the index. The positive provider
+contract has unit coverage and a live test (see the table).
 
 | Environment | Verified behavior |
 | --- | --- |
 | Nextcloud 35.0.1 / PHP 8.5.11 | Native discovery, creation-date filter, PDF/text passages, security and existing writes; real model workflow |
 | Nextcloud 31.0.14 / PHP 8.3.30 | Same native discovery/passages/security/writes; creation-date filter explicitly unavailable |
 | Nextcloud 32–34 | Declared compatible range; complete runtime matrix pending; creation-date filtering conservatively unavailable |
-| Native Files full-text platform | Contract and negative capability tests; live configured-platform validation pending |
+| Native Files full-text platform | Contract and negative capability tests; live test on Nextcloud 35 with Elasticsearch 9.2.2 on 24 December 2026 |
 
 Files the agent creates or replaces receive signed origin metadata by default:
 the native app requests a signature over the content's hash, never its text, and

@@ -1,8 +1,8 @@
 # AI marks
 
 What the agent writes is marked as made by AI, so that you and others can tell. A file it saves carries a signed
-record in Nextcloud, a Markdown file also shows the mark at its top, and formatted text you copy out of the chat
-carries an embedded mark. Keep these marks when you edit or pass the text on.
+record in Nextcloud, and a Markdown file also shows the mark at its top. Formatted text you copy with the panel's copy
+button carries an embedded mark. Keep these marks when you edit or pass the text on.
 
 ![A summary the agent wrote, open in Nextcloud Text: the FRONT MATTER box with ai-generated: true and the ai-record-id above the text](images/marks/front-matter.png)
 
@@ -52,15 +52,18 @@ carries no AI mark** is on in the settings (the gear in the panel's header).
 ## In answers you copy
 
 When you copy an answer with its copy button, the copied formatted text carries an embedded AI mark with the record's
-number. It is an attribute and a title in the text's HTML. Some programs show the title as a tooltip. Plain text is
-copied as it is, and code is not marked. Of the editors tested, TinyMCE and CKEditor 5 keep the mark when you paste,
-and Gmail keeps its title; Outlook on the web, Lexical, ProseMirror, Quill, Slate and Tiptap drop it; Word and the
+number. Text you select and copy yourself, for example with Ctrl+C, carries none. The mark is an attribute and a title
+in the text's HTML. Plain text is copied as it is, and code is not marked. Of the editors tested, TinyMCE and CKEditor 5
+keep the mark when you paste, and Gmail keeps its title. Outlook on the web, Lexical, ProseMirror, Quill, Slate and Tiptap drop it. Word and the
 Outlook app are not tested. Do not rely on the mark after a paste.
 
-If your organisation requires the mark and it cannot be added, nothing is copied and the panel says **Not copied:
-this answer could not be marked as AI-generated, and your organisation requires it.**
+With a Fadenstack server, nothing is copied while the mark cannot be added. The panel then says **Not copied: it could
+not be marked as AI-generated. Try again later.**
 
-With an own AI service, your browser signs the record, not a Fadenstack server. If that fails, the copy is still offered, and the panel notes that it has no AI mark. See [Marks on copied answers](own-ai.md#marks-on-copied-answers).
+If marking is switched off on the Fadenstack server, or was never set up, the answer is copied without a mark. The
+panel then shows a note.
+
+With an own AI service, your browser signs the record. If that fails, the copy is still offered, and the panel notes that it has no AI mark. See [Marks on copied answers](own-ai.md#marks-on-copied-answers).
 
 ## In the experimental apps
 

@@ -1,5 +1,22 @@
 # Limitations and unfinished acceptance
 
+## Nextcloud app 0.3.0 (December 2026)
+
+The CHANGELOG lists the other limits of 0.3.0. These adversarial tests across the app's tools have run:
+
+- **The Fadenstack SDK's prompt-injection suite, against the app's tools:** passed on 24 December 2026, 219 of 219
+  tests.
+- **The fault tests in `tests/unit/`:** the nine of 0.2.0, listed below, and three new ones: `answer-end.test.ts`,
+  `runtime-unreachable.test.ts` and `copy-unmarked.test.ts`. They passed on 24 December 2026.
+- **The four fault scripts in `tests/integration/`:** passed on 24 December 2026, on Nextcloud 35 with PostgreSQL.
+
+### Limits the fault tests showed
+
+- If erasing a deleted person's lease rows fails, it is not retried. The rows expire within 30 seconds. This limit of
+  0.2.0 still holds.
+- No longer a limit: an answer that stops before its end shows "The answer broke off. Try again." That includes a
+  stream without `[DONE]` or a finish reason, and an early end such as `length`.
+
 ## 0.2.0 (December 2026)
 
 The CHANGELOG lists the other limits of 0.2.0. The adversarial tests across the app's tools have run:
@@ -148,9 +165,9 @@ document ID/name is rejected rather than attaching the file selected behind it.
 - Parsed content remains bounded to the existing formats, bytes/pages/characters.
   Matches beyond processed text cannot be counted or assigned source locations.
 - Cross-document indexed search requires an existing supported native Files
-  full-text platform. None is installed in the pilots; missing capability and the
-  positive contract are tested, but a configured platform is not verified live.
-  Index metadata/comments can also match; verify facts in document contents.
+  full-text platform. It returns files, not passages. It was tested live with
+  Elasticsearch 9.2.2 on Nextcloud 35, on 24 December 2026. Index
+  metadata/comments can also match; verify facts in document contents.
 - Creates use native atomic no-overwrite PUT and a one-use verified receipt.
   Parent reauthorization and receipt verification are separate requests, not a
   distributed transaction around folder renames or storage I/O. On failure,

@@ -10,7 +10,8 @@ Modell, das er verwendet:
 
 - Ihre Nachricht und der bisherige Chat;
 - die Datei oder der Ordner, den Sie aufgenommen haben: Name und Details, bei einer Datei auch ihr Text;
-- was die Tools des Agenten beim Antworten lesen: Dateinamen, Ordner, Textstellen und Listen.
+- was die Tools des Agenten beim Antworten lesen: Dateinamen, Ordner, Textstellen und Listen;
+- was sie in den weiteren Nextcloud-Apps lesen, die Ihr Administrator eingeschaltet hat.
 
 Der Server sieht außerdem jeden Tool-Aufruf **bevor** er läuft, mit dem, was dem Tool übergeben wird (bei einer
 Änderung der ganze Text, der geschrieben werden soll), damit die Regeln Ihrer Organisation ihn erlauben oder
@@ -38,7 +39,9 @@ ablehnen können.
 - **Ein Protokoll der Arbeit des Agenten**: welche Anfragen er wann an den Server gestellt hat, welche Tools liefen,
   und Fehler, nie Ihre Nachrichten, die Antworten, Dateiinhalte oder was ein Tool bekommen hat. Es liegt in Ihrem
   Browser für Ihr Konto, mit höchstens 500 Einträgen; Einträge, die älter als 7 Tage sind, werden gelöscht, wenn
-  der Agent das nächste Mal hineinschreibt. Die ersten Einträge nach dem Öffnen der Seite entstehen, bevor der
+  der Agent das nächste Mal hineinschreibt. Mit einem Fadenstack-Server löscht das Update auf 0.3.0 oder eine
+  Änderung der Serveradresse das frühere Protokoll ungeöffnet.
+  Die ersten Einträge nach dem Öffnen der Seite entstehen, bevor der
   Agent weiß, wer angemeldet ist; sie gehen in ein Protokoll dieses Browsers ohne Person. **Problem melden**
   kopiert die letzten Einträge des Protokolls für Ihre IT.
 
@@ -66,8 +69,13 @@ Browser**:
 1. Öffnen Sie die Einstellungen (das Zahnrad in der Kopfzeile des Panels).
 2. Wählen Sie **Chat exportieren**.
 
-Sie erhalten den Chat als Markdown-Datei, als KI-generiert gekennzeichnet. Verlangt Ihre Organisation diese
-Kennzeichnung und lässt sie sich nicht anbringen, wird der Chat nicht gespeichert, und das Panel sagt es.
+Sie erhalten den Chat als Markdown-Datei, als KI-generiert gekennzeichnet. Mit einem Fadenstack-Server wird der Chat
+nicht gespeichert, solange sich die Kennzeichnung nicht anbringen lässt, und das Panel sagt es. Versuchen Sie es später
+noch einmal.
+
+Ist die Kennzeichnung auf dem Fadenstack-Server ausgeschaltet oder nicht eingerichtet, wird die Datei ohne
+Kennzeichnung gespeichert. Mit einem eigenen KI-Dienst geschieht dasselbe, wenn Ihr Browser nicht signieren kann. In beiden Fällen
+zeigt das Panel einen Hinweis.
 
 ## Was Nextcloud speichert {#what-nextcloud-keeps}
 

@@ -56,12 +56,15 @@ tool mode. Each release of the app also carries the file as `nextcloud-agent-<ve
 The administrator then gives people access to the agent and allows the Nextcloud address to call the server from
 the browser.
 
+After the update to Nextcloud app 0.3.0, the administrator imports the definition again. It now has 41 tools.
+
 ### Other Nextcloud apps {#other-apps}
 
 The agent works in Files. Under **Other Nextcloud apps** on the same settings page, the Nextcloud administrator can
-also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there is off until it is turned on.
+also let it work in Calendar, Tasks, Contacts, Mail and Talk, and let it read Notes, Deck, Bookmarks, Forms, Tables and
+Collectives. Everything there is off until it is turned on.
 
-![Other Nextcloud apps in the administration settings: a card each for Calendar, Tasks and Contacts with the switches to read and to propose changes, the calendars, task lists or address books, and Normal or Protected data](images/start/other-apps.png)
+![Other Nextcloud apps in the administration settings: a card each for Calendar, Tasks and Contacts with the switches to read and to propose changes, the calendars, task lists or address books, and Normal or Protected data](images/start/reads-en-top.png)
 
 - For each app: **The agent may read in …**, and separately **The agent may propose changes in …**. Each change still
   waits for the person's approval.
@@ -85,14 +88,39 @@ also let it work in Calendar, Tasks, Contacts, Mail and Talk. Everything there i
 ??? info "More about the administrator's settings"
     - Each person's access to Nextcloud always comes from their own Nextcloud session. The app stores no
       administrator password and no shared account.
-    - **Experimental: development mode** is off by default. It is for testing only, never for production: it unlocks
-      tools for the Nextcloud apps not listed under Other Nextcloud apps, where the agent only reads, and for outside
-      workflow services, where it writes only new, inactive drafts with an AI mark and starts no workflow. See
+    - **Experimental: development mode** is off by default. It is for testing only, never for production. See
       [Product information](product-information.md), and before you test it,
       [Test the experimental apps](experimental-apps.md).
+    - Development mode unlocks tools for Whiteboard and Flow, where the agent only reads, and file tools that create
+      folders and copy, move or share files.
+    - It also unlocks outside workflow services. There the agent writes only new, inactive drafts with an AI mark, and
+      starts no workflow.
     - Disabling or removing the app erases its records of the agent's changes and the keys people stored for outside
       workflow services (see [Your data](your-data.md)). The organisation's settings stay. To remove the app and keep
       them, use `occ app:remove --keep-data fadenstack_agent`.
+
+### Apps the agent only reads {#reading-apps}
+
+Notes, Deck, Bookmarks, Forms, Tables and Collectives have one switch each: **The agent may read in …**. There is no
+switch for changes. The update to Nextcloud app 0.3.0 switches these apps off, also those that development mode
+had turned on.
+
+![Further down: the cards for Notes, Deck, Bookmarks and Forms, each marked Read only, with the switch to read and personal in the field](images/start/reads-en-notes.png)
+
+![At the end: the cards for Forms, Tables and Collectives, each marked Read only, and the Save button](images/start/reads-en-forms.png)
+
+- In the field under the switch, enter `personal` for what each person can see in that app. For Deck, Tables and
+  Collectives, you can narrow it with board, table or collective IDs, separated by commas.
+- **Kind of data** works as for the other apps.
+- A rule that limits the agent to one folder in Files does not limit Notes or Collectives. They have their own switch.
+- **Versions:** when another version is installed, the card shows **Version not supported**, and the agent does not
+  work in that app. "From" means up to the next major version.
+    - Notes: 5.0.2 or later 5.0, and from 6.1.0
+    - Deck: 1.16.9, 1.17.8, 1.18.7 or 1.19.0, or later in the same line
+    - Bookmarks: from 16.2.8 in 16.2, and from 17.0.0 in 17.0
+    - Forms: from 5.3.11
+    - Tables: 1.0.10 or later 1.0, and from 2.4.0
+    - Collectives: from 4.7.1
 
 ## When it does not work
 

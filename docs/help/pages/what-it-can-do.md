@@ -2,7 +2,8 @@
 
 The agent works in your Nextcloud Files. It finds and reads files, answers questions about them, and creates or
 updates text files after you allow each change. If your administrator turned them on, it also works in Calendar,
-Tasks, Contacts, Mail and Talk. This page lists its tools and its limits.
+Tasks, Contacts, Mail and Talk, and reads Notes, Deck, Bookmarks, Forms, Tables and Collectives. This page lists its
+tools and its limits.
 
 With an own AI service, the agent only reads. See the table in [Your own AI](own-ai.md#the-agent-only-reads).
 
@@ -15,7 +16,7 @@ With an own AI service, the agent only reads. See the table in [Your own AI](own
 | List what is in the folder you included | No |
 | Read the file you included, or a file it found | No |
 | Find passages in one document, with the page or line | No |
-| Search the contents of your files, where Nextcloud has a full-text index | No |
+| Find files by their contents, where Nextcloud has a full-text index | No |
 | Create a `.md` or `.txt` file | **Yes, every time** |
 | Replace the text of a `.md` or `.txt` file | **Yes, every time** |
 
@@ -46,6 +47,9 @@ in the calendars, address books, mail accounts and conversations your administra
 | Send a draft | **Yes, every time**, and only while **Send for me** is on |
 | Read a Talk conversation you take part in, without marking it as read | No |
 | Post a message in a Talk conversation | **Yes, every time**, and only while **Send for me** is on |
+
+To ask about a Talk conversation, paste its link into your message. The agent cannot list your conversations or find
+one by its name. It also does not know which one you have open.
 
 ![The card for a new event: title Supplier call, start and end in UTC, the description the agent wrote, Allow and Deny](images/apps/calendar-card.png)
 
@@ -82,6 +86,31 @@ for you to send yourself, and does not post in Talk.
 - **Agent actions** lists the changes the agent made in these apps. They have no Undo: use the app itself to change
   them back.
 
+## Apps it only reads {#read-apps}
+
+If your administrator turned them on, the agent reads in these apps, on Nextcloud 32 to 35. It changes nothing there.
+It asks each app with your own Nextcloud session, so it sees no more than you can open.
+
+| App | The agent reads | It does not read |
+|---|---|---|
+| Notes | The 50 notes changed last, a title search or one category: title, category, date, favourite. A note's text. Notes shared into your Notes folder too | The text of a note shared with download turned off |
+| Deck | The boards Deck lists for you and their lists. Up to 50 cards of a board or one list: title, due date, done, labels, the people assigned. A card's text | Board members, comments, attachments, archived cards |
+| Bookmarks | 50 at a time, newest first, or the app's search: title, address, tags, date added. Shared folders too | A user name and password in an address or title. The page behind the address |
+| Forms | Your forms, forms shared with you and listed forms open to everyone: title, state, end date, questions and options | Answers and their number. Who a form is shared with |
+| Tables | The tables the app lists for you: columns, and up to 100 rows at a time | A view shared on its own |
+| Collectives | Your collectives: the 100 pages changed last or a title search. A page's text | Pages in the trash. A collective shared by one page only. Text with download turned off |
+
+- **Names of people** in Deck and Tables are the names the app shows. For some, that is their user name.
+- **Protected data:** with your administrator's rules for protected content, the agent leaves out such notes and pages,
+  titles included. A full list says how many it left out; a search does not.
+- **Deck:** a list with more than 50 cards cannot be read to the end.
+- **Forms:** of a form over 50,000 characters, it reads only the first questions.
+- **Tables:** a cell over 50,000 characters is cut.
+
+![Tables with the table Pantry stock and the Fadenstack Agent panel beside it. Asked about star anise, the agent reads the table and answers 31](images/apps/reads-tables.png)
+
+![Collectives with the page Lantern rules and the Fadenstack Agent panel beside it. Asked about spare wicks, the agent quotes the page and names its source](images/apps/reads-collectives.png)
+
 ## What it works on
 
 - Your own Files: what you can open in Nextcloud, including files others shared with you. A file shared with you
@@ -101,8 +130,8 @@ for you to send yourself, and does not post in Talk.
 - **Sizes:** text files up to 2 MiB and PDFs up to 10 MiB; it reads up to 50,000 characters and 50 pages of one file.
   What it writes is up to 256 KiB.
 - **Time for a PDF:** reading a PDF stops after 10 seconds at the latest, with a message. **Stop** ends it at once.
-- **Search in file contents** needs Nextcloud's full-text search. Without it, the agent says so; it does not search
-  file names instead without telling you.
+- **Search in file contents** needs Nextcloud's full-text index. It can miss locked files, and new or changed ones
+  until the index is updated.
 - **"Latest"** means last changed, not a date written in the document.
 - **Per message:** at most 30 tool calls and 10 changes. A file you included stays valid for one hour, and a card
   waits up to ten minutes.
@@ -112,10 +141,9 @@ for you to send yourself, and does not post in Talk.
 
 ??? info "More about the experimental setting"
     Your administrator can switch on **Experimental: development mode** for testing. With further settings it lets the
-    agent read further Nextcloud apps (such as Deck, Tables, Notes and Forms), create folders, copy, move and share
-    files, and save drafts in outside workflow services. In those apps the agent only reads; in a workflow service it
-    writes only new, inactive workflow drafts (also as a copy of an existing workflow), which carry an AI mark, and
-    starts no workflow. These tools are untested and may change. It is not meant for everyday work. Administrators who
+    agent read Whiteboard and Flow, create folders, copy, move and share files, and save drafts in outside workflow
+    services. In Whiteboard and Flow the agent only reads. In a workflow service, it writes only new, inactive workflow
+    drafts, also as a copy of an existing workflow. They carry an AI mark, and the agent starts no workflow. These tools are untested and may change. It is not meant for everyday work. Administrators who
     test it:
     [Test the experimental apps](experimental-apps.md). The
     [Product information](product-information.md) page describes it.

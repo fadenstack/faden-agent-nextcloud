@@ -8,7 +8,7 @@ With an own AI service:
 
 - Answers come from the service your administrator chose. The panel names that service.
 - The agent only reads. It creates, changes, moves and deletes nothing, and it sends no mail or chat message.
-- An answer you copy out of the panel is marked as made with AI. See [AI marks](ai-marks.md) and [Marks on copied answers](#marks-on-copied-answers).
+- An answer you copy with the panel's copy button is marked as made with AI. Text you select and copy yourself is not. See [AI marks](ai-marks.md) and [Marks on copied answers](#marks-on-copied-answers).
 - You can remove the records of these marks and their key under **Your data in this browser**, in the panel's settings. See [Your data](your-data.md#your-data-in-this-browser).
 
 Fadenstack's other agents can work with an AI of your own: the browser agent, the Office add-ins and the desktop app. See [The browser agent](../../use/browser-agent.md) and [The Office add-ins](../../use/office-add-ins.md).
@@ -29,7 +29,9 @@ The **Kind of server** can be OpenAI-compatible (other), OpenAI, Azure OpenAI, O
 
 - You are a Nextcloud administrator.
 - You have an OpenAI-compatible AI service and its address.
-- Nextcloud itself is opened on HTTPS. On a plain-http Nextcloud address, the panel refuses every question, and **Check the connection** does not run.
+- By default, Ollama can only be reached from its own computer. For Ollama on another computer, or Nextcloud in a container, set `OLLAMA_HOST`, for example to `0.0.0.0:11434`.
+- If you open Ollama to the network this way, limit who can reach it. Keep it off the internet unless a sign-in protects it.
+- Nextcloud itself is opened on HTTPS. On a plain-http Nextcloud address, the panel does not work, and **Check the connection** does not run.
 
 ??? info "More about HTTPS"
     This is about the address of Nextcloud, not of the AI service. For a test on one computer, the development mode allows http on a localhost address: `occ config:app:set fadenstack_agent development --value=1`. It also turns on features that are not released, so do not use it in production.
@@ -39,7 +41,7 @@ The **Kind of server** can be OpenAI-compatible (other), OpenAI, Azure OpenAI, O
 ![The agent's settings with Own AI service chosen: Ollama at https://ai.example.internal/v1, the model qwen3:4b, 3 answers at the same time](images/own-ai/own-ai-settings.png)
 
 1. Open **Administration settings → Additional settings → Fadenstack Agent**.
-2. Under **Which AI the agent uses**, choose **Own AI service**. The agent switches when you save.
+2. Under **Which AI the agent uses**, choose **Own AI service**. The agent switches when you save. If **Enable integration** is already on, turn it off first. Then you can save before you choose a model.
 3. Enter the **AI service address** and choose the **Kind of server**. The address is OpenAI-compatible and usually ends in `/v1`.
 4. Enter the **API key** if the service needs one.
 5. Set **Answers at the same time**. Turn on **Allow local addresses** or **Allow plain http** if your service needs it: see [Addresses](#addresses).
@@ -62,26 +64,67 @@ People see the change after they reload their open Nextcloud pages.
 
 ## What goes to the service
 
-People's questions go to your AI service. So do the names of files and folders that the agent finds or lists for them. The same goes for the file contents, mails, chats, calendar entries, contacts and tasks it reads for them. Each question also carries the person's time zone and local time.
+People's questions go to your AI service. So do the names of files and folders that the agent finds or lists for them. The same goes for the file contents, mails, chats, calendar entries, contacts and tasks it reads for them. It also goes for what the agent reads in Notes, Deck, Bookmarks, Forms, Tables and Collectives: see [Apps it only reads](what-it-can-do.md#read-apps). Each question also carries the person's time zone and local time.
 
 Name the service in your organisation's privacy policy.
 
-## The agent only reads
+## What works in which app {#the-agent-only-reads}
 
-Changes, sending, undo and the experimental apps need a Fadenstack server.
+With an own AI service, set up by your administrator, the agent only reads. Changes, sending, undo and the experimental apps need a Fadenstack server. The numbers lead to the notes.
 
-| Feature | Fadenstack server | Own AI service (set by your administrator) |
+<div class="fs-compare" markdown>
+<table>
+<thead>
+<tr><th scope="col" rowspan="2">App</th><th scope="colgroup" colspan="2">Read</th><th scope="colgroup" colspan="2">Change or send</th></tr>
+<tr><th scope="col">With server</th><th scope="col">Own AI</th><th scope="col">With server</th><th scope="col">Own AI</th></tr>
+</thead>
+<tbody>
+<tr><th scope="row">Files</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-1" aria-label="Note 1">1</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-1" aria-label="Note 1">1</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-5" aria-label="Note 5">5</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a></td></tr>
+<tr><th scope="row">Calendar</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-4" aria-label="Note 4">4</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a></td></tr>
+<tr><th scope="row">Tasks</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-4" aria-label="Note 4">4</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a></td></tr>
+<tr><th scope="row">Contacts</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-4" aria-label="Note 4">4</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a></td></tr>
+<tr><th scope="row">Mail</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-6" aria-label="Note 6">6</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a></td></tr>
+<tr><th scope="row">Talk</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-2" aria-label="Note 2">2</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-6" aria-label="Note 6">6</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a></td></tr>
+<tr><th scope="row">Notes</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td></tr>
+<tr><th scope="row">Deck</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td></tr>
+<tr><th scope="row">Bookmarks</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td></tr>
+<tr><th scope="row">Forms</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td></tr>
+<tr><th scope="row">Tables</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td></tr>
+<tr><th scope="row">Collectives</th><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-3" aria-label="Note 3">3</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-7" aria-label="Note 7">7</a></td></tr>
+<tr><th scope="row">Whiteboard</th><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td></tr>
+<tr><th scope="row">Flow</th><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td></tr>
+<tr><th scope="row">Windmill</th><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td></tr>
+<tr><th scope="row">n8n</th><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td><td><span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-9" aria-label="Note 9">9</a></td></tr>
+</tbody>
+</table>
+</div>
+
+| Function | With server | Own AI |
 |---|---|---|
-| Find and read files; read Calendar, Tasks, Contacts, Mail and Talk if turned on | Yes | Yes |
-| Create or replace `.md` and `.txt` files | Yes | No |
-| Create, change or delete events, tasks and contacts; save mail drafts | If writing is turned on | No |
-| Send mail drafts or post in Talk with **Send for me (preview)** | If your administrator allows sending | No |
-| Undo and redo | If the history is on | No |
-| [Experimental apps](experimental-apps.md), for testing only | If **Experimental: development mode** is on | No |
-| AI marks | On what the agent writes and on copied answers, signed by the server | Only on copied answers, if the browser can sign them |
-| Rules from your organisation: tool modes, time-limited permissions, turning the agent off for everyone | Yes | No. Your administrator can turn the agent off in Nextcloud. |
-| Personal data masked before the model sees it | If your organisation turns it on | No. Nextcloud passes it on unchanged. |
-| Records of requests, tool calls and approvals | Yes | No Fadenstack records. Nextcloud's log gets no content. The service's operator decides what it keeps. |
+| Undo and redo | <span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-10" aria-label="Note 10">10</a> | <span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a> |
+| AI mark on copied answers | <span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-11" aria-label="Note 11">11</a> | <span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-12" aria-label="Note 12">12</a> |
+| AI mark on what the agent writes | <span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-11" aria-label="Note 11">11</a> | <span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-8" aria-label="Note 8">8</a> |
+| Rules from your organisation | <span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-13" aria-label="Note 13">13</a> | <span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-13" aria-label="Note 13">13</a> |
+| Personal data masked before the model sees it | <span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-14" aria-label="Note 14">14</a> | <span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-14" aria-label="Note 14">14</a> |
+| Records of requests, tool calls and approvals | <span class="fs-yes" role="img" aria-label="Yes">✓</span> <a href="#note-15" aria-label="Note 15">15</a> | <span class="fs-no" role="img" aria-label="No">✗</span> <a href="#note-15" aria-label="Note 15">15</a> |
+
+| No. | Note |
+|---|---|
+| <span id="note-1">1</span> | Finds files, and reads text, Markdown, CSV and JSON files and PDFs with text in them. One file or folder per message. The search in file contents needs Nextcloud's full-text index. |
+| <span id="note-2">2</span> | If your administrator turned the app on. Only the calendars, address books, mail accounts and conversations your administrator named. |
+| <span id="note-3">3</span> | If your administrator turned the app on, on Nextcloud 32 to 35. See [Apps it only reads](what-it-can-do.md#read-apps). |
+| <span id="note-4">4</span> | Creates, changes or deletes events, tasks and contacts, if your administrator allows changes. Each change waits for your **Allow**. |
+| <span id="note-5">5</span> | Creates and replaces `.md` and `.txt` files. Each change waits for your **Allow**. |
+| <span id="note-6">6</span> | Saves mail drafts, if your administrator allows changes. Sending mail and posting in Talk need **Send for me (preview)**, which your administrator must allow. Each one waits for your **Allow**. |
+| <span id="note-7">7</span> | The agent only reads in this app, also with a Fadenstack server. |
+| <span id="note-8">8</span> | Needs a Fadenstack server. With an own AI service, the agent only reads. |
+| <span id="note-9">9</span> | Experimental, for testing only. Needs a Fadenstack server and **Experimental: development mode**. See [Test the experimental apps](experimental-apps.md). |
+| <span id="note-10">10</span> | If your administrator turned on the history. Only for updates of text files. |
+| <span id="note-11">11</span> | Signed by the server, if marking is set up there. Otherwise a copied answer goes without a mark, and the panel says so. |
+| <span id="note-12">12</span> | If the browser can sign it. Otherwise the panel says that the copy has no mark. |
+| <span id="note-13">13</span> | With a server: tool modes, time-limited permissions, and turning the agent off for everyone. With an own AI service, your administrator can turn the agent off in Nextcloud. |
+| <span id="note-14">14</span> | With a server, if your organisation turns it on. With an own AI service, Nextcloud passes personal data on unchanged. |
+| <span id="note-15">15</span> | With a server, your organisation sets how long records are kept. With an own AI service there are no Fadenstack records. Nextcloud's log gets no content. The service's operator decides what it keeps. |
 
 ## Limits
 
@@ -94,6 +137,7 @@ Changes, sending, undo and the experimental apps need a Fadenstack server.
 
 - Addresses use https by default.
 - Plain http needs **Allow plain http**. It then goes only to the computer Nextcloud runs on or, with local addresses allowed, to the local network.
+- Plain http is not encrypted. Use it only in a network you trust.
 - Local and private addresses need **Allow local addresses**, unless Nextcloud's own `allow_local_remote_servers` allows them.
 - Nextcloud checks certificates with its own certificate store, including certificates you added.
 - Nextcloud does not follow redirects. Its proxy settings apply.
@@ -123,14 +167,14 @@ If SGLang takes the request during the check, the settings no longer name a miss
 
 ## Marks on copied answers
 
-With an own AI service, an answer a person copies out of the panel is marked as made with AI. The copied HTML carries the id of a signed record. Plain text has no place for a mark and stays as it is.
+With an own AI service, an answer a person copies with the panel's copy button is marked as made with AI. The copied HTML carries the id of a signed record. A copy made by hand, for example with Ctrl+C, carries no mark. Plain text has no place for a mark and stays as it is.
 
 The person's browser signs the record, with a key it makes on first use. Neither Nextcloud nor a Fadenstack server signs it.
 
 ??? info "More about the key and the records"
     The browser keeps one key per browser profile, Nextcloud address and Nextcloud user. Clearing the site's data, another browser, another computer or a private window means a new key on first use.
 
-    The browser keeps the signed records and a log of at most 2,000 entries, without content. Removing the data under **Your data in this browser** deletes them and the key. After that, no one can check earlier marks against their records. The next copy makes a new key.
+    The browser keeps the signed records and a log of at most 2,000 entries, without content. Removing the data under **Your data in this browser** deletes them and the key. After that, no one can check earlier marks against their records.
 
     If signing fails, the answer is still shown as made with AI, and the copy is still offered. A copy without its mark gets a note in the panel until the person closes it.
 
@@ -159,8 +203,10 @@ To delete the key, click **Remove key** in the settings before you remove the ap
 
 | You see | What to do |
 |---|---|
+| The panel says "Something went wrong. Try again.", and the address of Nextcloud starts with `http://`. | Trying again does not help. Set up HTTPS for Nextcloud: see [Before you start](#before-you-start). |
 | The panel says: "The agent does not work on this Nextcloud address because it does not use HTTPS. Ask your administrator to set up HTTPS for Nextcloud." | Set up HTTPS for Nextcloud: see [Before you start](#before-you-start). |
 | The panel shows "Too many requests". | Another answer is still running: the person's own, or as many as **Answers at the same time** allows. Try again after 5 seconds. |
 | The settings ask you to save first. | You have unsaved changes. Click **Save**, then load the models or run the check. |
+| The settings say "Choose a model before you turn on the integration." | Load the models, choose one and click **Save**. Then turn on **Enable integration**. |
 | With **LM Studio**, the check shows no context length. | Nothing to do. Nextcloud does not pass LM Studio's own model API. Chat, tools and the model list work as with other kinds. |
 | The settings name a missing step for the text watermark. | See [Text watermark with SGLang](#text-watermark-with-sglang). |

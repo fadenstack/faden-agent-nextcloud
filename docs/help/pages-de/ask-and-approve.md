@@ -91,28 +91,31 @@ die Datei an.
 
 ## Alles stoppen {#stop-everything}
 
-**Alles stoppen** ist die rote Schaltfläche in der Kopfzeile des Panels. Ein Klick, ohne vorherige Rückfrage:
+**Alles stoppen** ist die Schaltfläche mit dem Quadrat in der Kopfzeile des Panels. Ein Klick, ohne vorherige Rückfrage:
 
 - stoppt jede Antwort, die gerade geschrieben wird,
+- stoppt eine Nachricht, die Sie gesendet haben, die aber noch nicht hinausgegangen ist, und legt ihren Text zurück
+  in das Nachrichtenfeld,
 - bricht jede Änderung ab, die auf Ihre Freigabe wartet, sodass nichts davon gespeichert wird,
 - beendet jede zeitlich begrenzte Berechtigung, die der Agent auf dem Server Ihrer Organisation hat.
 
 ![Die Kopfzeile des Panels nach Alles stoppen: die Zeile unter der Schaltfläche, dass ein Chat gestoppt wurde](images/ask/stop-everything.png)
 
-Eine kurze Zeile unter der Schaltfläche sagt, was gestoppt wurde. Nutzen Sie sie, wenn der Agent etwas tut, worum
-Sie nicht gebeten haben.
+Eine kurze Zeile unter der Schaltfläche sagt, was gestoppt wurde. Wurde nur eine solche Nachricht gestoppt, sagt die
+Zeile, dass nichts lief. Nutzen Sie Alles stoppen, wenn der Agent etwas tut, worum Sie nicht gebeten haben.
 
 ## Eine Änderung rückgängig machen {#undo}
 
 Die Schaltfläche **Aktionen des Agenten** in der Kopfzeile listet auf, was der Agent geändert hat. Mit einem eigenen KI-Dienst erscheint sie nicht. Mit einem Fadenstack-Server erscheint sie, wenn Ihr Administrator mindestens eines davon eingeschaltet hat:
 
 - den Verlauf des Agenten,
-- Kalender, Aufgaben, Kontakte, E-Mail oder Talk,
+- Kalender, Aufgaben, Kontakte, E-Mail, Talk, Notizen, Deck, Lesezeichen, Formulare, Tabellen oder Kollektive,
 - **Experimentell: Entwicklungsmodus**.
 
 Ist der Verlauf eingeschaltet, bietet sie bei der Aktualisierung einer Textdatei **Dateiänderung rückgängig machen** und **Dateiänderung wiederholen** an. Jedes Rückgängigmachen oder Wiederholen zeigt eine eigene Karte und braucht **Zulassen**.
 Sie listet auch die Änderungen des Agenten in Kalender, Aufgaben, Kontakte, E-Mail und Talk. Diese lassen sich nicht
-rückgängig machen: Ändern Sie sie in der App selbst zurück.
+rückgängig machen: Ändern Sie sie in der App selbst zurück. In Notizen, Deck, Lesezeichen, Formulare, Tabellen und
+Kollektive ändert der Agent nichts, deshalb zeigt die Liste dazu nichts.
 
 ![Aktionen des Agenten: ein Termin im Kalender, eine Nachricht in Talk und ein Entwurf in E-Mail, jeweils nur protokolliert, mit Ergebnis prüfen](images/apps/agent-actions.png)
 

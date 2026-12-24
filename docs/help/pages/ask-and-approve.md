@@ -81,27 +81,30 @@ A change you already allowed may have been saved before you stopped: look at the
 
 ## Stop everything
 
-**Stop everything** is the red button in the panel's header. One press, with no question first:
+**Stop everything** is the button with the square in the panel's header. One press, with no question first:
 
 - stops every answer being written,
+- stops a message you sent that has not gone out yet, and puts its text back in the message box,
 - cancels every change waiting for your approval, so nothing of it is saved,
 - ends any permission for a limited time that the agent has on your organisation's server.
 
 ![The panel header after Stop everything: the line Stopped 1 chat. under the button](images/ask/stop-everything.png)
 
-A short line under the button says what was stopped. Use it when the agent does something you did not ask for.
+A short line under the button says what was stopped. If only such a message was stopped, the line says that
+nothing was running. Use Stop everything when the agent does something you did not ask for.
 
 ## Undo a change {#undo}
 
 The **Agent actions** button in the header lists what the agent changed. With an own AI service, it does not show. With a Fadenstack server, it shows if your administrator turned on at least one of these:
 
 - the agent's history,
-- Calendar, Tasks, Contacts, Mail or Talk,
+- Calendar, Tasks, Contacts, Mail, Talk, Notes, Deck, Bookmarks, Forms, Tables or Collectives,
 - **Experimental: development mode**.
 
 With the history on, it offers **Undo file change** and **Redo file change** for a text file's update. Each undo or redo shows its own card and needs **Allow**.
 It also lists the agent's changes in Calendar, Tasks, Contacts, Mail and Talk. Those have no Undo: change them back
-in the app itself.
+in the app itself. In Notes, Deck, Bookmarks, Forms, Tables and Collectives the agent changes nothing, so the list
+shows nothing from them.
 
 ![Agent actions: an event in Calendar, a message in Talk and a draft in Mail, each recorded as audit only, with Inspect outcome](images/apps/agent-actions.png)
 

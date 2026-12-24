@@ -7,11 +7,11 @@ an existing workflow), which carry an AI mark, and starts no workflow. This page
 
 ## What to know first
 
-- **The apps:** Deck, Tables, Collectives, Forms, Notes, Bookmarks, Whiteboard and Flow, the workflow engines Windmill
-  and n8n, and reading agent files. Development mode also opens file tools: creating folders, and copying, moving and
-  sharing files.
-- **Reading only.** In Deck, Tables, Collectives, Forms, Notes, Bookmarks, Whiteboard and Flow the agent reads and
-  changes nothing, whatever you set.
+- **The apps:** Whiteboard and Flow, the workflow engines Windmill and n8n, and reading agent files. Development mode
+  also opens file tools: creating folders, and copying, moving and sharing files.
+- **Notes, Deck, Bookmarks, Forms, Tables and Collectives** are now under **Other Nextcloud apps**: see
+  [Get started](get-started.md#reading-apps). The update switched them off, also if you had turned them on here.
+- **Reading only.** In Whiteboard and Flow the agent reads and changes nothing, whatever you set.
 - **Workflow engines: new drafts only.** In Windmill and n8n the agent can save a new, inactive workflow draft, also
   as a copy of a workflow the person can read. Each draft carries a signed AI mark. The agent starts no workflow; a
   person can still run a saved draft by hand in Windmill or n8n.
@@ -42,10 +42,10 @@ an existing workflow), which carry an AI mark, and starts no workflow. This page
 
     A section has `enabled` (`true` or `false`), `collections` (what the agent may read, 1 to 8 values, see the table
     below) and `sourceClass` (`standard`, or `protected` for special categories of personal data). An example for
-    Notes, reading each person's own notes. It holds only Notes: keep every section you read, such as Calendar's.
+    Whiteboard. It holds only Whiteboard: keep every section you read, such as Calendar's.
 
     ```sh
-    occ config:app:set fadenstack_agent provider_policy --value='{"version":1,"notes":{"enabled":true,"collections":["personal"],"sourceClass":"standard"}}'
+    occ config:app:set fadenstack_agent provider_policy --value='{"version":1,"whiteboard":{"enabled":true,"collections":["personal"],"sourceClass":"standard"}}'
     occ config:app:set fadenstack_agent provider_reads_enabled --value=1
     ```
 
@@ -58,11 +58,6 @@ an existing workflow), which carry an AI mark, and starts no workflow. This page
 
 | App | `collections` |
 |---|---|
-| Deck | Board numbers |
-| Tables | Table numbers |
-| Collectives | Collective numbers |
-| Forms | Form numbers, or `personal` for the forms the person owns |
-| Notes, Bookmarks | `personal`: the person's own notes or bookmarks |
 | Whiteboard, Flow | `personal`, and nothing else |
 | Windmill, n8n | The names of the engine connections you set up; see [workflow engines](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/docs/workflow-engines.md) |
 | Agent files (`agentfile`) | File numbers |
@@ -72,9 +67,8 @@ The file tools have their own values, each set to `1`: `folder_create_enabled` f
 `scope_policy` of your own that lists `nc_files_copy`, `nc_files_move` and `nc_files_share_readonly`; see the
 [administrator guide](https://github.com/fadenstack/faden-agent-nextcloud/blob/main/docs/admin-guide.md).
 
-The versions the tools were checked against: Collectives 4.7.1, Forms 5.4.1, Notes 6.1.0, Bookmarks 17.0.0,
-Whiteboard 2.1.2 and Flow (workflowengine 3.0.0) on Nextcloud 35.0.2; Windmill 1.841.0 and n8n 2.43.8. For Deck and
-Tables, no version is recorded.
+The versions the tools were checked against: Whiteboard 2.1.2 and Flow (workflowengine 3.0.0) on Nextcloud 35.0.2;
+Windmill 1.841.0 and n8n 2.43.8.
 
 ## What can go wrong
 

@@ -11,6 +11,8 @@ dem Fadenstack-Server Ihrer Organisation und den Modellen, die Ihre Organisation
 - Dateien nach Name, Typ, Ordner oder Datum finden: „Suche den neuesten Lieferantenvertrag.“
 - Fragen zu einer Datei stellen, die Sie aufnehmen: „Wie lang ist die Kündigungsfrist?“ Die Antwort zeigt die
   Textstelle und verlinkt darauf.
+- Fragen zu Ihren Notizen, Deck-Karten, Lesezeichen, Formularen, Tabellen und Kollektiv-Seiten stellen, wenn Ihr
+  Administrator diese Apps eingeschaltet hat. Dort liest der Agent nur.
 - Eine Zusammenfassung, Notizen oder einen Entwurf als `.md`- oder `.txt`-Datei schreiben lassen oder eine solche
   Datei aktualisieren. Sie sehen den ganzen Text, bevor etwas gespeichert wird, und Sie geben jede Änderung frei.
 - Sehen, woher eine Antwort oder eine Datei stammt: Was der Agent schreibt, ist als KI-generiert gekennzeichnet,

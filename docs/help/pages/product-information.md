@@ -6,7 +6,8 @@ the other pages of this Help.
 
 ## What it is for
 
-The Fadenstack Agent for Nextcloud is an assistant in Nextcloud Files. It finds your files and files shared with you.
+The Fadenstack Agent for Nextcloud is an assistant in Nextcloud Files. It finds your files and files shared with you, by name and, where your Nextcloud has full-text
+search, by content. A search by content gives it the matching files, no text from the search index.
 It reads text, Markdown, CSV and JSON files and PDFs with text, and answers questions about them. From a file shared with you without download permission, it sees only the name and details,
 not the content. It is for adults,
 for office work, used by one person at a time. The app is free software under the AGPL.
@@ -20,8 +21,8 @@ Your Nextcloud administrator chooses which AI the agent uses:
 
 Fadenstack runs no server and no AI service for you.
 
-If your Nextcloud administrator turns them on, it also works in these apps, each with reading and writing
-set separately:
+If your Nextcloud administrator turns them on, it also works in these apps, each with reading and, where
+offered, writing set separately:
 - **Calendar:** it reads your events and, after you allow each change, creates, changes or deletes
   one. It invites no one.
 - **Tasks:** it reads your task lists and, after you allow each change, creates, changes or deletes a
@@ -32,6 +33,16 @@ set separately:
   you turn on "Send for me", it can also send a draft in your name.
 - **Talk:** it reads a conversation; where your administrator allows sending and you turn on "Send for me", it can
   also post a message there in your name, after you allow it.
+- **Notes:** it reads the notes you see in Notes, shared ones included, and the text of a
+  note it opens. It only reads.
+- **Deck:** it reads the boards Deck lists for you, with their cards. It only reads.
+- **Bookmarks:** it reads your bookmarks and those in folders shared with you. It only
+  reads.
+- **Forms:** it reads your forms, forms shared with you and listed forms open to everyone: their
+  questions, never the answers. It only reads.
+- **Tables:** it reads the tables Tables lists for you, with their rows, but not a view shared
+  with you on its own. It only reads.
+- **Collectives:** it reads the pages of the collectives you are a member of. It only reads.
 
 With an own AI service, the agent only reads in these apps too.
 
@@ -67,12 +78,17 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 - It works on your files and files shared with you, with your Nextcloud permissions: it cannot open what you
   cannot. From a file shared with you without download permission, it sees only the name and details, not the content. In Files, in the standard setup, it writes only into your own files and shares nothing with anyone. What it can read and how large: see
   [What it can do](what-it-can-do.md).
+- In most other Nextcloud apps, the agent works only with
+  the app versions that were tested, and it refuses other versions. The release notes list them.
+- The apps in which it only reads were tested on Nextcloud 32
+  to 35.
 - In Files it writes only text files (`.txt` and `.md`). Every change asks first, with the whole text on the card, whatever the
   tool mode (**Tool mode**) says: see [Ask and approve](ask-and-approve.md).
 - A new file goes into a folder you included, or into the folder of the file you included, beside the files there and
   never over one; the card shows its full path. Any other folder is refused.
-- The app's own screens are in English, German, Spanish, French and Chinese. Some messages from Nextcloud's server side
-  and from the Fadenstack server stay in English.
+- The app's own screens are in English, German, Spanish, French and Chinese. With a Fadenstack server, the agent shows
+  a bar above Files, Calendar or another app when it changes something there. That bar is in English only. Some
+  messages from Nextcloud's server side and from the Fadenstack server stay in English.
 - A file you select is sent only when you include it and send your message; the chip shows **Next message**, or
   **Not included** when you took the file out.
 - With your organisation's Fadenstack server, the app adds only that server's address to the page's connection policy.
@@ -84,7 +100,15 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   that needs no mark (a translation, a correction, a short label) is saved without one; the chat says so only if you
   switched on **Tell me when an answer carries no AI mark**, with the line **No new AI mark was required by the agent's
   marking policy.** Whether a mark survives a paste depends on the program: see [AI marks](ai-marks.md).
-- With an own AI service, only an answer you copy carries an AI mark. Your browser signs its record with a key it makes
+- With your organisation's Fadenstack server, an answer you copy with the panel's copy button and a chat you export
+  carry an AI mark that the server signs. Plain text and code are copied without one. While the server cannot sign,
+  nothing is copied or exported. If marking is switched off on the server, or was never set up, they go without a
+  mark, and the panel shows a note. Where you use such text, say that it is AI-generated.
+- If marking is switched off on your organisation's Fadenstack server, or was never set up, the agent writes no file:
+  the tool call fails.
+- If marking is switched off on your organisation's Fadenstack server, or
+  was never set up, the agent saves or sends nothing in another app that needs an AI mark there.
+- With an own AI service, only an answer you copy with the panel's copy button and a chat you export carry an AI mark. Text you select and copy yourself carries none. Your browser signs its record with a key it makes
   on first use; neither Nextcloud nor a Fadenstack server signs it. See
   [Marks on copied answers](own-ai.md#marks-on-copied-answers).
 - With an own AI service, each person has one running answer at a time. All people together have as many as your
@@ -99,9 +123,26 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 - **Mail:** it reads the latest 20 mails of a mailbox, or one whole mail, never the content of
   attachments. A mail it writes has at most 64 KiB of text and 50 recipients. It sends only a saved draft, after you allow that one mail, and only if your administrator allows sending and you
   turned on **Send for me (preview)** in the panel's settings; otherwise you send the draft in Mail yourself. A sent mail cannot be undone, and the agent learns only that your mail server accepted it, not whether it arrived. If you edit the draft in Mail yourself, Mail may drop the record id in the mail's HTML part; the header `X-AI-Generated` stays unless you untick **Mark as AI generated** in Mail.
-- **Talk:** it reads a conversation's members (up to 100) and its last 50 messages, without marking them
-  as read. A message it posts has at most 4,000 characters, and it posts only where you may write, not in public or listed conversations unless a `scope_policy` allows it, and only if your administrator allows sending and you turned on **Send for me
+- **Talk:** it reads a conversation's settings, its members (up to 100, with name, user ID and kind of
+  account) and its last 50 messages, without marking them as read. A message it posts has at most 4,000 characters, and it posts only where you may write, not in public or listed conversations unless a `scope_policy` allows it, and only if your administrator allows sending and you turned on **Send for me
   (preview)**; otherwise it only reads in Talk.
+- **Notes:** it lists the 50 notes changed last, without their text, or reads one note's text in parts
+  of 50,000 characters. A note shared with you without download permission gives only its title, category, date
+  changed and favourite mark, not its text. Notes in a folder
+  with protected data are left out, titles included; a full list says how many. A Files rule that limits the agent
+  to some folders does not limit Notes; Notes has its own switch.
+- **Deck:** it reads a board's lists and up to 50 cards, with the names of the people assigned as Deck
+  shows them (for some, the user name), or one card with its description. It reads no comments and no attachments.
+- **Bookmarks:** it reads 50 bookmarks at a time, newest first, or the results of the app's own
+  search. An address, also one in a title, goes without a user name and password written in it.
+- **Forms:** it reads the questions and options of a form, never its answers.
+- **Tables:** it reads a table's columns and up to 100 rows at a time. People and groups in a cell go
+  by the name Tables shows (for some people, the user name).
+- **Collectives:** it reads up to 100 page titles of a collective, or one page's text in parts of
+  50,000 characters. A page shared with you without download permission gives only its title, parent page and date changed, not
+  its text. Pages in a folder with
+  protected data are left out, titles included; a full list says how many. A Files rule that limits the agent to some
+  folders does not limit Collectives; Collectives has its own switch.
 
 ## Known risks
 
@@ -121,7 +162,7 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
   line out only once you have read the text and send it as your own.
 - A Talk message goes to everyone in the conversation in your name, with a notification, and starts with the line "This message was drafted with AI on behalf of `<your name>`." The agent cannot take it back. Like a mail, it can carry what the agent read in the chat, file content included.
 - The experimental setting (**Experimental: development mode**) is for testing only, never for production. It unlocks
-  tools for other Nextcloud apps (such as Deck and Tables) and for outside workflow
+  tools for other Nextcloud apps (such as Whiteboard) and for outside workflow
   services (n8n, Windmill). They are untested, and some call outside systems. In those apps the agent only reads; in a
   workflow service it writes only new, inactive workflow drafts (also as a copy of an existing workflow), which carry an AI mark, and starts no workflow. Your own cookie is passed on to Nextcloud's own address, and your key for an outside service goes to that
   service.
@@ -132,7 +173,7 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 - With an own AI service, your organisation chooses the service and makes the contract with it. No Fadenstack server
   checks the requests or tool calls. Nextcloud passes what the agent reads on to the service without masking personal
   data. See [Your own AI](own-ai.md).
-- With an own AI service, the copy of an answer is labelled as made with AI in a form programs can read, without a time-stamp.
+- With an own AI service, a copy of an answer made with the panel's copy button, or an exported chat, is labelled as made with AI in a form programs can read, without a time-stamp.
   The label names a record that your browser signed and keeps. The record does not name the browser profile, the
   Nextcloud address or the person. Someone who receives the copy cannot check the signature, and the panel offers no
   check in this version. Any script on that
@@ -153,7 +194,8 @@ The full text is in [Privacy policy and terms](https://fadenstack.com/legal/next
 - The server also receives what goes to the model (your messages, the included file's details and text, and what the
   tools read) and, before every tool runs, that tool's whole input: the text to write, the search words. This check
   cannot be switched off either.
-- A hash of each file the agent writes, and of each answer you copy, goes to the server so that it can sign the AI mark.
+- A hash of each file the agent writes, of each answer you copy with the panel's copy button and of each chat you
+  export goes to the server so that it can sign the AI mark.
   Never the text.
 - A hash of each entry or message the agent marks in another app goes to the server so that it can sign
   the record. Never the text.
@@ -211,6 +253,12 @@ Your Nextcloud administrator sets these in the Nextcloud administration, under "
 | **Contacts**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the address books the administrator set up. Writing: creating, changing and deleting contacts, each after the person's approval | off |
 | **Mail**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the mail accounts the administrator set up. Writing: saving drafts, each after the person's approval; sending only with **Allow sending**; a visible line for recipients outside the organisation's mail domains, or when there are none yet | off |
 | **Talk**, under **Other Nextcloud apps**: may read; may propose changes (only with reading on) | Reading: the conversations the administrator set up. Writing: posting a message in the person's name, only with **Allow sending**, each after their approval, always with the line that it was drafted with AI on the person's behalf | off |
+| **Notes**, under **Other Nextcloud apps**: may read | Reading: what the administrator set up, within what the person can open there. Writing cannot be turned on | off |
+| **Deck**, under **Other Nextcloud apps**: may read | Reading: what the administrator set up, within what the person can open there. Writing cannot be turned on | off |
+| **Bookmarks**, under **Other Nextcloud apps**: may read | Reading: what the administrator set up, within what the person can open there. Writing cannot be turned on | off |
+| **Forms**, under **Other Nextcloud apps**: may read | Reading: what the administrator set up, within what the person can open there. Writing cannot be turned on | off |
+| **Tables**, under **Other Nextcloud apps**: may read | Reading: what the administrator set up, within what the person can open there. Writing cannot be turned on | off |
+| **Collectives**, under **Other Nextcloud apps**: may read | Reading: what the administrator set up, within what the person can open there. Writing cannot be turned on | off |
 | **Your organisation's mail domains** | Mail the agent writes to anyone outside these domains, or to no one yet, starts with a line saying it was drafted with AI. The sender's own domain always counts as inside | none |
 | **Allow sending** (Mail, Talk) | The agent may send a mail or post a Talk message for people who turn on **Send for me (preview)** in their panel. Each message still waits for their Allow | off |
 | **Kind of data**, for each app | **Protected** is for special categories of personal data, such as health data. The agent works with them only with a Fadenstack server. It works with them there only where your administrator's scope policy states that the server is set up for them. With an own AI service, it refuses them. Whether processing them is lawful (Art. 9 GDPR) is for your organisation to check | Normal |
@@ -218,7 +266,7 @@ Your Nextcloud administrator sets these in the Nextcloud administration, under "
 
 With an own AI service, the switches for writing, sending and the history have no effect. The experimental apps stay
 off, and the agent only reads. With your organisation's Fadenstack server, the administrator cannot switch off the reports to the server or the server's check before each tool runs. The administrator cannot switch off the AI marks either. With an own AI service, there are no
-reports or checks, and the browser marks copied answers where it can sign them. How long the journal is kept is fixed.
+reports or checks, and the browser marks answers copied with the panel's copy button and exported chats, where it can sign them. How long the journal is kept is fixed.
 There is no policy file as in the other agents.
 
 ### For employers in Germany
