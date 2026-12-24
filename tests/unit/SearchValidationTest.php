@@ -8,11 +8,13 @@ use OCA\FadenstackAgent\Service\FileService;
 use OCA\FadenstackAgent\Service\Problem;
 use OCA\FadenstackAgent\Service\SearchAccessService;
 use OCP\App\IAppManager;
+use OCP\Files\StorageNotAvailableException;
 use OCP\FullTextSearch\IFullTextSearchManager;
 use OCP\FullTextSearch\Model\IIndexDocument;
 use OCP\FullTextSearch\Model\ISearchResult;
 use OCP\IUser;
 use OCP\IUserSession;
+use OCP\Lock\LockedException;
 use PHPUnit\Framework\TestCase;
 
 class SearchValidationTest extends TestCase {
@@ -32,6 +34,27 @@ class SearchValidationTest extends TestCase {
 		$manager->method('isAvailable')->willReturn(true);
 		$manager->method('isProviderIndexed')->with('files')->willReturn(true);
 		return $apps;
+	}
+	private function hit(string $id): IIndexDocument {
+		$document = $this->createMock(IIndexDocument::class);
+		$document->method('getId')->willReturn($id);
+		return $document;
+	}
+	/** Content search over an index that returns these hits; file 3 is one the agent may not read now. */
+	private function indexSearch(array $hits, int $limit, ?FileService $files = null): array {
+		$manager = $this->createMock(IFullTextSearchManager::class);
+		$apps = $this->indexed($manager);
+		$group = $this->createMock(ISearchResult::class);
+		$group->method('getDocuments')->willReturn($hits);
+		$manager->method('search')->willReturn($hits ? [$group] : []);
+		if ($files === null) {
+			$files = $this->createMock(FileService::class);
+			$files->method('resource')->willReturnCallback(static fn (string $id) => $id === 'nextcloud:files:3'
+				? throw new Problem('Revoked', 404)
+				: ['id' => (int)substr($id, 16), 'path' => '/file-' . substr($id, 16) . '.md', 'folder' => false]);
+		}
+		$files->method('indexedContentAllowed')->willReturn(true);
+		return (new SearchAccessService($files, $apps, $manager, $this->session('alice')))->content('warranty', $limit);
 	}
 	public function testScopeRootCannotConsumeTheNativeOverflowSlot(): void {
 		$files = $this->createMock(FileService::class);
@@ -103,7 +126,7 @@ class SearchValidationTest extends TestCase {
 		self::assertFalse($result['available']);
 		self::assertSame([], $result['results']);
 	}
-	public function testIndexedExcerptsAreGatedByCurrentAccess(): void {
+	public function testIndexHitsAreGatedByCurrentAccess(): void {
 		$apps = $this->createMock(IAppManager::class);
 		$apps->method('isEnabledForUser')->willReturn(true);
 		$manager = $this->createMock(IFullTextSearchManager::class);
@@ -120,16 +143,14 @@ class SearchValidationTest extends TestCase {
 		$files->expects(self::once())->method('assertContentAccess')->with('nextcloud:files:2');
 		$allowed = $this->createMock(IIndexDocument::class);
 		$allowed->method('getId')->willReturn('2');
-		$allowed->method('getExcerpts')->willReturn([['excerpt' => '<b>Warranty</b>: 24 months.']]);
 		$revoked = $this->createMock(IIndexDocument::class);
 		$revoked->method('getId')->willReturn('3');
-		$revoked->expects(self::never())->method('getExcerpts');
 		$group = $this->createMock(ISearchResult::class);
 		$group->method('getDocuments')->willReturn([$allowed, $revoked]);
 		$manager->expects(self::once())->method('search')->with(['providers' => ['files'], 'search' => 'warranty', 'size' => 20, 'page' => 1])->willReturn([$group]);
 		$result = (new SearchAccessService($files, $apps, $manager, $this->session('alice')))->content('warranty');
 		self::assertCount(1, $result['results']);
-		self::assertSame('Warranty: 24 months.', $result['results'][0]['excerpt']);
+		self::assertSame('/contract.md', $result['results'][0]['file']['path']);
 	}
 	public function testRestrictedPolicyNeverQueriesTheBroadContentIndex(): void {
 		$apps = $this->createMock(IAppManager::class);
@@ -170,5 +191,59 @@ class SearchValidationTest extends TestCase {
 				self::assertSame(401, $e->status);
 			}
 		}
+	}
+	// The index can hold text the file no longer has: a hit gives the file, never text from the index.
+	public function testAnIndexHitCarriesNoTextFromTheIndex(): void {
+		$hit = $this->hit('2');
+		$hit->method('getExcerpts')->willReturn([['excerpt' => '<b>Warranty</b>: 24 months.']]);
+		$result = $this->indexSearch([$hit], 20);
+		self::assertCount(1, $result['results']);
+		self::assertNull($result['results'][0]['excerpt']);
+		self::assertStringNotContainsString('Warranty', json_encode($result, JSON_THROW_ON_ERROR));
+	}
+	public function testTheIndexExplanationSaysItGivesFilesNotPassages(): void {
+		$manager = $this->createMock(IFullTextSearchManager::class);
+		$apps = $this->indexed($manager);
+		$files = $this->createMock(FileService::class);
+		$files->method('indexedContentAllowed')->willReturn(true);
+		$status = (new SearchAccessService($files, $apps, $manager, $this->session('alice')))->capabilities();
+		self::assertSame('Searches the native file index and returns files, not passages: read a file to see its text. The index can be older than the files, and metadata or comments may also match. Fewer files than the limit does not mean there are no more: a further page can hold some.', $status['explanation']);
+	}
+	// A hit that cannot be checked right now is left out; the other hits stay.
+	public function testALockedHitOrAnUnavailableStorageLeavesTheOtherHits(): void {
+		$files = $this->createMock(FileService::class);
+		$files->method('resource')->willReturnCallback(static fn (string $id) => match ($id) {
+			'nextcloud:files:4' => throw new LockedException('/alice/files/locked.md'),
+			'nextcloud:files:5' => throw (new \ReflectionClass(StorageNotAvailableException::class))->newInstanceWithoutConstructor(),
+			default => ['id' => (int)substr($id, 16), 'path' => '/file-' . substr($id, 16) . '.md', 'folder' => false],
+		});
+		$result = $this->indexSearch([$this->hit('4'), $this->hit('5'), $this->hit('2'), $this->hit('6')], 20, $files);
+		self::assertSame(['/file-2.md', '/file-6.md'], array_map(static fn (array $r) => $r['file']['path'], $result['results']));
+	}
+	// A sign-in problem on a hit ends the search: it is not left out like a hit that cannot be checked right now.
+	public function testASignInProblemOnAHitEndsTheSearch(): void {
+		$files = $this->createMock(FileService::class);
+		$files->method('resource')->willReturnCallback(static fn (string $id) => $id === 'nextcloud:files:7'
+			? throw new Problem('Sign in to Nextcloud.', 401)
+			: ['id' => (int)substr($id, 16), 'path' => '/file-' . substr($id, 16) . '.md', 'folder' => false]);
+		try {
+			$this->indexSearch([$this->hit('7'), $this->hit('2')], 20, $files);
+			self::fail('content() went on after a sign-in problem.');
+		} catch (Problem $e) {
+			self::assertSame(401, $e->status);
+		}
+	}
+	// A hidden hit does not show as a partial answer with an empty list.
+	public function testLimitOneWithOneHiddenHitAnswersAsNoHit(): void {
+		$none = $this->indexSearch([], 1);
+		self::assertFalse($none['partial']);
+		self::assertNull($none['next_page']);
+		self::assertSame($none, $this->indexSearch([$this->hit('3')], 1));
+	}
+	public function testLimitOneWithOneVisibleHitIsPartialWithANextPage(): void {
+		$result = $this->indexSearch([$this->hit('2')], 1);
+		self::assertCount(1, $result['results']);
+		self::assertTrue($result['partial']);
+		self::assertSame(2, $result['next_page']);
 	}
 }

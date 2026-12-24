@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace OCA\FadenstackAgent\Service;
 
 use OCP\App\IAppManager;
+use OCP\Files\StorageNotAvailableException;
 use OCP\FullTextSearch\IFullTextSearchManager;
 use OCP\IUserSession;
+use OCP\Lock\LockedException;
 
 /** Validated WebDAV query plans; the native DAV backend does the actual search. */
 class SearchAccessService {
@@ -212,7 +214,7 @@ class SearchAccessService {
 		$bounded = !$available && $this->files->boundedContentEnabled();
 		return ['filename_search' => true, 'document_search' => true, 'indexed_content_search' => $available, 'bounded_content_search' => $bounded,
 			'provider' => $available ? 'nextcloud-fulltextsearch:files' : ($bounded ? 'nextcloud-bounded-text' : null),
-			'explanation' => $available ? 'Searches the native file index. Verify passages with document search; provider metadata/comments may also match.'
+			'explanation' => $available ? 'Searches the native file index and returns files, not passages: read a file to see its text. The index can be older than the files, and metadata or comments may also match. Fewer files than the limit does not mean there are no more: a further page can hold some.'
 				: ($bounded ? 'Explicitly enabled bounded local UTF-8 text scan. No full-text index is available.' : 'Cross-document content search is unavailable: no registered, indexed native Files full-text provider was detected. Filename search is a separate capability.')];
 	}
 
@@ -250,18 +252,23 @@ class SearchAccessService {
 				if (!preg_match('/^nextcloud:files:[1-9][0-9]{0,14}$/D', $id)) {
 					continue;
 				}
-				$authorized = $this->resolve([$id], 'all', true);
+				try {
+					$authorized = $this->resolve([$id], 'all', true);
+				} catch (LockedException|StorageNotAvailableException) {
+					// A hit that cannot be checked right now is left out; the other hits stay.
+					continue;
+				}
 				if (!$authorized) {
 					continue;
 				}
-				$excerpts = $document->getExcerpts();
-				$excerpt = isset($excerpts[0]['excerpt']) && is_string($excerpts[0]['excerpt'])
-					? mb_substr(strip_tags($excerpts[0]['excerpt']), 0, 600) : null;
-				$results[] = ['file' => $authorized[0], 'excerpt' => $excerpt];
+				// No text from the index: it can hold text the file no longer has. Reading the file gives its text.
+				$results[] = ['file' => $authorized[0], 'excerpt' => null];
 			}
 		}
-		return ['available' => true, 'provider' => $status['provider'], 'results' => $results, 'partial' => $received >= $limit,
-			'next_page' => $received >= $limit && $page < 100 ? $page + 1 : null,
+		// Only the hits in the answer count: a left-out hit does not make an empty answer partial.
+		$full = count($results) >= $limit;
+		return ['available' => true, 'provider' => $status['provider'], 'results' => $results, 'partial' => $full,
+			'next_page' => $full && $page < 100 ? $page + 1 : null,
 			'explanation' => $status['explanation']];
 	}
 }
