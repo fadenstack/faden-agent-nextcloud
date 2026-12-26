@@ -101,8 +101,8 @@ die Datei an.
 
 ![Die Kopfzeile des Panels nach Alles stoppen: die Zeile unter der Schaltfläche, dass ein Chat gestoppt wurde](images/ask/stop-everything.png)
 
-Eine kurze Zeile unter der Schaltfläche sagt, was gestoppt wurde. Wurde nur eine solche Nachricht gestoppt, sagt die
-Zeile, dass nichts lief. Nutzen Sie Alles stoppen, wenn der Agent etwas tut, worum Sie nicht gebeten haben.
+Eine kurze Zeile unter der Schaltfläche sagt, was gestoppt wurde. Nutzen Sie Alles stoppen, wenn der Agent etwas tut,
+worum Sie nicht gebeten haben.
 
 ## Eine Änderung rückgängig machen {#undo}
 

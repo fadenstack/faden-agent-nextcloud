@@ -90,8 +90,8 @@ A change you already allowed may have been saved before you stopped: look at the
 
 ![The panel header after Stop everything: the line Stopped 1 chat. under the button](images/ask/stop-everything.png)
 
-A short line under the button says what was stopped. If only such a message was stopped, the line says that
-nothing was running. Use Stop everything when the agent does something you did not ask for.
+A short line under the button says what was stopped. Use Stop everything when the agent does something you did not ask
+for.
 
 ## Undo a change {#undo}
 
