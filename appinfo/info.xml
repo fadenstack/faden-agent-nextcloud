@@ -174,7 +174,7 @@ Disponible en français, anglais, allemand, espagnol et chinois.]]></description
 * [隐私政策和条款（英文）](https://fadenstack.com/zh/legal/nextcloud/)
 
 提供中文、英文、德文、西班牙文和法文版本。]]></description>
-	<version>0.3.0</version>
+	<version>0.3.1</version>
 	<licence>AGPL-3.0-or-later</licence>
 	<author homepage="https://fadenstack.com/impressum/">Emagin8 UG (haftungsbeschränkt) (Fadenstack)</author>
 	<namespace>FadenstackAgent</namespace>

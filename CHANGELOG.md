@@ -14,6 +14,41 @@ field that reaches the organisation's server; or a changed default or purpose. T
 flag is information for the organisation; whether a works agreement is needed stays
 with it.
 
+## [0.3.1] - 2026-12-27
+
+Nextcloud app 0.3.1 updates the Fadenstack TypeScript SDK to 0.3.5, with these fixes.
+
+### Security fixes
+
+None.
+
+### New
+
+None.
+
+### Fixed
+
+- After Stop, the next request keeps the question and the text so far. The stopped turn's tool calls and results are
+  left out. Before, the whole turn was dropped.
+- "Stop everything" now counts a message not yet sent as a stopped chat. The line says "Stopped 1 chat." instead of
+  "Nothing was running." The text still goes back into the message box.
+- A note or refusal after copying an answer or downloading a table as CSV now stays until the person closes it or acts
+  again. It has a new **Close** button.
+- With an own AI service, a 404 answer now gets its own message. The service may no longer offer the model, or the
+  address may be wrong.
+- An exported chat now has a line under a stopped or failed turn.
+- With an own AI service, thinking levels on vLLM, SGLang and llama.cpp now also send `reasoning_effort`, for models
+  that read it, such as gpt-oss.
+
+### Known limitations
+
+- For models that ignore `reasoning_effort`, such as Qwen3, the thinking levels **Low**, **Medium** and **High** only
+  turn thinking on. With a Fadenstack server, the server's AI engine decides too.
+- The other known limitations of 0.3.0 still hold.
+
+Report a vulnerability to security@fadenstack.com, never in a public issue. Help:
+<https://fadenstack.com/support/> (German: <https://fadenstack.com/de/support/>).
+
 ## [0.3.0] - 2026-12-25
 
 Nextcloud app 0.3.0 lets the agent also read Notes, Deck, Bookmarks, Forms, Tables and Collectives, when an
