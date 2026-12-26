@@ -40,6 +40,14 @@ None.
 - With an own AI service, thinking levels on vLLM, SGLang and llama.cpp now also send `reasoning_effort`, for models
   that read it, such as gpt-oss.
 
+### Data fields
+
+| Change | Field | Where | Mode | Purpose | Default and who can switch it | Retention | Works agreement? |
+|---|---|---|---|---|---|---|---|
+| Changed | After Stop, the stopped turn's question and the answer text so far, with a fixed app note that the person stopped it. They now go to the AI in the next request. The turn's tool calls and results stay out. A failed turn stays out whole | The request to the Fadenstack server (G) or the own AI service (O) | G, O | Answer the person | On; no switch | As row 1 of 0.3.0 | Yes: more of the chat reaches the AI, with a note that the person stopped it |
+| Added | The thinking level the person picks, as `reasoning_effort` `low`, `medium` or `high`. Off sends no level. Only for vLLM, SGLang and llama.cpp | The request to the own AI service, passed on by the Nextcloud server | O | Pass on the person's thinking level | On; the person picks the level | As the organisation agrees with the service. Nextcloud keeps no copy | No: it only sets how much the AI thinks |
+| Added | In an exported chat, the status line under a stopped or failed turn | The file the person saves | G, O | Show which turns were stopped or failed | On; no switch | As long as the person keeps the file | Yes: it shows that a person stopped an answer |
+
 ### Known limitations
 
 - For models that ignore `reasoning_effort`, such as Qwen3, the thinking levels **Low**, **Medium** and **High** only
